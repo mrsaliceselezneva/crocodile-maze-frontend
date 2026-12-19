@@ -11,7 +11,8 @@ export default defineConfig({
     },
     server: {
         proxy: {
-            "/api": "http://127.0.0.1:8000",
+            // Django сверяет Origin с Host при проверке CSRF.
+            "/api": { target: "http://127.0.0.1:8000", changeOrigin: false },
         },
     },
 });

@@ -1,0 +1,59 @@
+/* Слои иконок из Figma. Цвет всех штрихов задаёт активная кнопка. */
+.account-icon {
+    display: block;
+    width: 28px;
+    height: 28px;
+    background-color: currentColor;
+}
+
+.account-icon--home {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    font-size: 22px;
+}
+
+.account-icon--maze {
+    mask:
+        url("@/assets/account/icons/maze1.svg") center no-repeat,
+        url("@/assets/account/icons/maze2.svg") 14.11px 2.86px no-repeat,
+        url("@/assets/account/icons/maze3.svg") 6.24px 9.61px no-repeat;
+}
+
+.account-icon--student {
+    mask:
+        url("@/assets/account/icons/student1.svg") center 4px no-repeat,
+        url("@/assets/account/icons/student2.svg") center 14.1px no-repeat;
+}
+
+.account-icon--teacher {
+    mask:
+        url("@/assets/account/icons/teacher1.svg") center 4px no-repeat,
+        url("@/assets/account/icons/teacher2.svg") center 13px no-repeat,
+        url("@/assets/account/icons/teacher3.svg") 24.24px 10.75px no-repeat;
+}
+
+.account-icon--team {
+    mask:
+        url("@/assets/account/icons/team1.svg") 6.13px 5px no-repeat,
+        url("@/assets/account/icons/team2.svg") 1.74px 14.68px no-repeat,
+        url("@/assets/account/icons/team3.svg") 16.59px 5.11px no-repeat,
+        url("@/assets/account/icons/team4.svg") 19.74px 15.24px no-repeat;
+}
+
+.account-icon--bag {
+    mask:
+        url("@/assets/account/icons/bag1.svg") center 1.75px no-repeat,
+        url("@/assets/account/icons/bag2.svg") center 6.25px no-repeat,
+        url("@/assets/account/icons/bag3.svg") center 13px no-repeat,
+        url("@/assets/account/icons/bag4.svg") center 16.38px no-repeat;
+}
+
+.account-icon--monster {
+    mask:
+        url("@/assets/account/icons/monster1.svg") center no-repeat,
+        url("@/assets/account/icons/monster2.svg") 7.14px 12.48px no-repeat,
+        url("@/assets/account/icons/monster3.svg") 16.03px 12.48px no-repeat,
+        url("@/assets/account/icons/monster4.svg") center 15.86px no-repeat;
+}

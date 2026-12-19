@@ -1,0 +1,112 @@
+.account-profile {
+    position: relative;
+    display: grid;
+    margin-left: auto;
+    flex: none;
+}
+
+/* Курсор может остановиться между кубиком и открытой панелью. */
+.account-profile:has([aria-expanded="true"])::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 10px;
+}
+
+.account-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    padding: 18px 22px 20px;
+    width: min(332px, 100vw - 2 * var(--page-x));
+    max-height: calc(100dvh - var(--page-y) - var(--header-height) - 22px);
+    overflow: auto;
+    color: inherit;
+    border: 0;
+    border-radius: 22px;
+    background:
+        url("@/assets/account/dialogrim.svg") center / calc(100% - 2px) calc(100% - 2px) no-repeat,
+        url("@/assets/account/dialogbg.svg") center / 100% 100% no-repeat;
+    box-shadow: 0 12px 32px #0009;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .account-menu:not([hidden]) {
+        animation: profile-appear 140ms ease-out;
+    }
+
+    @keyframes profile-appear {
+        from { opacity: 0; transform: translateY(-6px); }
+    }
+}
+
+.account-menu h2 {
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 36px;
+}
+
+.account-menu__close {
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background:
+        url("@/assets/account/icons/close1.svg") center no-repeat,
+        url("@/assets/account/icons/close2.svg") center no-repeat,
+        url("@/assets/account/closebg.svg") center no-repeat;
+}
+
+.account-menu__close::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+}
+
+.account-menu__close:hover {
+    filter: brightness(1.2);
+}
+
+.account-menu__identity {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin: 14px 0 16px;
+    padding-bottom: 16px;
+    background: url("@/assets/account/divider.svg") bottom / 100% 1px no-repeat;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-text-muted);
+}
+
+.account-menu__avatar {
+    flex: none;
+    width: 58px;
+    height: 58px;
+    background:
+        url("@/assets/account/owl.png") center / 65% auto no-repeat,
+        url("@/assets/account/profilebg.svg") center / contain no-repeat;
+}
+
+.account-menu__identity strong {
+    display: block;
+    font-size: 21px;
+    color: var(--color-accent-text);
+    overflow-wrap: anywhere;
+}
+
+.account-menu__exit-icon {
+    display: block;
+    width: 21px;
+    height: 17px;
+    background: currentColor;
+    mask:
+        url("@/assets/account/icons/exit1.svg") left center no-repeat,
+        url("@/assets/account/icons/exit2.svg") right center no-repeat,
+        url("@/assets/account/icons/exit3.svg") right center no-repeat;
+}

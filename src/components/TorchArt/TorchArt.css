@@ -1,0 +1,4 @@
+:where(.torch-art) {
+    display: block;
+    max-width: 100%;
+}

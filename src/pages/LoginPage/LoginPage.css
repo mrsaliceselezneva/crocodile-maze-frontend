@@ -1,0 +1,169 @@
+.login-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(340px, 1fr);
+    gap: clamp(44px, 7vw, 104px);
+    align-items: center;
+    width: min(100%, 1120px);
+    padding-right: min(4vw, 54px);
+}
+
+.login-card__art {
+    position: relative;
+    align-self: stretch;
+    min-height: clamp(440px, min(82dvh, 57vw), 708px);
+    border: 1px solid var(--color-border);
+    border-radius: 26px;
+    background: var(--color-surface);
+    overflow: hidden;
+}
+
+.login-card__door,
+.login-card__art::after {
+    position: absolute;
+    inset: 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 16px);
+    border-radius: 18px;
+    object-fit: cover;
+    object-position: 93% center;
+}
+
+.login-card__art::after {
+    content: "";
+    background: url("@/assets/auth/shade.png") center / 100% 100%;
+}
+
+.login-card__body {
+    min-width: 0;
+    padding-block: 16px;
+}
+
+.login-card h1 {
+    margin: 0 0 22px -0.035em;
+    font-size: clamp(40px, 5vw, 68px);
+}
+
+.login-card__notice {
+    margin-bottom: 20px;
+    color: var(--color-accent-text);
+    line-height: 1.55;
+}
+
+.login-card__names {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+}
+
+.login-card .ant-form .ant-form-item-vertical .ant-form-item-label > label {
+    height: auto;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.login-card .ant-form-item-extra {
+    min-height: 0;
+    margin-top: 6px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+}
+
+.login-card .ant-input-password-icon {
+    color: var(--color-text-muted);
+}
+
+.login-card__eye {
+    display: block;
+    width: 26px;
+    height: 18px;
+    background: url("@/assets/auth/pupil.svg") center no-repeat, url("@/assets/auth/eye.svg") center no-repeat;
+}
+
+.login-card .ant-btn-primary {
+    min-width: 128px;
+    padding-inline: 24px;
+}
+
+.login-card__arrow {
+    width: 19px;
+    height: 18px;
+    margin-left: 10px;
+    background-color: currentColor;
+    mask: url("@/assets/auth/arrow-line.svg") center no-repeat, url("@/assets/auth/arrow-tip.svg") right center no-repeat;
+}
+
+.login-card__switch {
+    margin-top: clamp(24px, 4dvh, 40px);
+    padding-top: 22px;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.login-card__switch a {
+    display: inline-block;
+    font-weight: 600;
+}
+
+@media (max-width: 740px) {
+    .login-card {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100%, 440px);
+        gap: 24px;
+        padding: 0;
+    }
+
+    .login-card__art {
+        min-height: clamp(112px, 22dvh, 196px);
+        border-radius: 18px;
+    }
+
+    .login-card__art::after,
+    .login-card__door {
+        inset: 5px;
+        width: calc(100% - 10px);
+        height: calc(100% - 10px);
+        border-radius: 13px;
+        object-position: center 28%;
+    }
+
+    .login-card__body {
+        padding: 0;
+    }
+
+    .login-card h1 {
+        font-size: 38px;
+        margin-bottom: 16px;
+    }
+
+    .login-card .ant-form-item {
+        margin-bottom: 18px;
+    }
+
+    .login-card__switch {
+        margin-top: 20px;
+        padding-top: 16px;
+    }
+}
+
+@media (max-height: 740px) and (max-width: 740px) {
+    .login-card__art {
+        min-height: 110px;
+    }
+
+    .login-card__switch {
+        padding-top: 12px;
+        margin-top: 16px;
+    }
+
+    .login-card__names {
+        gap: 10px;
+    }
+}
+
+@media (max-width: 365px) {
+    .login-card .ant-btn-primary {
+        padding-inline: 16px;
+    }
+}

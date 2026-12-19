@@ -1,16 +1,21 @@
-# React + Vite
+# Crocodile Maze
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Фронтенд игры на React и TypeScript. Для интерфейса используются Ant Design, React Router и TanStack Query.
 
-Currently, two official plugins are available:
+## Локальный запуск
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. В терминале бэкенда запусти Django на порту 8000. Нужен репозиторий `crocodile-maze-backend` с приложением `users` и применёнными миграциями.
 
-## React Compiler
+   ```sh
+   .venv/bin/python manage.py runserver 127.0.0.1:8000
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+2. В терминале фронтенда выполни `npm ci` при первой установке зависимостей, затем `npm run dev`. Открой адрес, который напечатает Vite. Для проверок подойдёт Node.js 22.22.
 
-## Expanding the Oxlint configuration
+Vite перенаправляет запросы `/api` в Django. Чтобы проверить подключение, открой [проверку сервера](http://127.0.0.1:8000/api/health/). Ожидается ответ JSON. Если по этому адресу или на `/api/auth/csrf/` появляется 404, проверь, из какой папки запущен Django. В актуальной версии `config/urls.py` подключает `users.urls`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Проверки
+
+- `npm test` проверяет клиент авторизации и правила переходов без подключения к базе.
+- `npm run lint` проверяет код с помощью Oxlint.
+- `npm run build` создаёт сборку в `dist/`.

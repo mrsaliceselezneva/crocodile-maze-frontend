@@ -1,0 +1,282 @@
+@import "./fonts.css";
+
+.account {
+    --serif: "Maze Serif", Georgia, serif;
+    --side: 74px;
+    --page-x: 44px;
+    --page-y: 30px;
+    --header-height: 62px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 17px;
+    padding: var(--page-y) var(--page-x);
+    min-height: 100dvh;
+    background: var(--color-bg) url("@/assets/account/scene.jpg") center / cover;
+    font-family: "Maze Sans", var(--sans);
+    color: #f0f0e6;
+}
+
+.account__header {
+    grid-column: 1 / -1;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.account__header h1 {
+    position: relative;
+    top: 10px;
+    font-size: clamp(30px, 4vw, 43px);
+    line-height: 1.37;
+}
+
+.account-logo, .account__avatar, .section-link {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: 21px;
+}
+
+.account-logo::before, .account__avatar::before, .section-link::before {
+    content: "";
+    position: absolute;
+    inset: -12px -17px -21px;
+    background: var(--shadow) center / 100% 100% no-repeat;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.account-logo {
+    --shadow: url("@/assets/account/logoshade.png");
+    display: grid;
+    place-items: center;
+    width: 137px;
+    height: var(--header-height);
+    border: 0;
+    padding: 0;
+    background:
+        url("@/assets/account/logorim.svg") center / calc(100% - 2px) calc(100% - 2px) no-repeat,
+        url("@/assets/account/logobg.svg") center / 100% 100% no-repeat;
+}
+
+button.account-logo {
+    cursor: pointer;
+}
+
+.account__avatar {
+    --shadow: url("@/assets/account/avatarshade.png");
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    width: 65px;
+    height: var(--header-height);
+    background:
+        url("@/assets/account/owl.png") center / 65% auto no-repeat,
+        url("@/assets/account/avatarrim.svg") center / calc(100% - 2px) calc(100% - 2px) no-repeat,
+        url("@/assets/account/avatarbg.svg") center / 100% 100% no-repeat;
+}
+
+.account__avatar[aria-expanded="true"] {
+    outline: 2px solid var(--color-accent);
+}
+
+.account__nav:not([hidden]) {
+    grid-area: 2 / 1;
+    z-index: 2;
+    display: grid;
+    justify-self: start;
+    pointer-events: none;
+    align-content: start;
+    gap: 10px;
+}
+
+.section-link {
+    --shadow: url("@/assets/account/navshade.png");
+    --plate: url("@/assets/account/navbg.svg");
+    --rim: url("@/assets/account/navrim.svg");
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: var(--side);
+    height: var(--side);
+    color: #c4c9bf;
+    font-size: 11.3px;
+    letter-spacing: -0.15px;
+    line-height: 15px;
+    font-weight: 700;
+    text-decoration: none;
+    background:
+        var(--rim) center / calc(100% - 2px) calc(100% - 2px) no-repeat,
+        var(--plate) center / 100% 100% no-repeat;
+}
+
+.section-link.active {
+    --plate: url("@/assets/account/selectedbg.svg");
+    --rim: url("@/assets/account/selectedrim.svg");
+    color: #26180e;
+}
+
+button.account-logo:hover, .account__avatar:hover, .section-link:hover {
+    outline: 1px solid var(--color-accent-text);
+}
+
+.account__stage {
+    grid-area: 2 / 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+}
+
+.account:not(.account--overlay) .account__nav:not([hidden]) + .account__stage {
+    padding-inline: calc(var(--side) + 12px);
+}
+
+.account__shade {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: rgb(7 10 13 / 64%);
+    backdrop-filter: blur(3px);
+}
+
+.account--overlay .account__nav:not([hidden]) {
+    position: fixed;
+    inset: calc(var(--page-y) + var(--header-height) + 13px) auto var(--page-y) var(--page-x);
+    grid-template-rows: repeat(auto-fill, var(--side));
+    grid-auto-flow: column;
+    gap: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .account__nav:not([hidden]) {
+        animation: sections-appear 150ms ease-out;
+    }
+
+    @keyframes sections-appear {
+        from { opacity: 0; transform: translateX(-8px); }
+    }
+}
+
+/* Размеры слоёв колоды относительно её тени 412 × 510 в макете. */
+.maze-deck {
+    position: relative;
+    width: min(100%, 412px, 60dvh);
+    aspect-ratio: 412 / 510;
+    background:
+        url("@/assets/account/frontborder.svg") 47.4% 14.1% / 90.53% 92.35% no-repeat,
+        url("@/assets/account/frontcard.svg") 47% 7.6% / 92% 93.53% no-repeat,
+        url("@/assets/account/midborder.svg") 42.6% 20.8% / 93.27% 93.96% no-repeat,
+        url("@/assets/account/midcard.svg") 39.8% 10.6% / 95.24% 95.54% no-repeat,
+        url("@/assets/account/backborder.svg") 54% 28% / 94.34% 94.61% no-repeat,
+        url("@/assets/account/backcard.svg") 56.6% 19% / 96.31% 96.2% no-repeat,
+        url("@/assets/account/deck.png") center / contain no-repeat;
+}
+
+.maze-deck__art, .maze-deck::after {
+    position: absolute;
+    left: 5.34%;
+    top: 1.76%;
+    width: 88.84%;
+    height: 90.98%;
+    border-radius: 4% / 3.2%;
+    object-fit: cover;
+}
+
+.maze-deck::after {
+    content: "";
+    background: url("@/assets/account/pictureborder.svg") center / 100% 100% no-repeat;
+}
+
+.opening-soon {
+    font-family: var(--serif);
+    font-size: clamp(21px, 3.4vw, 38px);
+    line-height: 1.3;
+    text-wrap: balance;
+}
+
+.account__stage:has(.pending-request) .maze-deck {
+    width: min(100%, 342px, 44dvh);
+}
+
+.pending-request {
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    max-width: 430px;
+}
+
+.pending-request h2 {
+    font-size: clamp(24px, 3vw, 32px);
+}
+
+.pending-request p {
+    color: var(--color-text-muted);
+    line-height: 1.5;
+}
+
+@media (max-height: 716px) {
+    .account {
+        --side: 62px;
+        --page-y: 17px;
+        row-gap: 13px;
+    }
+
+    .account__nav:not([hidden]) {
+        gap: 6px;
+    }
+
+    .section-link {
+        gap: 1px;
+        border-radius: 17px;
+        font-size: 10px;
+    }
+}
+
+.account--overlay {
+    --side: clamp(60px, (100dvh - 145px) / 7, 74px);
+    --page-x: 16px;
+    --page-y: 17px;
+    --header-height: 48px;
+    row-gap: 13px;
+}
+
+.account--overlay .account__header {
+    gap: 12px;
+}
+
+.account--overlay .account__header h1 {
+    top: 0;
+    font-size: clamp(18px, 5.4vw, 30px);
+    line-height: 1.2;
+}
+
+.account--overlay .account-logo {
+    width: 78px;
+    border-radius: 15px;
+}
+
+.account--overlay .account-logo img {
+    width: 56px;
+}
+
+.account--overlay .account__avatar {
+    width: 48px;
+    border-radius: 16px;
+}
+
+.account--overlay .account__avatar::before {
+    right: -16px;
+}
+
+@media (max-height: 570px) {
+    .maze-deck {
+        width: min(100%, max(142px, 80dvh - 116px));
+    }
+}

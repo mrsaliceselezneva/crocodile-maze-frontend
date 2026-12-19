@@ -1,20 +1,79 @@
-import { Route, Routes } from "react-router";
+import { lazy, Suspense } from "react";
+import { Button, Spin } from "antd";
+import { Navigate, Route, Routes, useLocation } from "react-router";
+import { useSession } from "@/auth/useSession";
+import { destination, pagesFor } from "@/pages/AccountPage/routes";
+import CardScene from "@/components/CardScene/CardScene";
+import entrance from "@/assets/maze/entrance.png";
 
-import HomePage from "./pages/HomePage";
-import GamePage from "./pages/GamePage";
-import ProfilePage from "./pages/ProfilePage";
-import MainLayout from "./layouts/MainLayout";
+const AccountPage = lazy(() => import("@/pages/AccountPage/AccountPage"));
+const LoginPage = lazy(() => import("@/pages/LoginPage/LoginPage"));
 
-function App() {
+function Loading() {
     return (
-        <Routes>
-            <Route element={<MainLayout />}>
-                <Route index element={<HomePage />} />
-                <Route path="game" element={<GamePage />} />
-                <Route path="profile" element={<ProfilePage />} />
-            </Route>
-        </Routes>
+        <CardScene>
+            <div className="session-message" role="status"><Spin /> Загрузка…</div>
+        </CardScene>
     );
 }
 
-export default App;
+export default function App() {
+    return (
+        <Suspense fallback={<Loading />}>
+            <SessionRoutes />
+        </Suspense>
+    );
+}
+
+function SessionRoutes() {
+    const { session, signIn, signOut } = useSession();
+    const { pathname, search, hash, state } = useLocation();
+
+    if (session.isPending || (session.isError && session.isFetching)) return <Loading />;
+    if (session.isError) {
+        return (
+            <CardScene imageSrc={entrance}>
+                <div className="session-message">
+                    <h1>Не удалось проверить сеанс</h1>
+                    <p role="alert">{session.error.message}</p>
+                    <Button type="primary" onClick={() => session.refetch()}>
+                        Повторить
+                    </Button>
+                </div>
+            </CardScene>
+        );
+    }
+
+    const user = session.data?.user;
+    if (!user) {
+        const from = destination(pathname + search + hash);
+        return (
+            <Routes>
+                <Route path="/login" element={<LoginPage key="login" onLogin={signIn} />} />
+                <Route path="/register" element={<LoginPage key="register" register onLogin={signIn} />} />
+                <Route path="*" element={<Navigate to="/login" state={{ from }} replace />} />
+            </Routes>
+        );
+    }
+
+    const pages = pagesFor(user.role);
+    const afterLogin = <Navigate to={destination(state?.from, pages)} replace />;
+    return (
+        <Routes>
+            <Route path="/login" element={afterLogin} />
+            <Route path="/register" element={afterLogin} />
+            {pages.map(page => (
+                <Route key={page.path} path={page.path} element={
+                    <AccountPage
+                        page={page}
+                        user={user}
+                        onLogout={signOut}
+                        checking={session.isFetching}
+                        onCheck={async () => (await session.refetch()).data?.user.role}
+                    />
+                } />
+            ))}
+            <Route path="*" element={<Navigate to={pages[0].path} replace />} />
+        </Routes>
+    );
+}
