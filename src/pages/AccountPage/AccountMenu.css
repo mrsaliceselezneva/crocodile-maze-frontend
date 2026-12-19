@@ -73,21 +73,12 @@
 }
 
 .account-menu__identity {
-    display: flex;
-    gap: 14px;
-    align-items: center;
     margin: 14px 0 8px;
     padding-bottom: 16px;
     background: url("@/assets/account/divider.svg") bottom / 100% 1px no-repeat;
     font-size: 14px;
     font-weight: 700;
     color: var(--color-text-muted);
-}
-
-.account-menu__identity .dice-avatar {
-    width: 58px;
-    height: 58px;
-    border-radius: 20px;
 }
 
 .account-menu__identity strong {

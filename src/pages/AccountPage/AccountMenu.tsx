@@ -93,11 +93,8 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                 <h2 id="account-title">{account.sections.profile}</h2>
                 <button className="account-menu__close" aria-label={account.profile.close} onClick={close} />
                 <div className="account-menu__identity">
-                    <DiceAvatar avatar={user.avatar} motionRef={visible ? motionRef : undefined} />
-                    <div>
-                        <span>{account.profile.codeforces}</span>
-                        <strong>{user.username}</strong>
-                    </div>
+                    <span>{account.profile.codeforces}</span>
+                    <strong>{user.username}</strong>
                 </div>
                 <div className="account-menu__motion">
                     {(["followCursor", "idleAnimation"] as const).map(field => (

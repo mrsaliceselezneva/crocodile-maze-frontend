@@ -7,7 +7,7 @@ import {
 type Target = { die: SVGSVGElement; eyes: SVGGElement; pose: Pose; goal: Pose };
 type Action = { name: Gesture; start: number; direction: number };
 
-// У кнопки и открытого профиля общая шкала времени, но разные центры взгляда.
+// Анимация работает только для узлов, которым передан motionRef.
 function createMotionRef(followCursor: boolean, idleAnimation: boolean) {
     const targets = new Set<Target>();
     let pointer: { x: number; y: number } | null = null;
@@ -126,7 +126,7 @@ function createMotionRef(followCursor: boolean, idleAnimation: boolean) {
         }
     }
 
-    // React 19 вызывает очистку callback ref также при закрытии меню и смене режима.
+    // React 19 вызывает очистку callback ref при размонтировании и смене режима.
     return (die: SVGSVGElement | null) => {
         const eyes = die?.querySelector<SVGGElement>(".dice-avatar__eyes");
         if (!die || !eyes) return;

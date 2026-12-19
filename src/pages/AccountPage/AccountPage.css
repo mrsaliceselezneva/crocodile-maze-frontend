@@ -61,7 +61,18 @@
 }
 
 button.account-logo {
+    place-content: center;
+    gap: 4px;
     cursor: pointer;
+}
+
+.account-logo__chevron {
+    width: 24px;
+    color: var(--color-accent-text);
+}
+
+.account-logo[aria-expanded="true"] .account-logo__chevron {
+    transform: scaleY(-1);
 }
 
 .account__avatar {
@@ -153,6 +164,10 @@ button.account-logo:hover, .section-link:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .account-logo__chevron {
+        transition: transform 160ms ease-out;
+    }
+
     .account__nav:not([hidden]) {
         animation: sections-appear 150ms ease-out;
     }
@@ -262,6 +277,10 @@ button.account-logo:hover, .section-link:hover {
 
 .account--overlay .account-logo img {
     width: 56px;
+}
+
+.account--overlay .account-logo__chevron {
+    width: 20px;
 }
 
 .account--overlay .account__avatar {

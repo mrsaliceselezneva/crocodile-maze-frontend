@@ -99,6 +99,10 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         onClick={() => setExpanded(open => !open)}
                     >
                         {logo}
+                        <svg className="account-logo__chevron" viewBox="0 0 24 9" aria-hidden="true">
+                            <path d="M2 2L12 7L22 2" fill="none" stroke="currentColor" strokeWidth="2.5"
+                                strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
                     </button>
                 ) : <span className="account-logo">{logo}</span>}
                 <h1>{page.title}</h1>
