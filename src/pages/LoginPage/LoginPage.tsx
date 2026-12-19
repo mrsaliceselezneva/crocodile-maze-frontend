@@ -3,6 +3,8 @@ import { EyeInvisibleOutlined } from "@ant-design/icons";
 import { Button, Form, Input } from "antd";
 import { Link, useLocation, useNavigate } from "react-router";
 import { FieldErrors, register as registerGuest, type LoginFields, type RegistrationFields } from "@/api/auth";
+import { passwordHint, passwordRules, textRules } from "@/auth/validation";
+import { auth, errors } from "@/i18n";
 import CardScene from "@/components/CardScene/CardScene";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import entrance from "@/assets/maze/entrance.png";
@@ -13,16 +15,7 @@ type Props = {
     onLogin: (credentials: LoginFields) => Promise<void>;
 };
 
-const textRules = (message: string) => [
-    { required: true, whitespace: true, message },
-    { max: 150, message: "Используй не больше 150 символов." },
-];
-
-const passwordRules = [
-    { min: 8, message: "Введи не меньше 8 символов." },
-    { pattern: /^[A-Za-z0-9!@#$%_-]+$/, message: "Допустимы латинские буквы, цифры и !@#$%_- без пробелов." },
-    { pattern: /[^0-9]/, message: "Пароль не может состоять только из цифр." },
-];
+const { fields, validation } = auth;
 
 export default function LoginPage({ register = false, onLogin }: Props) {
     const [form] = Form.useForm<RegistrationFields>();
@@ -30,9 +23,8 @@ export default function LoginPage({ register = false, onLogin }: Props) {
     const [error, setError] = useState("");
     const { state } = useLocation();
     const navigate = useNavigate();
-    const action = register ? "Зарегистрироваться" : "Войти";
-    const switchText = register ? "Войти" : "Зарегистрироваться";
-    const title = register ? "Регистрация" : "Вход";
+    const { title, action, switchPrompt } = register ? auth.register : auth.login;
+    const switchText = register ? auth.login.action : auth.register.action;
 
     async function submit(values: RegistrationFields) {
         if (loading) return;
@@ -56,12 +48,12 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                 // Регистрация и вход — два отдельных запроса. Не отправляем заявку повторно.
                 navigate("/login", { replace: true, state: { from: state?.from, registered: username } });
             } else if (reason instanceof FieldErrors) {
-                form.setFields(Object.entries(reason.fields).map(([name, errors]) => ({
+                form.setFields(Object.entries(reason.fields).map(([name, messages]) => ({
                     name: name as keyof RegistrationFields,
-                    errors,
+                    errors: messages,
                 })));
             } else {
-                setError(reason instanceof Error ? reason.message : "Не удалось отправить форму.");
+                setError(reason instanceof Error ? reason.message : errors.submit);
             }
         } finally {
             setLoading(false);
@@ -77,9 +69,7 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                 <div className="login-card__body">
                     <h1 id="login-title">{title}</h1>
                     {!register && state?.registered && (
-                        <p className="login-card__notice" role="status">
-                            Заявка отправлена. Войти автоматически не получилось. Введи пароль ещё раз.
-                        </p>
+                        <p className="login-card__notice" role="status">{auth.registered}</p>
                     )}
                     <Form
                         form={form}
@@ -95,24 +85,24 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                     >
                         {register && (
                             <div className="login-card__names">
-                                <Form.Item label="Имя" name="first_name" rules={textRules("Введи имя.")}>
+                                <Form.Item label={fields.firstName} name="first_name" rules={textRules(validation.firstNameRequired)}>
                                     <Input autoComplete="given-name" />
                                 </Form.Item>
-                                <Form.Item label="Фамилия" name="last_name" rules={textRules("Введи фамилию.")}>
+                                <Form.Item label={fields.lastName} name="last_name" rules={textRules(validation.lastNameRequired)}>
                                     <Input autoComplete="family-name" />
                                 </Form.Item>
                             </div>
                         )}
-                        <Form.Item label="Хендл Codeforces" name="username" rules={textRules("Введи хендл.")}>
+                        <Form.Item label={fields.username} name="username" rules={textRules(validation.usernameRequired)}>
                             <Input autoComplete="username" autoCapitalize="none" spellCheck={false} />
                         </Form.Item>
                         <Form.Item
-                            label="Пароль"
+                            label={fields.password}
                             name="password"
                             validateFirst
-                            extra={register && "От 8 символов. Латинские буквы, цифры и !@#$%_-"}
+                            extra={register && passwordHint}
                             rules={[
-                                { required: true, message: "Введи пароль." },
+                                { required: true, message: validation.passwordRequired },
                                 ...(register ? passwordRules : []),
                             ]}
                         >
@@ -130,7 +120,7 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                         </Button>
                     </Form>
                     <p className="login-card__switch">
-                        {register ? "Уже есть аккаунт? " : "Нет аккаунта? "}
+                        {switchPrompt}{" "}
                         {loading ? <span>{switchText}</span> : (
                             <Link to={register ? "/login" : "/register"} state={{ from: state?.from }}>
                                 {switchText}

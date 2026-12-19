@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "antd";
+import { account, errors } from "@/i18n";
 import "./AccountMenu.css";
 
 type Props = {
@@ -52,7 +53,7 @@ export default function AccountMenu({ username, checking, onLogout, onPin, cover
         try {
             await onLogout();
         } catch {
-            setError("Сеанс не завершён. Проверь подключение и повтори выход.");
+            setError(errors.sessionNotClosed);
         } finally {
             setLeaving(false);
         }
@@ -71,7 +72,7 @@ export default function AccountMenu({ username, checking, onLogout, onPin, cover
                 ref={avatar}
                 type="button"
                 className="account__avatar"
-                aria-label="Мой профиль"
+                aria-label={account.sections.profile}
                 aria-haspopup="dialog"
                 aria-expanded={visible}
                 aria-controls="account-menu"
@@ -81,12 +82,12 @@ export default function AccountMenu({ username, checking, onLogout, onPin, cover
                 onClick={pin}
             />
             <div id="account-menu" className="account-menu" role="dialog" hidden={!visible} aria-labelledby="account-title">
-                <h2 id="account-title">Мой профиль</h2>
-                <button className="account-menu__close" aria-label="Закрыть профиль" onClick={close} />
+                <h2 id="account-title">{account.sections.profile}</h2>
+                <button className="account-menu__close" aria-label={account.profile.close} onClick={close} />
                 <div className="account-menu__identity">
                     <span className="account-menu__avatar" aria-hidden="true" />
                     <div>
-                        <span>Codeforces</span>
+                        <span>{account.profile.codeforces}</span>
                         <strong>{username}</strong>
                     </div>
                 </div>
@@ -101,7 +102,7 @@ export default function AccountMenu({ username, checking, onLogout, onPin, cover
                     loading={leaving}
                     onClick={signOut}
                 >
-                    {leaving ? "Выходим…" : "Выйти"}
+                    {leaving ? account.profile.loggingOut : account.profile.logout}
                 </Button>
             </div>
         </div>

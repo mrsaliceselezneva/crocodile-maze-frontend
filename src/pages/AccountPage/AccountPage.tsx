@@ -3,6 +3,7 @@ import { HomeOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { NavLink } from "react-router";
 import type { User } from "@/api/auth";
+import { account, common } from "@/i18n";
 import crocodile from "@/assets/auth/crocodile.png";
 import entrance from "@/assets/maze/entrance.png";
 import passage from "@/assets/account/mazeart.png";
@@ -30,12 +31,12 @@ function PendingRequest({ checking, onCheck }: Pick<Props, "checking" | "onCheck
 
     return (
         <div className="pending-request">
-            <h2>Заявка на рассмотрении</h2>
-            <p>Когда администратор подтвердит заявку, ты сможешь войти в лабиринт.</p>
+            <h2>{account.request.title}</h2>
+            <p>{account.request.description}</p>
             <Button type="primary" size="large" loading={checking} onClick={checkStatus}>
-                Проверить статус
+                {account.request.checkStatus}
             </Button>
-            {checked && <p role="status">Заявка пока не подтверждена.</p>}
+            {checked && <p role="status">{account.request.pending}</p>}
         </div>
     );
 }
@@ -92,7 +93,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     <button
                         ref={toggle}
                         className="account-logo"
-                        aria-label={expanded ? "Свернуть меню" : "Развернуть меню"}
+                        aria-label={expanded ? account.menu.collapse : account.menu.expand}
                         aria-expanded={expanded}
                         aria-controls="sections"
                         onClick={() => setExpanded(open => !open)}
@@ -111,7 +112,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
             {links.length > 0 && (
-                <nav id="sections" className="account__nav" aria-label="Основное меню" hidden={!expanded}>
+                <nav id="sections" className="account__nav" aria-label={account.menu.label} hidden={!expanded}>
                     {links.map(({ path, title, icon }) => (
                         <NavLink key={path} to={path} className="section-link" onClick={closeOverlay}>
                             {icon === "home"
@@ -128,7 +129,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 </div>
                 {guest
                     ? <PendingRequest checking={checking} onCheck={onCheck} />
-                    : <p className="opening-soon">Скоро открытие</p>}
+                    : <p className="opening-soon">{common.comingSoon}</p>}
             </main>
         </div>
     );

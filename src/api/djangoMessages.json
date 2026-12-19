@@ -1,0 +1,8 @@
+{
+    "usernameTaken": "Этот хендл уже занят.",
+    "passwordCharacters": "Допустимы латинские буквы, цифры и символы !@#$%_-. Пробелы запрещены.",
+    "passwordSimilar": "too similar",
+    "passwordCommon": "too common",
+    "passwordTooShort": "too short",
+    "passwordNumeric": "entirely numeric"
+}

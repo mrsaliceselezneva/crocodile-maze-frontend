@@ -1,4 +1,5 @@
 import type { User } from "@/api/auth";
+import { account } from "../../i18n/index.ts";
 
 export type AccountPageInfo = {
     path: string;
@@ -6,23 +7,24 @@ export type AccountPageInfo = {
     icon?: "home" | "maze" | "student" | "teacher" | "team" | "bag" | "monster";
 };
 
-const home: AccountPageInfo = { path: "/", title: "Главная", icon: "home" };
-const profile: AccountPageInfo = { path: "/profile", title: "Мой профиль" };
+const titles = account.sections;
+const home: AccountPageInfo = { path: "/", title: titles.home, icon: "home" };
+const profile: AccountPageInfo = { path: "/profile", title: titles.profile };
 const sections: Record<User["role"], AccountPageInfo[]> = {
     ADMIN: [
         home,
-        { path: "/game", title: "Лабиринты", icon: "maze" },
-        { path: "/students", title: "Ученики", icon: "student" },
-        { path: "/teachers", title: "Учителя", icon: "teacher" },
-        { path: "/groups", title: "Группы", icon: "team" },
-        { path: "/items", title: "Предметы", icon: "bag" },
-        { path: "/monsters", title: "Монстры", icon: "monster" },
+        { path: "/game", title: titles.mazes, icon: "maze" },
+        { path: "/students", title: titles.students, icon: "student" },
+        { path: "/teachers", title: titles.teachers, icon: "teacher" },
+        { path: "/groups", title: titles.groups, icon: "team" },
+        { path: "/items", title: titles.items, icon: "bag" },
+        { path: "/monsters", title: titles.monsters, icon: "monster" },
         profile,
     ],
     STUDENT: [
         home,
-        { path: "/game", title: "Лабиринт", icon: "maze" },
-        { path: "/backpack", title: "Рюкзак", icon: "bag" },
+        { path: "/game", title: titles.maze, icon: "maze" },
+        { path: "/backpack", title: titles.backpack, icon: "bag" },
         profile,
     ],
     GUEST: [profile],

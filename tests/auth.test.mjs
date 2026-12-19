@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { FieldErrors, loadSession, login, logout, register } from "../src/api/auth.ts";
+import { auth, errors } from "../src/i18n/index.ts";
+import { passwordTooShort } from "../src/auth/validation.ts";
 
 const user = { id: 12, username: "runner", role: "GUEST" };
 const credentials = { username: user.username, password: "example_42" };
@@ -36,14 +38,13 @@ test("вход запрашивает CSRF и передаёт хендл и п�
 
 test("неверный пароль не приводит к попытке обновить токен", async t => {
     const calls = mockApi(t, new Response(null, { status: 401 }));
-    await assert.rejects(login(credentials), /Неверный хендл или пароль/);
+    await assert.rejects(login(credentials), { message: errors.invalidCredentials });
     assert.equal(calls.length, 1);
 });
 
 test("ошибка регистрации привязана к полю хендла", async t => {
-    const errors = { username: ["Этот хендл уже занят."] };
-    mockApi(t, Response.json(errors, { status: 400 }));
-    await assert.rejects(register(fields), new FieldErrors(errors));
+    mockApi(t, Response.json({ username: ["Этот хендл уже занят."] }, { status: 400 }));
+    await assert.rejects(register(fields), new FieldErrors({ username: [auth.validation.usernameTaken] }));
 });
 
 test("после перезагрузки получаем роль через профиль, без повторного входа", async t => {
@@ -76,13 +77,13 @@ test("просроченный refresh означает конец сеанса"
 
 test("при сбое сервера или неизвестной роли доступ остаётся закрытым", async t => {
     mockApi(t, new Response(null, { status: 503 }), Response.json({ ...user, role: "UNKNOWN" }));
-    await assert.rejects(loadSession("valid"), /профиль/);
-    await assert.rejects(loadSession("valid"), /профиль/);
+    await assert.rejects(loadSession("valid"), { message: errors.profile });
+    await assert.rejects(loadSession("valid"), { message: errors.profile });
 });
 
 test("выход требует подтверждения от сервера", async t => {
     const calls = mockApi(t, new Response(null, { status: 403 }), new Response(null, { status: 204 }));
-    await assert.rejects(logout(), /подтвердить запрос/);
+    await assert.rejects(logout(), { message: errors.requestRejected });
     await logout();
     assert.equal(calls[1].method, "POST");
     assert.equal(calls[1].url, "/api/auth/logout/");
@@ -92,7 +93,7 @@ test("выход требует подтверждения от сервера",
 test("устаревший сервер без API авторизации даёт понятную ошибку 404", async t => {
     const calls = mockApi(t, new Response("Not Found", { status: 404 }));
     document.cookie = "";
-    await assert.rejects(loadSession(), /API авторизации.*404/);
+    await assert.rejects(loadSession(), { message: errors.authApiMissing });
     assert.deepEqual(calls.map(c => c.url), ["/api/auth/csrf/"]);
 });
 
@@ -101,4 +102,25 @@ test("запрос регистрации сохраняет имена и ис�
     await register(fields);
     assert.equal(calls[0].url, "/api/auth/register/");
     assert.deepEqual(JSON.parse(calls[0].body), fields);
+});
+
+test("ошибки пароля используют словарь формы с сохранением неизвестных сообщений", async t => {
+    const password = [
+        "This password is too similar to the username.",
+        "This password is too common.",
+        "This password is too short.",
+        "This password is entirely numeric.",
+        "Допустимы латинские буквы, цифры и символы !@#$%_-. Пробелы запрещены.",
+        "Additional server rule",
+    ];
+    mockApi(t, Response.json({ password }, { status: 400 }));
+    const { validation } = auth;
+    await assert.rejects(register(fields), new FieldErrors({ password: [
+        validation.passwordSimilar,
+        validation.passwordCommon,
+        passwordTooShort,
+        validation.passwordNumeric,
+        validation.passwordCharacters,
+        "Additional server rule",
+    ] }));
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { account } from "../src/i18n/index.ts";
 import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 
 test("гостю доступны только профиль и статус заявки", () => {
@@ -28,8 +29,9 @@ test("у администратора и ученика свои разделы 
     const admin = pagesFor("ADMIN");
     const student = pagesFor("STUDENT");
     const menu = pages => pages.filter(page => page.icon).map(page => page.title);
-    assert.deepEqual(menu(admin), ["Главная", "Лабиринты", "Ученики", "Учителя", "Группы", "Предметы", "Монстры"]);
-    assert.deepEqual(menu(student), ["Главная", "Лабиринт", "Рюкзак"]);
+    const titles = account.sections;
+    assert.deepEqual(menu(admin), [titles.home, titles.mazes, titles.students, titles.teachers, titles.groups, titles.items, titles.monsters]);
+    assert.deepEqual(menu(student), [titles.home, titles.maze, titles.backpack]);
     assert.equal(destination("/backpack", student), "/backpack");
     assert.equal(destination("/backpack", admin), "/");
     for (const path of ["/students", "/teachers", "/groups", "/items", "/monsters"]) {
@@ -42,7 +44,7 @@ test("у администратора и ученика свои разделы 
 test("главная идёт первой в меню и сохраняет параметры адреса", () => {
     for (const role of ["ADMIN", "STUDENT"]) {
         const pages = pagesFor(role);
-        assert.deepEqual(pages[0], { path: "/", title: "Главная", icon: "home" });
+        assert.deepEqual(pages[0], { path: "/", title: account.sections.home, icon: "home" });
         assert.equal(destination("/?news=1#start", pages), "/?news=1#start");
         assert.equal(destination("//", pages), "/");
     }

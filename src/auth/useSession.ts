@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { loadSession, login, logout, type LoginFields } from "@/api/auth";
+import { errors } from "@/i18n";
 
 const sessionQuery = {
     queryKey: ["session"],
@@ -46,7 +47,7 @@ export function useSession() {
             ...sessionQuery,
             queryFn: () => loadSession(access),
         });
-        if (!current) throw new Error("Сеанс истёк. Войди ещё раз.");
+        if (!current) throw new Error(errors.sessionExpired);
         channel.current?.postMessage("login");
     }
 

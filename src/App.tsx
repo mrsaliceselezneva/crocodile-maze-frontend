@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Button, Spin } from "antd";
 import { Navigate, Route, Routes, useLocation } from "react-router";
+import { common, errors } from "@/i18n";
 import { useSession } from "@/auth/useSession";
 import { destination, pagesFor } from "@/pages/AccountPage/routes";
 import CardScene from "@/components/CardScene/CardScene";
@@ -12,7 +13,7 @@ const LoginPage = lazy(() => import("@/pages/LoginPage/LoginPage"));
 function Loading() {
     return (
         <CardScene>
-            <div className="session-message" role="status"><Spin /> Загрузка…</div>
+            <div className="session-message" role="status"><Spin /> {common.loading}</div>
         </CardScene>
     );
 }
@@ -34,10 +35,10 @@ function SessionRoutes() {
         return (
             <CardScene imageSrc={entrance}>
                 <div className="session-message">
-                    <h1>Не удалось проверить сеанс</h1>
+                    <h1>{errors.sessionCheck}</h1>
                     <p role="alert">{session.error.message}</p>
                     <Button type="primary" onClick={() => session.refetch()}>
-                        Повторить
+                        {common.retry}
                     </Button>
                 </div>
             </CardScene>

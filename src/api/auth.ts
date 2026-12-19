@@ -1,3 +1,7 @@
+import { auth, errors } from "../i18n/index.ts";
+import { passwordTooShort } from "../auth/validation.ts";
+import djangoMessages from "./djangoMessages.json" with { type: "json" };
+
 export type LoginFields = {
     username: string;
     password: string;
@@ -18,7 +22,7 @@ export class FieldErrors extends Error {
     readonly fields: Partial<Record<keyof RegistrationFields, string[]>>;
 
     constructor(fields: FieldErrors["fields"]) {
-        super("Проверь данные формы.");
+        super(errors.invalidFields);
         this.fields = fields;
     }
 }
@@ -32,10 +36,10 @@ async function request(path: string, options: RequestInit = {}) {
             ...options,
         });
     } catch {
-        throw new Error("Сервер не отвечает. Проверь подключение и попробуй ещё раз.");
+        throw new Error(errors.noResponse);
     }
     if (response.status === 404) {
-        throw new Error("Сервер не нашёл API авторизации (404). Проверь, запущена ли актуальная версия Django.");
+        throw new Error(errors.authApiMissing);
     }
     return response;
 }
@@ -48,10 +52,10 @@ async function post(path: "register" | "login" | "refresh" | "logout", fields?: 
     let token = csrfCookie();
     if (!token) {
         const response = await request("csrf");
-        if (!response.ok) throw new Error("Не удалось подключиться к серверу.");
+        if (!response.ok) throw new Error(errors.connection);
         token = csrfCookie();
     }
-    if (!token) throw new Error("Разреши cookie для этого сайта и повтори попытку.");
+    if (!token) throw new Error(errors.cookiesDisabled);
 
     const response = await request(path, {
         method: "POST",
@@ -59,34 +63,38 @@ async function post(path: "register" | "login" | "refresh" | "logout", fields?: 
         body: JSON.stringify(fields),
     });
     if (response.status === 403) {
-        throw new Error("Не удалось подтвердить запрос. Обнови страницу.");
+        throw new Error(errors.requestRejected);
     }
     if (response.status === 400 && fields) {
         const data = await response.json().catch(() => null);
-        const errors: FieldErrors["fields"] = {};
+        const fieldErrors: FieldErrors["fields"] = {};
         for (const field of Object.keys(fields) as (keyof RegistrationFields)[]) {
             if (Array.isArray(data?.[field])) {
-                errors[field] = data[field].map(translateError);
+                fieldErrors[field] = data[field].map(translateError);
             }
         }
-        if (Object.keys(errors).length) throw new FieldErrors(errors);
+        if (Object.keys(fieldErrors).length) throw new FieldErrors(fieldErrors);
     }
     return response;
 }
 
+// Django отдаёт текст вместо кодов ошибок. Незнакомые сообщения сохраняем.
 function translateError(message: string) {
-    if (message.includes("too similar")) return "Пароль слишком похож на личные данные.";
-    if (message.includes("too common")) return "Этот пароль слишком распространён.";
-    if (message.includes("too short")) return "Введи не меньше 8 символов.";
-    if (message.includes("entirely numeric")) return "Пароль не может состоять только из цифр.";
+    const { validation } = auth;
+    if (message === djangoMessages.usernameTaken) return validation.usernameTaken;
+    if (message === djangoMessages.passwordCharacters) return validation.passwordCharacters;
+    if (message.includes(djangoMessages.passwordSimilar)) return validation.passwordSimilar;
+    if (message.includes(djangoMessages.passwordCommon)) return validation.passwordCommon;
+    if (message.includes(djangoMessages.passwordTooShort)) return passwordTooShort;
+    if (message.includes(djangoMessages.passwordNumeric)) return validation.passwordNumeric;
     return message;
 }
 
 async function readAccess(response: Response): Promise<string> {
-    if (!response.ok) throw new Error("Не удалось подтвердить вход. Попробуй ещё раз.");
+    if (!response.ok) throw new Error(errors.loginFailed);
     const data = await response.json().catch(() => null);
     if (typeof data?.access !== "string" || !data.access) {
-        throw new Error("Сервер не подтвердил вход.");
+        throw new Error(errors.invalidLoginResponse);
     }
     return data.access;
 }
@@ -98,13 +106,13 @@ async function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
 
 export async function register(fields: RegistrationFields) {
     const response = await post("register", fields);
-    if (response.status !== 201) throw new Error("Не удалось зарегистрироваться. Попробуй ещё раз.");
+    if (response.status !== 201) throw new Error(errors.registration);
 }
 
 export function login(fields: LoginFields) {
     return withSessionLock(async () => {
         const response = await post("login", fields);
-        if (response.status === 401) throw new Error("Неверный хендл или пароль.");
+        if (response.status === 401) throw new Error(errors.invalidCredentials);
         return readAccess(response);
     });
 }
@@ -112,7 +120,7 @@ export function login(fields: LoginFields) {
 export function logout() {
     return withSessionLock(async () => {
         const response = await post("logout");
-        if (response.status !== 204) throw new Error("Не удалось выйти. Попробуй ещё раз.");
+        if (response.status !== 204) throw new Error(errors.logout);
     });
 }
 
@@ -133,7 +141,7 @@ async function getUser(access: string): Promise<User | null> {
     const user = response.ok && await response.json().catch(() => null);
     if (typeof user?.id !== "number" || typeof user.username !== "string" ||
         !["GUEST", "STUDENT", "ADMIN"].includes(user.role)) {
-        throw new Error("Не удалось получить профиль.");
+        throw new Error(errors.profile);
     }
     return user;
 }
