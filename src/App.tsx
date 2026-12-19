@@ -1,6 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Button, Spin } from "antd";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { common, errors } from "@/i18n";
 import { useSession } from "@/auth/useSession";
 import { destination, pagesFor } from "@/pages/AccountPage/routes";
@@ -29,6 +29,16 @@ export default function App() {
 function SessionRoutes() {
     const { session, signIn, signOut } = useSession();
     const { pathname, search, hash, state } = useLocation();
+    const user = session.data?.user;
+    const navigate = useNavigate();
+    const waitingForApproval = useRef<number | undefined>(undefined);
+
+    useEffect(() => {
+        if (user?.role === "STUDENT" && waitingForApproval.current === user.id && pathname === "/profile") {
+            void navigate("/", { replace: true });
+        }
+        waitingForApproval.current = user?.role === "GUEST" ? user.id : undefined;
+    }, [user, pathname, navigate]);
 
     if (session.isPending || (session.isError && session.isFetching)) return <Loading />;
     if (session.isError) {
@@ -45,7 +55,6 @@ function SessionRoutes() {
         );
     }
 
-    const user = session.data?.user;
     if (!user) {
         const from = destination(pathname + search + hash);
         return (

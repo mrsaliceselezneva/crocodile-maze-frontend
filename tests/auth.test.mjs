@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { FieldErrors, getRegistrationRequests, loadSession, login, logout, register } from "../src/api/auth.ts";
+import { QueryClient } from "@tanstack/react-query";
+import { sessionQuery, withAdminAccess } from "../src/auth/session.ts";
+import {
+    approveRegistrationRequest, FieldErrors, getRegistrationRequests, loadSession,
+    login, logout, register, SessionExpiredError,
+} from "../src/api/auth.ts";
 import { auth, errors } from "../src/i18n/index.ts";
 import { passwordTooShort } from "../src/auth/validation.ts";
 
 const user = { id: 12, username: "runner", role: "GUEST" };
 const credentials = { username: user.username, password: "example_42" };
 const fields = { ...credentials, first_name: "Иван", last_name: "Иванов" };
+const request = { id: user.id, username: user.username, first_name: fields.first_name, last_name: fields.last_name };
 
 // Изолируем клиент от браузера и Django. Важны порядок и число запросов.
 function mockApi(t, ...responses) {
@@ -128,7 +134,7 @@ test("ошибки пароля используют словарь формы �
 test("регистрация, профиль и заявка возвращают один и тот же публичный аватар", async t => {
     const avatar = { dice_type: "D4", color: "purple", accessory: "wizard_hat", frame: "stars" };
     const profile = { ...user, avatar, avatar_settings: { follow_cursor: true, idle_animation: false } };
-    const entry = { id: user.id, username: user.username, first_name: fields.first_name, last_name: fields.last_name, avatar };
+    const entry = { ...request, avatar };
     const calls = mockApi(t, Response.json(profile, { status: 201 }), Response.json(profile), Response.json([entry]));
     assert.deepEqual(await register(fields), profile);
     assert.deepEqual((await loadSession("valid")).user, profile);
@@ -138,4 +144,122 @@ test("регистрация, профиль и заявка возвращаю�
     ]);
     assert.deepEqual(JSON.parse(calls[0].body), fields);
     assert.equal(calls[2].headers.Authorization, "Bearer admin");
+});
+
+test("пустой список, пустые имена и незнакомый аватар допустимы", async t => {
+    const legacy = { ...request, first_name: "", last_name: "", avatar: { dice_type: "unknown" } };
+    mockApi(t, Response.json([]), Response.json([legacy]));
+    assert.deepEqual(await getRegistrationRequests("admin"), []);
+    assert.deepEqual(await getRegistrationRequests("admin"), [{ ...legacy, avatar: null }]);
+});
+
+test("повреждённые заявки и ошибки сервера не маскируются под пустой список", async t => {
+    const invalid = [
+        { results: [] }, [null], [request, { ...request, id: -1 }], [{ ...request, id: "12" }],
+        [{ ...request, username: " " }], [{ ...request, first_name: {} }], [{ ...request, last_name: null }],
+    ];
+    const responses = [...invalid.map(value => Response.json(value)), new Response("html"), Response.json([], { status: 500 })];
+    mockApi(t, ...responses);
+    for (const _ of responses) {
+        await assert.rejects(getRegistrationRequests("admin"), { message: errors.registrationRequests });
+    }
+});
+
+test("отмена загрузки заявок передаётся в fetch и не становится ошибкой подключения", async t => {
+    const controller = new AbortController();
+    const calls = mockApi(t, () => {
+        controller.abort();
+        throw controller.signal.reason;
+    });
+    await assert.rejects(getRegistrationRequests("admin", controller.signal), { name: "AbortError" });
+    assert.equal(calls[0].signal.aborted, true);
+});
+
+test("подтверждение отправляет POST без тела и требует 204 от сервера", async t => {
+    const unexpected = [200, 400, 503];
+    const calls = mockApi(t, new Response(null, { status: 204 }), ...unexpected.map(status => new Response(null, { status })));
+    assert.equal(await approveRegistrationRequest("admin", user.id), "approved");
+    assert.equal(calls[0].url, "/api/auth/registration-requests/12/approve/");
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[0].headers.Authorization, "Bearer admin");
+    assert.equal(calls[0].body, undefined);
+    for (const status of unexpected) {
+        await assert.rejects(approveRegistrationRequest("admin", user.id), { message: errors.approveRegistration }, String(status));
+    }
+});
+
+test("некорректный ID заявки не попадает в URL", async t => {
+    const calls = mockApi(t);
+    for (const id of [0, -1, 1.5, NaN, "12"]) {
+        await assert.rejects(approveRegistrationRequest("admin", id), { message: errors.approveRegistration });
+    }
+    assert.equal(calls.length, 0);
+});
+
+test("404 означает отсутствие заявки только при подтверждении", async t => {
+    mockApi(t, Response.json({ detail: "Открытая заявка не найдена." }, { status: 404 }),
+        new Response(null, { status: 404 }));
+    assert.equal(await approveRegistrationRequest("admin", user.id), "missing");
+    await assert.rejects(getRegistrationRequests("admin"), { message: errors.authApiMissing });
+});
+
+test("для обеих операций с заявками 401 требует обновить сеанс, а 403 сообщает об отказе", async t => {
+    const calls = mockApi(t, ...[401, 403, 401, 403].map(status => new Response(null, { status })));
+    for (const action of [() => getRegistrationRequests("admin"), () => approveRegistrationRequest("admin", user.id)]) {
+        await assert.rejects(action(), SessionExpiredError);
+        await assert.rejects(action(), { message: errors.requestRejected });
+    }
+    assert.equal(calls.length, 4);
+});
+
+const admin = { id: 1, username: "admin", role: "ADMIN" };
+
+function signedIn(profile = admin) {
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery.queryKey, { user: profile, access: "old" });
+    return client;
+}
+
+test("обновление сессии общее для списка и подтверждения, обе операции повторяются один раз", async t => {
+    const client = signedIn();
+    const calls = mockApi(t,
+        new Response(null, { status: 401 }), new Response(null, { status: 401 }),
+        Response.json({ access: "new" }), Response.json(admin),
+        Response.json([]), new Response(null, { status: 204 }),
+    );
+    const result = await Promise.all([
+        withAdminAccess(client, admin.id, getRegistrationRequests),
+        withAdminAccess(client, admin.id, access => approveRegistrationRequest(access, user.id)),
+    ]);
+    assert.deepEqual(result, [[], "approved"]);
+    assert.equal(calls.filter(call => call.url === "/api/auth/refresh/").length, 1);
+    assert.deepEqual(calls.slice(-2).map(call => call.headers.Authorization), ["Bearer new", "Bearer new"]);
+});
+
+test("после смены аккаунта подтверждение не повторяется от имени другого администратора", async t => {
+    const client = signedIn();
+    const calls = mockApi(t,
+        new Response(null, { status: 401 }),
+        Response.json({ access: "new" }), Response.json({ ...admin, id: admin.id + 1 }),
+    );
+    await assert.rejects(withAdminAccess(client, admin.id, access => approveRegistrationRequest(access, user.id)),
+        SessionExpiredError);
+    assert.equal(calls.filter(call => call.url.endsWith("/approve/")).length, 1);
+});
+
+test("после выхода или без прав администратора запрос заявок не отправляется", async t => {
+    const client = signedIn(user);
+    const calls = mockApi(t);
+    await assert.rejects(withAdminAccess(client, user.id, getRegistrationRequests), SessionExpiredError);
+    client.setQueryData(sessionQuery.queryKey, null);
+    await assert.rejects(withAdminAccess(client, admin.id, getRegistrationRequests), SessionExpiredError);
+    assert.equal(calls.length, 0);
+});
+
+test("после повторного 401 цикл обновлений не начинается", async t => {
+    const client = signedIn();
+    const calls = mockApi(t, new Response(null, { status: 401 }),
+        Response.json({ access: "new" }), Response.json(admin), new Response(null, { status: 401 }));
+    await assert.rejects(withAdminAccess(client, admin.id, getRegistrationRequests), SessionExpiredError);
+    assert.equal(calls.length, 4);
 });

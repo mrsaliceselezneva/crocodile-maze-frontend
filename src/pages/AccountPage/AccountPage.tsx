@@ -9,6 +9,8 @@ import entrance from "@/assets/maze/entrance.png";
 import passage from "@/assets/account/mazeart.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import AccountMenu from "./AccountMenu";
+import RegistrationRequests from "./RegistrationRequests";
+import { useRegistrationRequests } from "./useRegistrationRequests";
 import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
 import "./icons.css";
@@ -80,6 +82,10 @@ function useNavigation() {
 
 export default function AccountPage({ page, user, onLogout, checking, onCheck }: Props) {
     const guest = user.role === "GUEST";
+    const requests = useRegistrationRequests(user);
+    const showRequests = user.role === "ADMIN" && page.icon === "student";
+    const count = user.role === "ADMIN" ? requests.data?.length : 0;
+    const badge = count ? <span className="request-count" title={account.requests.title}>{count}</span> : null;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
     const overlayOpen = overlay && expanded && links.length > 0;
@@ -99,6 +105,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         onClick={() => setExpanded(open => !open)}
                     >
                         {logo}
+                        {!expanded && badge}
                         <span className="account-logo__chevron" aria-hidden="true" />
                     </button>
                 ) : <span className="account-logo">{logo}</span>}
@@ -120,17 +127,24 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                                 ? <HomeOutlined className="account-icon account-icon--home" aria-hidden="true" />
                                 : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                             {title}
+                            {icon === "student" && badge}
                         </NavLink>
                     ))}
                 </nav>
             )}
-            <main className="account__stage" inert={overlayOpen}>
-                <div className="maze-deck">
-                    <TorchArt src={image} className="maze-deck__art" />
-                </div>
-                {guest
-                    ? <PendingRequest checking={checking} onCheck={onCheck} />
-                    : <p className="opening-soon">{common.comingSoon}</p>}
+            <main className={showRequests ? "account__requests" : "account__stage"} inert={overlayOpen}>
+                {showRequests ? (
+                    <RegistrationRequests key={user.id} adminId={user.id} requests={requests} />
+                ) : (
+                    <>
+                        <div className="maze-deck">
+                            <TorchArt src={image} className="maze-deck__art" />
+                        </div>
+                        {guest
+                            ? <PendingRequest checking={checking} onCheck={onCheck} />
+                            : <p className="opening-soon">{common.comingSoon}</p>}
+                    </>
+                )}
             </main>
         </div>
     );

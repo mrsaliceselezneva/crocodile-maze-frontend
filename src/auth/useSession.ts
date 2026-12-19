@@ -2,14 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { loadSession, login, logout, type LoginFields } from "@/api/auth";
 import { errors } from "@/i18n";
-
-const sessionQuery = {
-    queryKey: ["session"],
-    networkMode: "always",
-    retry: false,
-} as const;
-
-type Session = Awaited<ReturnType<typeof loadSession>>;
+import { sessionQuery, type Session } from "./session.ts";
 
 async function clearSession(client: QueryClient) {
     await client.cancelQueries(sessionQuery);
@@ -25,7 +18,11 @@ export function useSession() {
         queryFn: () => loadSession(client.getQueryData<Session>(sessionQuery.queryKey)?.access),
         staleTime: 5000,
         refetchOnWindowFocus: query => !!query.state.data,
-        refetchInterval: query => query.state.data ? 15 * 60 * 1000 : false,
+        refetchInterval: query => {
+            const user = query.state.data?.user;
+            if (!user) return false;
+            return user.role === "GUEST" ? 10_000 : 15 * 60 * 1000;
+        },
     });
 
     useEffect(() => {

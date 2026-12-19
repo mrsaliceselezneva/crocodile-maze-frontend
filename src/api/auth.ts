@@ -1,4 +1,4 @@
-import type { Avatar } from "./avatar";
+import { isAvatar, type Avatar } from "./avatar.ts";
 import { auth, errors } from "../i18n/index.ts";
 import { passwordTooShort } from "../auth/validation.ts";
 import djangoMessages from "./djangoMessages.json" with { type: "json" };
@@ -32,18 +32,22 @@ export class FieldErrors extends Error {
     }
 }
 
-async function request(path: string, options: RequestInit = {}) {
+type RequestOptions = RequestInit & { allowMissing?: boolean };
+
+async function request(path: string, { allowMissing, signal, ...options }: RequestOptions = {}) {
+    const timeout = AbortSignal.timeout(15000);
     let response: Response;
     try {
         response = await fetch(`/api/auth/${path}/`, {
             cache: "no-store",
-            signal: AbortSignal.timeout(15000),
+            signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
             ...options,
         });
     } catch {
+        signal?.throwIfAborted();
         throw new Error(errors.noResponse);
     }
-    if (response.status === 404) {
+    if (response.status === 404 && !allowMissing) {
         throw new Error(errors.authApiMissing);
     }
     return response;
@@ -139,17 +143,48 @@ function refresh() {
     });
 }
 
-function authorizedGet(path: "me" | "registration-requests", access: string) {
-    return request(path, {
-        headers: { Authorization: `Bearer ${access}` },
-    });
+export class SessionExpiredError extends Error {}
+
+function accessHeaders(access: string) {
+    return { Authorization: `Bearer ${access}` };
 }
 
-export async function getRegistrationRequests(access: string): Promise<RegistrationRequest[]> {
-    const response = await authorizedGet("registration-requests", access);
+async function adminRequest(path: string, access: string, options: RequestOptions) {
+    const response = await request(path, { ...options, headers: accessHeaders(access) });
+    if (response.status === 401) throw new SessionExpiredError(errors.sessionExpired);
+    if (response.status === 403) throw new Error(errors.requestRejected);
+    return response;
+}
+
+function readRegistrationRequest(value: unknown): RegistrationRequest {
+    if (!value || typeof value !== "object") throw new Error(errors.registrationRequests);
+    const { id, username, first_name, last_name, avatar } = value as Partial<RegistrationRequest>;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1
+        || typeof username !== "string" || !username.trim()
+        || typeof first_name !== "string" || typeof last_name !== "string") {
+        throw new Error(errors.registrationRequests);
+    }
+    return { id, username, first_name, last_name, avatar: isAvatar(avatar) ? avatar : null };
+}
+
+export async function getRegistrationRequests(access: string, signal?: AbortSignal): Promise<RegistrationRequest[]> {
+    const response = await adminRequest("registration-requests", access, { signal });
     const entries = response.ok && await response.json().catch(() => null);
+    signal?.throwIfAborted();
     if (!Array.isArray(entries)) throw new Error(errors.registrationRequests);
-    return entries;
+    return entries.map(readRegistrationRequest);
+}
+
+export async function approveRegistrationRequest(access: string, userId: number): Promise<"approved" | "missing"> {
+    if (!Number.isSafeInteger(userId) || userId < 1) throw new Error(errors.approveRegistration);
+    const response = await adminRequest(`registration-requests/${userId}/approve`, access, {
+        method: "POST",
+        // Другой администратор мог подтвердить заявку после загрузки списка.
+        allowMissing: true,
+    });
+    if (response.status === 404) return "missing";
+    if (response.status !== 204) throw new Error(errors.approveRegistration);
+    return "approved";
 }
 
 function isUser(value: unknown): value is User {
@@ -160,7 +195,7 @@ function isUser(value: unknown): value is User {
 }
 
 async function getUser(access: string): Promise<User | null> {
-    const response = await authorizedGet("me", access);
+    const response = await request("me", { headers: accessHeaders(access) });
     if (response.status === 401) return null;
 
     const user = response.ok && await response.json().catch(() => null);
