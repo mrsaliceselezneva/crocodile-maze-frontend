@@ -63,6 +63,21 @@ test("профиль учитывает серверные настройки и
     assert.deepEqual(createAvatarSettingsStore(34).getSnapshot(), defaults);
 });
 
+test("повторная проверка профиля не перезаписывает те же настройки движения", () => {
+    mockStorage();
+    const store = createAvatarSettingsStore(12);
+    const snapshots = [];
+    store.subscribe(() => snapshots.push(store.getSnapshot()));
+    store.synced({ follow_cursor: true, idle_animation: false });
+    store.synced({ follow_cursor: true, idle_animation: false });
+    store.synced({ follow_cursor: true, idle_animation: true });
+    assert.deepEqual(snapshots, [
+        { followCursor: true, idleAnimation: false, synced: true },
+        { ...defaults, synced: true },
+    ]);
+    assert.deepEqual(createAvatarSettingsStore(12).getSnapshot(), { ...defaults, synced: true });
+});
+
 test("изменение одного флажка не сбрасывает другой на сервере", () => {
     const server = { follow_cursor: false, idle_animation: true };
     assert.deepEqual(motionChanges(server, defaults), { follow_cursor: true });

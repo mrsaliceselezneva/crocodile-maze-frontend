@@ -128,7 +128,7 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                             />
                         </Form.Item>
                         {error && <p className="form-error" role="alert">{error}</p>}
-                        <Button type="primary" htmlType="submit" loading={loading} disabled={false}>
+                        <Button type="primary" htmlType="submit" loading={loading} aria-busy={loading}>
                             {action}
                             <span className="login-card__arrow" aria-hidden="true" />
                         </Button>

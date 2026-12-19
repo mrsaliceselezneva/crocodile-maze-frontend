@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { memo, type Ref } from "react";
 import { isAvatar, type Avatar } from "@/api/avatar";
 import { Accessories } from "./Accessories";
 import { Frame } from "./Frame";
@@ -27,7 +27,7 @@ function Die({ avatar, motionRef }: { avatar: Avatar; motionRef?: Ref<SVGSVGElem
     );
 }
 
-export function DiceAvatar({ avatar, label, motionRef }: Props) {
+export const DiceAvatar = memo(function DiceAvatar({ avatar, label, motionRef }: Props) {
     const data = isAvatar(avatar) ? avatar : null;
     const frame = data && frameStyle(data.frame);
     return (
@@ -46,4 +46,4 @@ export function DiceAvatar({ avatar, label, motionRef }: Props) {
             )}
         </span>
     );
-}
+});

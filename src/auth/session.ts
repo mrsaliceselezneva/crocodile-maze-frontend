@@ -10,6 +10,30 @@ export const sessionQuery = {
 
 export type Session = Awaited<ReturnType<typeof loadSession>>;
 
+// Время из JWT задаёт только момент обновления. Права и профиль всегда проверяет сервер.
+export function refreshAt(access: string): number {
+    try {
+        const parts = access.split(".");
+        if (parts.length !== 3) return Infinity;
+        const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const { exp, iat } = JSON.parse(atob(payload));
+        if (!Number.isSafeInteger(exp) || !Number.isSafeInteger(iat) || exp <= iat) return Infinity;
+        const lifetimeMs = (exp - iat) * 1000;
+        const leadMs = Math.min(30_000, lifetimeMs / 10);
+        return exp * 1000 - leadMs;
+    } catch {
+        return Infinity;
+    }
+}
+
+export function nextSessionCheck(session: Session | undefined, now = Date.now()) {
+    if (!session) return false;
+    const interval = session.user.role === "GUEST" ? 10_000 : 15 * 60 * 1000;
+    const remaining = refreshAt(session.access) - now;
+    // При расхождении часов избегаем серии запросов без паузы.
+    return remaining > 0 ? Math.min(remaining, interval) : interval;
+}
+
 export function withAdminAccess<T>(
     client: QueryClient,
     adminId: number,

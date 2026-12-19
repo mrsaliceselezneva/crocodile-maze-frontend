@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveAvatarSettings, type User } from "../api/auth.ts";
 import type { AvatarSettings } from "../api/avatar.ts";
@@ -50,6 +50,8 @@ export function createAvatarSettingsStore(userId: number) {
             save({ ...settings, [field]: enabled });
         },
         synced(server: AvatarSettings) {
+            if (settings.synced && settings.followCursor === server.follow_cursor
+                && settings.idleAnimation === server.idle_animation) return;
             save({ followCursor: server.follow_cursor, idleAnimation: server.idle_animation, synced: true });
         },
     };
@@ -75,15 +77,24 @@ export function useAvatarSettings({ id: userId, avatar_settings: server }: Pick<
     const store = useMemo(() => createAvatarSettingsStore(userId), [userId]);
     const local = useSyncExternalStore(store.subscribe, store.getSnapshot);
     const motion = avatarPreferences(local, server);
+    useEffect(() => {
+        // Запоминаем и изменения с другого устройства, включая возврат к двум включённым флажкам.
+        if (server && (local.synced || !server.follow_cursor || !server.idle_animation)) store.synced(server);
+    }, [store, server, local.synced]);
+
     const save = useMutation({
         retry: false,
         networkMode: "always",
         mutationFn: ({ changes }: { changes: Partial<AvatarSettings>; next: AvatarMotion }) =>
             withUserAccess(client, userId, access => saveAvatarSettings(access, changes)),
-        onSuccess(settings) {
+        async onSuccess(settings) {
+            // Уже начатый GET /me может вернуть старые флажки. Не прерываем ротацию токена.
+            const query = client.getQueryCache().find(sessionQuery);
+            if (query?.state.fetchStatus === "fetching") await query.promise?.catch(() => undefined);
             store.synced(settings);
+            if (query?.state.status !== "success") return;
             client.setQueryData<Session>(sessionQuery.queryKey, session => {
-                if (session?.user.id !== userId) return session;
+                if (session?.user.id !== userId) return undefined;
                 return { ...session, user: { ...session.user, avatar_settings: settings } };
             });
         },

@@ -1,4 +1,6 @@
 {
+    "required": ["This field is required.", "This field may not be blank.", "This field may not be null."],
+    "textTooLong": "Ensure this field has no more than 150 characters.",
     "usernameTaken": "Этот хендл уже занят.",
     "passwordCharacters": "Допустимы латинские буквы, цифры и символы !@#$%_-. Пробелы запрещены.",
     "passwordSimilar": "too similar",

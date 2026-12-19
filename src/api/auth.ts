@@ -1,6 +1,6 @@
 import { isAvatar, isAvatarSettings, type Avatar, type AvatarSettings } from "./avatar.ts";
 import { auth, errors } from "../i18n/index.ts";
-import { passwordTooShort } from "../auth/validation.ts";
+import { passwordTooShort, textTooLong } from "../auth/validation.ts";
 import djangoMessages from "./djangoMessages.json" with { type: "json" };
 
 export type LoginFields = {
@@ -80,7 +80,7 @@ async function post(path: "register" | "login" | "refresh" | "logout", fields?: 
     if (response.status === 403) {
         throw new Error(errors.requestRejected);
     }
-    if (response.status === 400 && fields) {
+    if (fields && (response.status === 400 || response.status === 422)) {
         const data = await response.json().catch(() => null);
         const fieldErrors: FieldErrors["fields"] = {};
         for (const field of Object.keys(fields) as (keyof RegistrationFields)[]) {
@@ -88,19 +88,22 @@ async function post(path: "register" | "login" | "refresh" | "logout", fields?: 
             if (messages.length) fieldErrors[field] = messages;
         }
         const general = [...validationMessages(data?.non_field_errors), ...validationMessages(data?.detail)];
-        if (Object.keys(fieldErrors).length || general.length) throw new FieldErrors(fieldErrors, general);
+        if (Object.keys(fieldErrors).length || general.length) throw new FieldErrors(fieldErrors, [...new Set(general)]);
     }
     return response;
 }
 
 function validationMessages(raw: unknown) {
     const list: unknown[] = Array.isArray(raw) ? raw : [raw];
-    return list.filter((value): value is string => typeof value === "string" && !!value.trim()).map(translateError);
+    return list.filter((value): value is string => typeof value === "string" && !!value.trim())
+        .map(value => translateError(value.trim()));
 }
 
 // Django отдаёт текст вместо кодов ошибок. Незнакомые сообщения сохраняем.
 function translateError(message: string) {
     const { validation } = auth;
+    if (djangoMessages.required.includes(message)) return validation.required;
+    if (message === djangoMessages.textTooLong) return textTooLong;
     if (message === djangoMessages.usernameTaken) return validation.usernameTaken;
     if (message === djangoMessages.passwordCharacters) return validation.passwordCharacters;
     if (message.includes(djangoMessages.passwordSimilar)) return validation.passwordSimilar;
@@ -270,7 +273,7 @@ function readUser(value: unknown): User | null {
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1
         || typeof username !== "string" || !username.trim()
         || (role !== "GUEST" && role !== "STUDENT" && role !== "ADMIN")
-        || (registration_status != null && !isRegistrationStatus(registration_status))) return null;
+        || (registration_status != null && (role !== "GUEST" || !isRegistrationStatus(registration_status)))) return null;
     const user: User = { id, username, role };
     if (registration_status !== undefined) user.registration_status = registration_status;
     if (avatar !== undefined) user.avatar = isAvatar(avatar) ? avatar : null;

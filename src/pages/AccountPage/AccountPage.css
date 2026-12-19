@@ -2,7 +2,7 @@
 
 .account {
     --serif: "Maze Serif", Georgia, serif;
-    --side: 74px;
+    --side: clamp(62px, (100dvh - 236px) / 7, 74px);
     --page-x: 44px;
     --page-y: 30px;
     --header-height: 62px;
@@ -18,6 +18,7 @@
 }
 
 .account__header {
+    position: relative;
     grid-column: 1 / -1;
     z-index: 3;
     display: flex;
@@ -32,13 +33,13 @@
     line-height: 1.37;
 }
 
-.account-logo, .account__avatar, .section-link {
+.account-logo, .account__avatar {
     position: relative;
     flex-shrink: 0;
     border-radius: 21px;
 }
 
-.account-logo::before, .section-link::before {
+.account-logo::before {
     content: "";
     position: absolute;
     inset: -12px -17px -21px;
@@ -60,22 +61,6 @@
         url("@/assets/account/logobg.svg") center / 100% 100% no-repeat;
 }
 
-button.account-logo {
-    cursor: pointer;
-}
-
-.account-logo__chevron {
-    position: absolute;
-    top: 100%;
-    width: 80px;
-    height: 22px;
-    background: url("@/assets/account/icons/swipe.svg") center / contain no-repeat;
-}
-
-.account-logo[aria-expanded="true"] .account-logo__chevron {
-    transform: scaleY(-1);
-}
-
 .account__avatar {
     display: block;
     border: 0;
@@ -92,75 +77,9 @@ button.account-logo {
     height: 100%;
 }
 
-.account__nav:not([hidden]) {
-    grid-area: 2 / 1;
-    z-index: 2;
-    display: grid;
-    justify-self: start;
-    pointer-events: none;
-    align-content: start;
-    gap: 10px;
-}
-
-.section-link {
-    --shadow: url("@/assets/account/navshade.png");
-    --plate: url("@/assets/account/navbg.svg");
-    --rim: url("@/assets/account/navrim.svg");
-    pointer-events: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    width: var(--side);
-    height: var(--side);
-    color: #c4c9bf;
-    font-size: 11.3px;
-    letter-spacing: -0.15px;
-    line-height: 15px;
-    font-weight: 700;
-    text-decoration: none;
-    background:
-        var(--rim) center / calc(100% - 2px) calc(100% - 2px) no-repeat,
-        var(--plate) center / 100% 100% no-repeat;
-}
-
-.section-link.active {
-    --plate: url("@/assets/account/selectedbg.svg");
-    --rim: url("@/assets/account/selectedrim.svg");
-    color: #26180e;
-}
-
-@media (hover: hover) {
-    button.account-logo:hover, .section-link:not(.active):hover {
-        outline: 1px solid var(--color-accent-text);
-    }
-}
-
 .codeforces-handle {
     text-underline-offset: 3px;
     text-decoration-color: #b9d68f80;
-}
-
-.request-count {
-    position: absolute;
-    top: -5px;
-    right: -5px;
-    min-width: 24px;
-    padding: 0 5px;
-    border: 2px solid var(--color-bg);
-    border-radius: 20px;
-    color: var(--color-accent-soft);
-    background: var(--color-accent-text);
-    font: 800 13px/20px "Maze Sans", var(--sans);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: normal;
-    text-align: center;
-}
-
-.section-link.active .request-count {
-    color: var(--color-on-primary);
-    background: var(--color-primary);
 }
 
 .account__stage {
@@ -173,8 +92,12 @@ button.account-logo {
     text-align: center;
 }
 
-.account:not(.account--overlay) .account__nav:not([hidden]) + .account__stage {
+.account:not(.account--overlay):has(.account__nav) .account__stage {
     padding-inline: calc(var(--side) + 12px);
+}
+
+html:has(.account__shade) {
+    overflow: hidden;
 }
 
 .account__shade {
@@ -183,28 +106,6 @@ button.account-logo {
     z-index: 1;
     background: rgb(7 10 13 / 64%);
     backdrop-filter: blur(3px);
-}
-
-.account--overlay .account__nav:not([hidden]) {
-    position: fixed;
-    inset: calc(var(--page-y) + var(--header-height) + 20px) auto var(--page-y) var(--page-x);
-    grid-template-rows: repeat(auto-fill, var(--side));
-    grid-auto-flow: column;
-    gap: 8px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .account-logo__chevron {
-        transition: transform 160ms ease-out;
-    }
-
-    .account__nav:not([hidden]) {
-        animation: sections-appear 150ms ease-out;
-    }
-
-    @keyframes sections-appear {
-        from { opacity: 0; transform: translateX(-8px); }
-    }
 }
 
 /* Размеры слоёв колоды относительно её тени 412 × 510 в макете. */
@@ -276,24 +177,18 @@ button.account-logo {
         --page-y: 17px;
         row-gap: 22px;
     }
-
-    .account__nav:not([hidden]) {
-        gap: 6px;
-    }
-
-    .section-link {
-        gap: 1px;
-        border-radius: 17px;
-        font-size: 10px;
-    }
 }
 
 .account--overlay {
-    --side: clamp(60px, (100dvh - 145px) / 7, 74px);
+    --side: clamp(62px, (100dvh - 142px) / 7, 74px);
     --page-x: 16px;
     --page-y: 17px;
     --header-height: 48px;
     row-gap: 13px;
+}
+
+.account--overlay:has(.account__nav) {
+    row-gap: 32px;
 }
 
 .account--overlay .account__header {
@@ -315,17 +210,26 @@ button.account-logo {
     width: 56px;
 }
 
-.account--overlay .account-logo__chevron {
-    width: 65px;
-    height: 19px;
-}
-
 .account--overlay .account__avatar {
     border-radius: 16px;
 }
 
 .account--overlay .account__avatar .dice-avatar {
     border-radius: 16px;
+}
+
+@media (max-width: 370px) {
+    .account--overlay .account__header {
+        gap: 8px;
+    }
+
+    .account--overlay .account-logo {
+        width: 60px;
+    }
+
+    .account--overlay .account-logo img {
+        width: 45px;
+    }
 }
 
 @media (max-height: 570px) {

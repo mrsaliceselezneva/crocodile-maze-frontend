@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { HomeOutlined } from "@ant-design/icons";
 import { Button } from "antd";
-import { NavLink } from "react-router";
 import type { User } from "@/api/auth";
 import { account, common } from "@/i18n";
 import crocodile from "@/assets/auth/crocodile.png";
@@ -9,11 +7,11 @@ import entrance from "@/assets/maze/entrance.png";
 import passage from "@/assets/account/mazeart.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import AccountMenu from "./AccountMenu";
+import SectionDeck from "./SectionDeck";
 import RegistrationRequests from "./RegistrationRequests";
 import { useRegistrationRequests } from "./useRegistrationRequests";
 import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
-import "./icons.css";
 
 type Props = {
     page: AccountPageInfo;
@@ -45,7 +43,7 @@ function GuestRequest({ user, checking, onCheck }: Pick<Props, "user" | "checkin
 }
 
 const compactLayout = window.matchMedia(
-    "(max-width: 760px), (max-height: 570px), (pointer: coarse) and (max-width: 1024px)",
+    "(max-width: 760px), (max-height: 620px), (pointer: coarse) and (max-width: 1024px)",
 );
 
 function useNavigation() {
@@ -85,31 +83,27 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const guest = user.role === "GUEST";
     const showRequests = user.role === "ADMIN" && page.icon === "student";
     const requests = useRegistrationRequests(user, showRequests);
-    const count = user.role === "ADMIN" ? requests.pendingCount : 0;
-    const badge = count ? <span className="request-count" title={account.requests.title}>{count}</span> : null;
+    const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
     const overlayOpen = overlay && expanded && links.length > 0;
-    const logo = <img src={crocodile} width={87} alt="" />;
     const image = page.icon === "maze" && user.role === "STUDENT" ? passage : entrance;
 
     return (
         <div className={overlay ? "account account--overlay" : "account"}>
             <header className="account__header">
-                {links.length > 0 ? (
-                    <button
-                        ref={toggle}
-                        className="account-logo"
-                        aria-label={expanded ? account.menu.collapse : account.menu.expand}
-                        aria-expanded={expanded}
-                        aria-controls="sections"
-                        onClick={() => setExpanded(open => !open)}
-                    >
-                        {logo}
-                        {!expanded && badge}
-                        <span className="account-logo__chevron" aria-hidden="true" />
-                    </button>
-                ) : <span className="account-logo">{logo}</span>}
+                <span className="account-logo"><img src={crocodile} width={87} alt="" draggable={false} /></span>
+                {links.length > 0 && (
+                    <SectionDeck
+                        links={links}
+                        current={page}
+                        expanded={expanded}
+                        toggleRef={toggle}
+                        onToggle={() => setExpanded(open => !open)}
+                        onSelect={closeOverlay}
+                        pendingCount={count}
+                    />
+                )}
                 <h1>{page.title}</h1>
                 <AccountMenu
                     key={user.id}
@@ -121,19 +115,6 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            {links.length > 0 && (
-                <nav id="sections" className="account__nav" aria-label={account.menu.label} hidden={!expanded}>
-                    {links.map(({ path, title, icon }) => (
-                        <NavLink key={path} to={path} className="section-link" onClick={closeOverlay}>
-                            {icon === "home"
-                                ? <HomeOutlined className="account-icon account-icon--home" aria-hidden="true" />
-                                : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
-                            {title}
-                            {icon === "student" && badge}
-                        </NavLink>
-                    ))}
-                </nav>
-            )}
             <main className={showRequests ? "account__requests" : "account__stage"} inert={overlayOpen}>
                 {showRequests ? (
                     <RegistrationRequests key={user.id} adminId={user.id} requests={requests} />

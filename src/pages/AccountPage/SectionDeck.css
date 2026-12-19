@@ -1,0 +1,216 @@
+.account__nav {
+    --rows: 7;
+    --step: calc(var(--side) + 10px);
+    --arrow: 40px;
+    --folded: var(--side);
+    --offset: 10px;
+    position: absolute;
+    top: calc(100% + 20px);
+    left: 0;
+    width: var(--folded);
+    height: 0;
+    isolation: isolate;
+    pointer-events: none;
+}
+
+.section-toggle {
+    position: absolute;
+    z-index: 4;
+    width: 100%;
+    height: var(--arrow);
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.section-toggle::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: calc(var(--arrow) / 2);
+    width: 100%;
+    aspect-ratio: 130 / 30;
+    background: url("@/assets/account/icons/swipe.svg") center / contain no-repeat;
+    transform: translate(-50%, -50%) scaleY(-1);
+}
+
+.section-toggle[aria-expanded="false"] {
+    height: calc(var(--folded) + 2 * var(--offset) + 22px);
+    border-radius: 21px;
+}
+
+.section-toggle[aria-expanded="false"]::after {
+    top: calc(var(--folded) + 2 * var(--offset) + 11px);
+    transform: translate(-50%, -50%);
+}
+
+.section-link {
+    --plate: url("@/assets/account/navbg.svg");
+    --rim: url("@/assets/account/navrim.svg");
+    --column: round(down, calc(var(--index) / var(--rows)), 1);
+    --row: mod(var(--index), var(--rows));
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform-origin: top center;
+    transform: translate(calc(-50% + var(--column) * var(--step)), calc(var(--arrow) + var(--row) * var(--step)));
+    border-radius: 28%;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(1px, var(--side) - 69px, 5px);
+    width: var(--side);
+    height: var(--side);
+    color: #c4c9bf;
+    font-size: clamp(9.5px, var(--side) / 6.55, 11.3px);
+    letter-spacing: -0.15px;
+    line-height: 15px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.section-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+        var(--rim) center / calc(100% - 2px) calc(100% - 2px) no-repeat,
+        var(--plate) center / 100% 100% no-repeat;
+}
+
+.section-link::before {
+    content: "";
+    position: absolute;
+    inset: -12px -17px -21px;
+    background: url("@/assets/account/navshade.png") center / 100% 100% no-repeat;
+    z-index: -2;
+    pointer-events: none;
+}
+
+.section-link.active {
+    --plate: url("@/assets/account/selectedbg.svg");
+    --rim: url("@/assets/account/selectedrim.svg");
+    color: #26180e;
+}
+
+/* Верхняя карта совпадает с текущей страницей. Под ней видны два края стопки. */
+.account__nav [inert] .section-link {
+    --depth: 2;
+    width: var(--folded);
+    height: var(--folded);
+    transform: translate(-50%, calc(var(--depth) * var(--offset))) scale(calc(1 - var(--depth) * .06));
+    pointer-events: none;
+}
+
+.account__nav [inert] .section-link:nth-child(1 of :not([data-front])) {
+    --depth: 1;
+    z-index: 1;
+}
+
+.account__nav [inert] .section-link[data-front] {
+    --depth: 0;
+    z-index: 2;
+}
+
+.account__nav [inert] .section-link:nth-child(n+3 of :not([data-front])) {
+    opacity: 0;
+}
+
+.account__nav [inert] .section-link::before {
+    opacity: 0;
+}
+
+@media (hover: hover) {
+    .section-toggle:hover::after {
+        filter: brightness(1.4);
+    }
+
+    .section-link:not(.active):hover {
+        outline: 1px solid var(--color-accent-text);
+    }
+}
+
+.request-count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 24px;
+    padding: 0 5px;
+    border: 2px solid var(--color-bg);
+    border-radius: 20px;
+    color: var(--color-accent-soft);
+    background: var(--color-accent-text);
+    font: 800 13px/20px "Maze Sans", var(--sans);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+    text-align: center;
+}
+
+.section-link.active .request-count {
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+}
+
+@media (max-height: 716px) {
+    .account__nav {
+        --step: calc(var(--side) + 6px);
+    }
+}
+
+.account--overlay .account__nav {
+    --folded: 46px;
+    --offset: 7px;
+    --arrow: 60px;
+    --step: calc(var(--side) + 8px);
+    position: relative;
+    top: auto;
+    flex: none;
+    height: var(--header-height);
+}
+
+.account--overlay .section-toggle::after {
+    width: 60px;
+}
+
+.account--overlay .section-toggle[aria-expanded="false"] {
+    height: 78px;
+}
+
+.account--overlay [inert] .section-link__title {
+    display: none;
+}
+
+.account--overlay .section-toggle .request-count {
+    min-width: 20px;
+    padding-inline: 4px;
+    font: 800 11px/16px "Maze Sans", var(--sans);
+}
+
+/* В коротком окне продолжаем список соседним столбцом. */
+@media (max-height: 590px) {
+    .account--overlay .account__nav { --rows: 4; }
+}
+
+@media (max-height: 370px) {
+    .account--overlay .account__nav { --rows: 3; }
+}
+
+@media (max-height: 285px) {
+    .account--overlay .account__nav { --rows: 2; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .section-link {
+        transition: transform 280ms cubic-bezier(.22,.75,.22,1), opacity 200ms ease, width 200ms ease, height 200ms ease;
+    }
+
+    .section-toggle::after {
+        transition: transform 220ms ease, top 240ms ease;
+    }
+}

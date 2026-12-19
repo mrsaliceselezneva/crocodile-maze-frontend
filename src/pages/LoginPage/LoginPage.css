@@ -56,6 +56,10 @@
     gap: 0 16px;
 }
 
+.login-card__names > .ant-form-item {
+    min-width: 0;
+}
+
 .login-card .ant-form .ant-form-item-vertical .ant-form-item-label > label {
     height: auto;
     font-size: 15px;
