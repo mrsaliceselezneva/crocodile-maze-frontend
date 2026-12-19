@@ -1,3 +1,4 @@
+import type { Avatar } from "./avatar";
 import { auth, errors } from "../i18n/index.ts";
 import { passwordTooShort } from "../auth/validation.ts";
 import djangoMessages from "./djangoMessages.json" with { type: "json" };
@@ -16,7 +17,11 @@ export type User = {
     id: number;
     username: string;
     role: "GUEST" | "STUDENT" | "ADMIN";
+    avatar?: Avatar | null;
 };
+
+export type RegistrationRequest = Pick<User, "id" | "username" | "avatar"> &
+    Pick<RegistrationFields, "first_name" | "last_name">;
 
 export class FieldErrors extends Error {
     readonly fields: Partial<Record<keyof RegistrationFields, string[]>>;
@@ -104,9 +109,11 @@ async function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
     return navigator.locks ? navigator.locks.request("maze-session", task) : task();
 }
 
-export async function register(fields: RegistrationFields) {
+export async function register(fields: RegistrationFields): Promise<User | null> {
     const response = await post("register", fields);
     if (response.status !== 201) throw new Error(errors.registration);
+    const user = await response.json().catch(() => null);
+    return isUser(user) ? user : null;
 }
 
 export function login(fields: LoginFields) {
@@ -132,17 +139,32 @@ function refresh() {
     });
 }
 
-async function getUser(access: string): Promise<User | null> {
-    const response = await request("me", {
+function authorizedGet(path: "me" | "registration-requests", access: string) {
+    return request(path, {
         headers: { Authorization: `Bearer ${access}` },
     });
+}
+
+export async function getRegistrationRequests(access: string): Promise<RegistrationRequest[]> {
+    const response = await authorizedGet("registration-requests", access);
+    const entries = response.ok && await response.json().catch(() => null);
+    if (!Array.isArray(entries)) throw new Error(errors.registrationRequests);
+    return entries;
+}
+
+function isUser(value: unknown): value is User {
+    return !!value && typeof value === "object"
+        && "id" in value && typeof value.id === "number"
+        && "username" in value && typeof value.username === "string"
+        && "role" in value && (value.role === "GUEST" || value.role === "STUDENT" || value.role === "ADMIN");
+}
+
+async function getUser(access: string): Promise<User | null> {
+    const response = await authorizedGet("me", access);
     if (response.status === 401) return null;
 
     const user = response.ok && await response.json().catch(() => null);
-    if (typeof user?.id !== "number" || typeof user.username !== "string" ||
-        !["GUEST", "STUDENT", "ADMIN"].includes(user.role)) {
-        throw new Error(errors.profile);
-    }
+    if (!isUser(user)) throw new Error(errors.profile);
     return user;
 }
 

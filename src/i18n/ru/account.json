@@ -19,6 +19,8 @@
     "profile": {
         "close": "Закрыть профиль",
         "codeforces": "Codeforces",
+        "followCursor": "Следить за мышкой",
+        "idleAnimation": "Двигаться самостоятельно",
         "logout": "Выйти",
         "loggingOut": "Выходим…"
     },

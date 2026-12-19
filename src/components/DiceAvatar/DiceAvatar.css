@@ -1,0 +1,61 @@
+.dice-avatar {
+    box-sizing: border-box;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 65px;
+    height: 62px;
+    border-radius: 22px;
+    border: 1px solid transparent;
+    background: linear-gradient(136deg, #303c29, #232c24);
+    box-shadow: 0 3.58px 5.76px #0d0f12a9;
+    pointer-events: none;
+}
+
+.dice-avatar__die {
+    width: 73%;
+    height: auto;
+    transform-origin: center;
+}
+
+.dice-avatar__eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.dice-avatar__rim {
+    position: absolute;
+    z-index: 1;
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+}
+
+.dice-avatar[data-frame="neutral"] {
+    border-color: #494d4f;
+    background: #23292c;
+    box-shadow: 0 3.58px 5.76px #0d0f12a9, inset 0 0 0 1px #ffffff09;
+}
+
+.dice-avatar[data-frame="gold"] {
+    background: linear-gradient(136deg, #433924, #2d271e);
+}
+
+.dice-avatar[data-frame="ice"] {
+    background: linear-gradient(136deg, #2d3e48, #222b33);
+}
+
+.dice-avatar[data-frame="fire"] {
+    background: linear-gradient(136deg, #452e27, #2c2320);
+}
+
+.dice-avatar[data-frame="stone"] {
+    background: linear-gradient(136deg, #353837, #222626);
+}
+
+.dice-avatar[data-frame="stars"] {
+    background: linear-gradient(136deg, #37344b, #252435);
+}

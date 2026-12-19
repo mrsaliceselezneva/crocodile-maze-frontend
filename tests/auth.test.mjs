@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { FieldErrors, loadSession, login, logout, register } from "../src/api/auth.ts";
+import { FieldErrors, getRegistrationRequests, loadSession, login, logout, register } from "../src/api/auth.ts";
 import { auth, errors } from "../src/i18n/index.ts";
 import { passwordTooShort } from "../src/auth/validation.ts";
 
@@ -123,4 +123,19 @@ test("ошибки пароля используют словарь формы �
         validation.passwordCharacters,
         "Additional server rule",
     ] }));
+});
+
+test("регистрация, профиль и заявка возвращают один и тот же публичный аватар", async t => {
+    const avatar = { dice_type: "D4", color: "purple", accessory: "wizard_hat", frame: "stars" };
+    const profile = { ...user, avatar, avatar_settings: { follow_cursor: true, idle_animation: false } };
+    const entry = { id: user.id, username: user.username, first_name: fields.first_name, last_name: fields.last_name, avatar };
+    const calls = mockApi(t, Response.json(profile, { status: 201 }), Response.json(profile), Response.json([entry]));
+    assert.deepEqual(await register(fields), profile);
+    assert.deepEqual((await loadSession("valid")).user, profile);
+    assert.deepEqual(await getRegistrationRequests("admin"), [entry]);
+    assert.deepEqual(calls.map(c => c.url), [
+        "/api/auth/register/", "/api/auth/me/", "/api/auth/registration-requests/",
+    ]);
+    assert.deepEqual(JSON.parse(calls[0].body), fields);
+    assert.equal(calls[2].headers.Authorization, "Bearer admin");
 });

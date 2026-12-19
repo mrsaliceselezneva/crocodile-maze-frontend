@@ -76,7 +76,7 @@
     display: flex;
     gap: 14px;
     align-items: center;
-    margin: 14px 0 16px;
+    margin: 14px 0 8px;
     padding-bottom: 16px;
     background: url("@/assets/account/divider.svg") bottom / 100% 1px no-repeat;
     font-size: 14px;
@@ -84,13 +84,10 @@
     color: var(--color-text-muted);
 }
 
-.account-menu__avatar {
-    flex: none;
+.account-menu__identity .dice-avatar {
     width: 58px;
     height: 58px;
-    background:
-        url("@/assets/account/owl.png") center / 65% auto no-repeat,
-        url("@/assets/account/profilebg.svg") center / contain no-repeat;
+    border-radius: 20px;
 }
 
 .account-menu__identity strong {
@@ -98,6 +95,34 @@
     font-size: 21px;
     color: var(--color-accent-text);
     overflow-wrap: anywhere;
+}
+
+.account-menu__motion {
+    margin-bottom: 14px;
+}
+
+.account-menu__motion label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.account-menu__motion label:hover {
+    color: var(--color-accent-text);
+}
+
+.account-menu__motion input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-accent-text);
+    cursor: pointer;
 }
 
 .account-menu__exit-icon {

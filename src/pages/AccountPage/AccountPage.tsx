@@ -103,7 +103,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 ) : <span className="account-logo">{logo}</span>}
                 <h1>{page.title}</h1>
                 <AccountMenu
-                    username={user.username}
+                    user={user}
                     checking={checking}
                     onLogout={onLogout}
                     covered={overlayOpen}
