@@ -1,28 +1,27 @@
 .account-profile {
+    --avatar-width: 65px;
+    --inset: 10px;
     position: relative;
     display: grid;
     margin-left: auto;
     flex: none;
 }
 
-/* Курсор может остановиться между кубиком и открытой панелью. */
-.account-profile:has([aria-expanded="true"])::after {
-    content: "";
-    position: absolute;
-    inset: 100% 0 auto;
-    height: 10px;
+.account--overlay .account-profile {
+    --avatar-width: 48px;
+    --inset: 8px;
 }
 
 .account-menu {
+    --row-height: calc(var(--header-height) + 2 * var(--inset));
+    --start-width: calc(var(--avatar-width) + 2 * var(--inset));
+    --gutter: calc(var(--page-x) - var(--inset));
     position: absolute;
-    right: 0;
-    top: calc(100% + 10px);
-    padding: 18px 22px 20px;
-    width: min(332px, 100vw - 2 * var(--page-x));
-    max-height: calc(100dvh - var(--page-y) - var(--header-height) - 22px);
-    overflow: auto;
-    color: inherit;
-    border: 0;
+    top: calc(-1 * var(--inset));
+    right: calc(-1 * var(--inset));
+    width: min(332px, 100vw - 2 * var(--gutter));
+    max-height: calc(100dvh - var(--page-y) - 4px);
+    padding-inline: 20px;
     border-radius: 22px;
     background:
         url("@/assets/account/dialogrim.svg") center / calc(100% - 2px) calc(100% - 2px) no-repeat,
@@ -30,62 +29,71 @@
     box-shadow: 0 12px 32px #0009;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .account-menu:not([hidden]) {
-        animation: profile-appear 140ms ease-out;
+.account-menu:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+}
+
+@media (max-width: 480px) {
+    .account-menu {
+        width: calc(100vw - 2 * var(--gutter));
     }
-
-    @keyframes profile-appear {
-        from { opacity: 0; transform: translateY(-6px); }
-    }
-}
-
-.account-menu h2 {
-    font-size: 23px;
-    font-weight: 700;
-    line-height: 36px;
-}
-
-.account-menu__close {
-    border: 0;
-    padding: 0;
-    cursor: pointer;
-    position: absolute;
-    top: 18px;
-    right: 18px;
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
-    background:
-        url("@/assets/account/icons/close1.svg") center no-repeat,
-        url("@/assets/account/icons/close2.svg") center no-repeat,
-        url("@/assets/account/closebg.svg") center no-repeat;
-}
-
-.account-menu__close::after {
-    content: "";
-    position: absolute;
-    inset: -4px;
-}
-
-.account-menu__close:hover {
-    filter: brightness(1.2);
 }
 
 .account-menu__identity {
-    margin: 14px 0 8px;
-    padding-bottom: 16px;
-    background: url("@/assets/account/divider.svg") bottom / 100% 1px no-repeat;
+    flex: none;
+    display: grid;
+    align-content: center;
+    min-height: var(--row-height);
+    padding: var(--inset) calc(var(--avatar-width) + var(--inset)) var(--inset) 0;
     font-size: 14px;
     font-weight: 700;
     color: var(--color-text-muted);
 }
 
 .account-menu__identity strong {
-    display: block;
     font-size: 21px;
     color: var(--color-accent-text);
     overflow-wrap: anywhere;
+    max-height: 3lh;
+    overflow-y: auto;
+}
+
+.account-menu__body {
+    padding: 8px 0 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: url("@/assets/account/divider.svg") top / 100% 1px no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .account-menu:not([hidden]) {
+        animation: profile-open 280ms ease-out;
+    }
+
+    .account-menu__identity {
+        animation: profile-handle 170ms ease-out;
+    }
+
+    .account-menu__body {
+        animation: profile-details 170ms 110ms ease-out backwards;
+    }
+
+    @keyframes profile-open {
+        from {
+            clip-path: inset(0 0 calc(100% - var(--row-height)) calc(100% - var(--start-width)) round 22px);
+        }
+        40% { clip-path: inset(0 0 calc(100% - var(--row-height)) 0 round 22px); }
+        to { clip-path: inset(0 round 22px); }
+    }
+
+    @keyframes profile-handle {
+        from { opacity: 0; transform: translateX(60%); }
+    }
+
+    @keyframes profile-details {
+        from { opacity: 0; transform: translateY(-24px); }
+    }
 }
 
 .account-menu__motion {

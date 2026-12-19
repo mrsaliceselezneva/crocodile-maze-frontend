@@ -69,14 +69,25 @@
 }
 
 .login-card .ant-input-password-icon {
-    color: var(--color-text-muted);
+    padding: 11px 7px;
+    margin: -11px -7px -11px 0;
 }
 
 .login-card__eye {
-    display: block;
+    display: grid;
+    place-items: center;
     width: 26px;
     height: 18px;
     background: url("@/assets/auth/pupil.svg") center no-repeat, url("@/assets/auth/eye.svg") center no-repeat;
+}
+
+.login-card__eye[data-visible="true"]::after {
+    content: "";
+    width: 100%;
+    height: 2px;
+    border-radius: 1px;
+    background: #adb8ab;
+    transform: rotate(-40deg);
 }
 
 .login-card .ant-btn-primary {

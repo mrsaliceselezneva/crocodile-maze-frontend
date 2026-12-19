@@ -9,7 +9,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-    row-gap: 17px;
+    row-gap: 24px;
     padding: var(--page-y) var(--page-x);
     min-height: 100dvh;
     background: var(--color-bg) url("@/assets/account/scene.jpg") center / cover;
@@ -61,14 +61,15 @@
 }
 
 button.account-logo {
-    place-content: center;
-    gap: 4px;
     cursor: pointer;
 }
 
 .account-logo__chevron {
-    width: 24px;
-    color: var(--color-accent-text);
+    position: absolute;
+    top: 100%;
+    width: 80px;
+    height: 22px;
+    background: url("@/assets/account/icons/swipe.svg") center / contain no-repeat;
 }
 
 .account-logo[aria-expanded="true"] .account-logo__chevron {
@@ -80,7 +81,8 @@ button.account-logo {
     border: 0;
     padding: 0;
     cursor: pointer;
-    width: 65px;
+    z-index: 1;
+    width: var(--avatar-width);
     height: var(--header-height);
     background: transparent;
 }
@@ -157,7 +159,7 @@ button.account-logo:hover, .section-link:hover {
 
 .account--overlay .account__nav:not([hidden]) {
     position: fixed;
-    inset: calc(var(--page-y) + var(--header-height) + 13px) auto var(--page-y) var(--page-x);
+    inset: calc(var(--page-y) + var(--header-height) + 20px) auto var(--page-y) var(--page-x);
     grid-template-rows: repeat(auto-fill, var(--side));
     grid-auto-flow: column;
     gap: 8px;
@@ -234,11 +236,17 @@ button.account-logo:hover, .section-link:hover {
     line-height: 1.5;
 }
 
+@media (max-width: 820px) {
+    .account__header:has(.account__avatar[aria-expanded="true"]) h1 {
+        opacity: 0;
+    }
+}
+
 @media (max-height: 716px) {
     .account {
         --side: 62px;
         --page-y: 17px;
-        row-gap: 13px;
+        row-gap: 22px;
     }
 
     .account__nav:not([hidden]) {
@@ -280,11 +288,11 @@ button.account-logo:hover, .section-link:hover {
 }
 
 .account--overlay .account-logo__chevron {
-    width: 20px;
+    width: 65px;
+    height: 19px;
 }
 
 .account--overlay .account__avatar {
-    width: 48px;
     border-radius: 16px;
 }
 

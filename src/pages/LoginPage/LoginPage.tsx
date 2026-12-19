@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { EyeInvisibleOutlined } from "@ant-design/icons";
 import { Button, Form, Input } from "antd";
 import { Link, useLocation, useNavigate } from "react-router";
 import { FieldErrors, register as registerGuest, type LoginFields, type RegistrationFields } from "@/api/auth";
@@ -108,9 +107,9 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                         >
                             <Input.Password
                                 autoComplete={register ? "new-password" : "current-password"}
-                                iconRender={visible => visible
-                                    ? <EyeInvisibleOutlined />
-                                    : <span className="login-card__eye" />}
+                                iconRender={visible => (
+                                    <span className="login-card__eye" data-visible={visible} aria-hidden="true" />
+                                )}
                             />
                         </Form.Item>
                         {error && <p className="form-error" role="alert">{error}</p>}

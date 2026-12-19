@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "antd";
 import type { User } from "@/api/auth";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
@@ -19,37 +19,51 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
     const [mode, setMode] = useState<"closed" | "preview" | "pinned">("closed");
     const [leaving, setLeaving] = useState(false);
     const [error, setError] = useState("");
+    const profile = useRef<HTMLDivElement>(null);
     const avatar = useRef<HTMLButtonElement>(null);
     const timer = useRef<number | undefined>(undefined);
     const { motion, setMotion } = useAvatarSettings(user.id);
     const motionRef = useAvatarMotion(motion);
     const visible = mode !== "closed" && !covered;
 
-    function cancelHide() {
+    const close = useCallback(() => {
         window.clearTimeout(timer.current);
-    }
+        setMode("closed");
+        setError("");
+    }, []);
 
-    useEffect(() => () => window.clearTimeout(timer.current), []);
+    useEffect(() => {
+        if (!visible) return;
+
+        function dismissOutside(event: Event) {
+            if (event.target instanceof Node && !profile.current?.contains(event.target)) close();
+        }
+
+        function escape(event: KeyboardEvent) {
+            if (event.key !== "Escape") return;
+            if (profile.current?.contains(document.activeElement)) avatar.current?.focus({ preventScroll: true });
+            close();
+        }
+
+        document.addEventListener("pointerdown", dismissOutside, true);
+        document.addEventListener("focusin", dismissOutside);
+        document.addEventListener("keydown", escape);
+        return () => {
+            window.clearTimeout(timer.current);
+            document.removeEventListener("pointerdown", dismissOutside, true);
+            document.removeEventListener("focusin", dismissOutside);
+            document.removeEventListener("keydown", escape);
+        };
+    }, [visible, close]);
 
     function leave() {
-        if (mode !== "preview") return;
-        // Даём курсору пересечь зазор между кубиком и профилем.
-        timer.current = window.setTimeout(() => {
-            setMode(current => current === "preview" ? "closed" : current);
-        }, 180);
+        if (mode === "preview") timer.current = window.setTimeout(close, 180);
     }
 
     function pin() {
-        cancelHide();
+        window.clearTimeout(timer.current);
         onPin();
         setMode("pinned");
-    }
-
-    function close() {
-        cancelHide();
-        setMode("closed");
-        setError("");
-        avatar.current?.focus({ preventScroll: true });
     }
 
     async function signOut() {
@@ -67,12 +81,10 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
 
     return (
         <div
+            ref={profile}
             className="account-profile"
-            onPointerEnter={cancelHide}
+            onPointerEnter={() => window.clearTimeout(timer.current)}
             onPointerLeave={leave}
-            onKeyDown={event => {
-                if (event.key === "Escape" && mode === "preview") close();
-            }}
         >
             <button
                 ref={avatar}
@@ -85,42 +97,48 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                 onPointerEnter={event => {
                     if (event.pointerType === "mouse" && !covered && mode === "closed") setMode("preview");
                 }}
-                onClick={pin}
+                onClick={visible && mode === "pinned" ? close : pin}
             >
                 <DiceAvatar avatar={user.avatar} motionRef={motionRef} />
             </button>
-            <div id="account-menu" className="account-menu" role="dialog" hidden={!visible} aria-labelledby="account-title">
-                <h2 id="account-title">{account.sections.profile}</h2>
-                <button className="account-menu__close" aria-label={account.profile.close} onClick={close} />
+            <div
+                id="account-menu"
+                className="account-menu"
+                role="dialog"
+                aria-label={account.sections.profile}
+                hidden={!visible}
+            >
                 <div className="account-menu__identity">
                     <span>{account.profile.codeforces}</span>
                     <strong>{user.username}</strong>
                 </div>
-                <div className="account-menu__motion">
-                    {(["followCursor", "idleAnimation"] as const).map(field => (
-                        <label key={field}>
-                            <input
-                                type="checkbox"
-                                checked={motion[field]}
-                                onChange={event => setMotion(field, event.target.checked)}
-                            />
-                            {account.profile[field]}
-                        </label>
-                    ))}
+                <div className="account-menu__body">
+                    <div className="account-menu__motion">
+                        {(["followCursor", "idleAnimation"] as const).map(field => (
+                            <label key={field}>
+                                <input
+                                    type="checkbox"
+                                    checked={motion[field]}
+                                    onChange={event => setMotion(field, event.target.checked)}
+                                />
+                                {account.profile[field]}
+                            </label>
+                        ))}
+                    </div>
+                    {error && <p role="alert" className="form-error">{error}</p>}
+                    <Button
+                        type="primary"
+                        size="large"
+                        block
+                        className="account-menu__logout"
+                        icon={<span className="account-menu__exit-icon" aria-hidden="true" />}
+                        disabled={checking}
+                        loading={leaving}
+                        onClick={signOut}
+                    >
+                        {leaving ? account.profile.loggingOut : account.profile.logout}
+                    </Button>
                 </div>
-                {error && <p role="alert" className="form-error">{error}</p>}
-                <Button
-                    type="primary"
-                    size="large"
-                    block
-                    className="account-menu__logout"
-                    icon={<span className="account-menu__exit-icon" aria-hidden="true" />}
-                    disabled={checking}
-                    loading={leaving}
-                    onClick={signOut}
-                >
-                    {leaving ? account.profile.loggingOut : account.profile.logout}
-                </Button>
             </div>
         </div>
     );
