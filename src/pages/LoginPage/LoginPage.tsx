@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Form, Input } from "antd";
 import { Link, useLocation, useNavigate } from "react-router";
 import { FieldErrors, register as registerGuest, type LoginFields, type RegistrationFields } from "@/api/auth";
@@ -20,37 +20,51 @@ export default function LoginPage({ register = false, onLogin }: Props) {
     const [form] = Form.useForm<RegistrationFields>();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const invalidField = useRef<keyof RegistrationFields | undefined>(undefined);
     const { state } = useLocation();
     const navigate = useNavigate();
     const { title, action, switchPrompt } = register ? auth.register : auth.login;
     const switchText = register ? auth.login.action : auth.register.action;
 
+    useEffect(() => {
+        // Во время запроса поля отключены, поэтому возвращаем фокус после ответа.
+        if (!loading && invalidField.current) {
+            form.scrollToField(invalidField.current, { focus: true, block: "nearest" });
+            invalidField.current = undefined;
+        }
+    }, [form, loading]);
+
     async function submit(values: RegistrationFields) {
         if (loading) return;
         setLoading(true);
         setError("");
-        const username = values.username.trim();
-        const credentials = { username, password: values.password };
+        const credentials = { username: values.username.trim(), password: values.password };
         let created = false;
         try {
             if (register) {
-                await registerGuest({
+                const profile = await registerGuest({
                     ...credentials,
                     first_name: values.first_name.trim(),
                     last_name: values.last_name.trim(),
                 });
                 created = true;
+                // Django может нормализовать написание хендла при создании пользователя.
+                if (profile) credentials.username = profile.username;
             }
             await onLogin(credentials);
         } catch (reason) {
             if (created) {
                 // Регистрация и вход — два отдельных запроса. Не отправляем заявку повторно.
-                navigate("/login", { replace: true, state: { from: state?.from, registered: username } });
+                navigate("/login", {
+                    replace: true,
+                    state: { from: state?.from, registered: credentials.username },
+                });
             } else if (reason instanceof FieldErrors) {
-                form.setFields(Object.entries(reason.fields).map(([name, messages]) => ({
-                    name: name as keyof RegistrationFields,
-                    errors: messages,
-                })));
+                const names = (["first_name", "last_name", "username", "password"] as const)
+                    .filter(name => reason.fields[name]);
+                invalidField.current = names[0];
+                form.setFields(names.map(name => ({ name, errors: reason.fields[name] })));
+                setError(reason.general.join(" "));
             } else {
                 setError(reason instanceof Error ? reason.message : errors.submit);
             }
@@ -77,6 +91,7 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                         size="large"
                         requiredMark={false}
                         disabled={loading}
+                        aria-busy={loading}
                         initialValues={{ username: state?.registered }}
                         onFinish={submit}
                         onValuesChange={() => setError("")}

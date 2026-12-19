@@ -1,4 +1,4 @@
-import { isAvatar, type Avatar } from "./avatar.ts";
+import { isAvatar, isAvatarSettings, type Avatar, type AvatarSettings } from "./avatar.ts";
 import { auth, errors } from "../i18n/index.ts";
 import { passwordTooShort } from "../auth/validation.ts";
 import djangoMessages from "./djangoMessages.json" with { type: "json" };
@@ -20,6 +20,7 @@ export type User = {
     username: string;
     role: "GUEST" | "STUDENT" | "ADMIN";
     avatar?: Avatar | null;
+    avatar_settings?: AvatarSettings;
     registration_status?: RegistrationStatus | null;
 };
 
@@ -28,10 +29,12 @@ export type RegistrationRequest = Pick<User, "id" | "username" | "avatar" | "reg
 
 export class FieldErrors extends Error {
     readonly fields: Partial<Record<keyof RegistrationFields, string[]>>;
+    readonly general: string[];
 
-    constructor(fields: FieldErrors["fields"]) {
+    constructor(fields: FieldErrors["fields"], general: string[] = []) {
         super(errors.invalidFields);
         this.fields = fields;
+        this.general = general;
     }
 }
 
@@ -81,13 +84,18 @@ async function post(path: "register" | "login" | "refresh" | "logout", fields?: 
         const data = await response.json().catch(() => null);
         const fieldErrors: FieldErrors["fields"] = {};
         for (const field of Object.keys(fields) as (keyof RegistrationFields)[]) {
-            if (Array.isArray(data?.[field])) {
-                fieldErrors[field] = data[field].map(translateError);
-            }
+            const messages = validationMessages(data?.[field]);
+            if (messages.length) fieldErrors[field] = messages;
         }
-        if (Object.keys(fieldErrors).length) throw new FieldErrors(fieldErrors);
+        const general = [...validationMessages(data?.non_field_errors), ...validationMessages(data?.detail)];
+        if (Object.keys(fieldErrors).length || general.length) throw new FieldErrors(fieldErrors, general);
     }
     return response;
+}
+
+function validationMessages(raw: unknown) {
+    const list: unknown[] = Array.isArray(raw) ? raw : [raw];
+    return list.filter((value): value is string => typeof value === "string" && !!value.trim()).map(translateError);
 }
 
 // Django отдаёт текст вместо кодов ошибок. Незнакомые сообщения сохраняем.
@@ -120,7 +128,7 @@ export async function register(fields: RegistrationFields): Promise<User | null>
     const response = await post("register", fields);
     if (response.status !== 201) throw new Error(errors.registration);
     const user = await response.json().catch(() => null);
-    return isUser(user) ? user : null;
+    return readUser(user);
 }
 
 export function login(fields: LoginFields) {
@@ -147,16 +155,31 @@ function refresh() {
 }
 
 export class SessionExpiredError extends Error {}
+export class AccessDeniedError extends Error {}
 
 function accessHeaders(access: string) {
     return { Authorization: `Bearer ${access}` };
 }
 
-async function adminRequest(path: string, access: string, options: RequestOptions) {
-    const response = await request(path, { ...options, headers: accessHeaders(access) });
+async function authorizedRequest(path: string, access: string, options: RequestOptions) {
+    const response = await request(path, {
+        ...options,
+        headers: { ...options.headers, ...accessHeaders(access) },
+    });
     if (response.status === 401) throw new SessionExpiredError(errors.sessionExpired);
-    if (response.status === 403) throw new Error(errors.requestRejected);
+    if (response.status === 403) throw new AccessDeniedError(errors.requestRejected);
     return response;
+}
+
+export async function saveAvatarSettings(access: string, changes: Partial<AvatarSettings>): Promise<AvatarSettings> {
+    const response = await authorizedRequest("me/avatar-settings", access, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+    });
+    const settings = response.ok && await response.json().catch(() => null);
+    if (!isAvatarSettings(settings)) throw new Error(errors.avatarSettings);
+    return settings;
 }
 
 function isRegistrationStatus(value: unknown): value is RegistrationStatus {
@@ -194,7 +217,7 @@ export async function getRegistrationPage(
 ): Promise<RegistrationPage> {
     const query = new URLSearchParams({ status, page: String(page), page_size: String(registrationPageSize) });
     if (search) query.set("search", search);
-    const response = await adminRequest("registration-requests", access, { query, signal });
+    const response = await authorizedRequest("registration-requests", access, { query, signal });
     const data = response.ok && await response.json().catch(() => null);
     signal?.throwIfAborted();
 
@@ -217,7 +240,7 @@ const outcomes = { approve: "approved", reject: "rejected", accept: "accepted" }
 async function decideRegistration(access: string, userId: number, action: keyof typeof outcomes) {
     const failure = errors[`${action}Registration`];
     if (!Number.isSafeInteger(userId) || userId < 1) throw new Error(failure);
-    const response = await adminRequest(`registration-requests/${userId}/${action}`, access, {
+    const response = await authorizedRequest(`registration-requests/${userId}/${action}`, access, {
         method: "POST",
         allowMissing: true,
     });
@@ -241,31 +264,35 @@ export function rejectRegistrationRequest(access: string, userId: number) {
     return decideRegistration(access, userId, "reject");
 }
 
-function isUser(value: unknown): value is User {
-    return !!value && typeof value === "object"
-        && "id" in value && typeof value.id === "number"
-        && "username" in value && typeof value.username === "string"
-        && "role" in value && (value.role === "GUEST" || value.role === "STUDENT" || value.role === "ADMIN")
-        && (!("registration_status" in value) || value.registration_status === null || isRegistrationStatus(value.registration_status));
+function readUser(value: unknown): User | null {
+    if (!value || typeof value !== "object") return null;
+    const { id, username, role, registration_status, avatar, avatar_settings } = value as Partial<User>;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1
+        || typeof username !== "string" || !username.trim()
+        || (role !== "GUEST" && role !== "STUDENT" && role !== "ADMIN")
+        || (registration_status != null && !isRegistrationStatus(registration_status))) return null;
+    const user: User = { id, username, role };
+    if (registration_status !== undefined) user.registration_status = registration_status;
+    if (avatar !== undefined) user.avatar = isAvatar(avatar) ? avatar : null;
+    if (isAvatarSettings(avatar_settings)) user.avatar_settings = avatar_settings;
+    return user;
 }
 
-async function getUser(access: string): Promise<User | null> {
+export async function checkSession(access: string) {
     const response = await request("me", { headers: accessHeaders(access) });
     if (response.status === 401) return null;
 
-    const user = response.ok && await response.json().catch(() => null);
-    if (!isUser(user)) throw new Error(errors.profile);
-    return user;
+    const user = response.ok && readUser(await response.json().catch(() => null));
+    if (!user) throw new Error(errors.profile);
+    return { user, access };
 }
 
 export async function loadSession(access?: string) {
     if (access) {
-        const user = await getUser(access);
-        if (user) return { user, access };
+        const session = await checkSession(access);
+        if (session) return session;
     }
     // После перезагрузки или 401 пробуем обменять refresh только один раз.
     const next = await refresh();
-    if (!next) return null;
-    const user = await getUser(next);
-    return user ? { user, access: next } : null;
+    return next ? checkSession(next) : null;
 }

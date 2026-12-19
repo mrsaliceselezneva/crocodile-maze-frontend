@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
-import { sessionQuery, withAdminAccess } from "../src/auth/session.ts";
+import { sessionQuery, withAdminAccess, withUserAccess } from "../src/auth/session.ts";
 import {
     acceptRejectedRegistration, approveRegistrationRequest, FieldErrors, getRegistrationPage, loadSession,
-    login, logout, register, rejectRegistrationRequest, SessionExpiredError,
+    login, logout, register, rejectRegistrationRequest, saveAvatarSettings, SessionExpiredError,
 } from "../src/api/auth.ts";
 import { auth, errors } from "../src/i18n/index.ts";
 import { passwordTooShort } from "../src/auth/validation.ts";
@@ -53,6 +53,21 @@ test("неверный пароль не приводит к попытке об
 test("ошибка регистрации привязана к полю хендла", async t => {
     mockApi(t, Response.json({ username: ["Этот хендл уже занят."] }, { status: 400 }));
     await assert.rejects(register(fields), new FieldErrors({ username: [auth.validation.usernameTaken] }));
+});
+
+test("общие ошибки Django видны вместе с полевыми, пустые сообщения пропускаются", async t => {
+    mockApi(t, Response.json({
+        username: ["Этот хендл уже занят.", null], non_field_errors: ["Проверь данные.", ""],
+    }, { status: 400 }), Response.json({ detail: "Ошибка входа." }, { status: 400 }));
+    await assert.rejects(register(fields), new FieldErrors({ username: [auth.validation.usernameTaken] }, ["Проверь данные."]));
+    await assert.rejects(login(credentials), new FieldErrors({}, ["Ошибка входа."]));
+});
+
+test("повреждённые данные аватара не прерывают сеанс, некорректный профиль не открывает доступ", async t => {
+    mockApi(t, Response.json({ ...user, avatar: { frame: "unknown" }, avatar_settings: { idle_animation: true } }),
+        Response.json({ ...user, id: -1 }), Response.json({ ...user, username: " " }));
+    assert.deepEqual((await loadSession("valid")).user, { ...user, avatar: null });
+    for (let i = 0; i < 2; i++) await assert.rejects(loadSession("valid"), { message: errors.profile });
 });
 
 test("после перезагрузки получаем роль через профиль, без повторного входа", async t => {
@@ -319,9 +334,47 @@ test("после выхода или без прав администратор�
 test("после повторного 401 цикл обновлений не начинается", async t => {
     const client = signedIn();
     const calls = mockApi(t, new Response(null, { status: 401 }),
-        Response.json({ access: "new" }), Response.json(admin), new Response(null, { status: 401 }));
+        Response.json({ access: "new" }), Response.json(admin), new Response(null, { status: 401 }),
+        new Response(null, { status: 401 }));
     await assert.rejects(withAdminAccess(client, admin.id, loadRequests), SessionExpiredError);
-    assert.equal(calls.length, 4);
+    assert.equal(calls.filter(call => call.url.endsWith("/refresh/")).length, 1);
+    assert.equal(calls.at(-1).url, "/api/auth/me/");
+    assert.equal(client.getQueryData(sessionQuery.queryKey), null);
+});
+
+test("после 403 проверяем актуальную роль без повтора действия и без обновления токенов", async t => {
+    const client = signedIn();
+    const student = { ...admin, role: "STUDENT" };
+    const calls = mockApi(t, new Response(null, { status: 403 }), Response.json(student));
+    await assert.rejects(withAdminAccess(client, admin.id, loadRequests), { message: errors.requestRejected });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].url, "/api/auth/me/");
+    assert.equal(calls[1].headers.Authorization, "Bearer old");
+    assert.deepEqual(client.getQueryData(sessionQuery.queryKey).user, student);
+    await assert.rejects(withAdminAccess(client, admin.id, loadRequests), SessionExpiredError);
+    assert.equal(calls.length, 2);
+});
+
+test("настройки движения используют обновлённый access текущего гостя", async t => {
+    const client = signedIn(user);
+    const settings = { follow_cursor: false, idle_animation: true };
+    const calls = mockApi(t, new Response(null, { status: 401 }),
+        Response.json({ access: "new" }), Response.json(user), Response.json(settings));
+    const save = access => saveAvatarSettings(access, { follow_cursor: false });
+    assert.deepEqual(await withUserAccess(client, user.id, save), settings);
+    assert.equal(calls[3].url, "/api/auth/me/avatar-settings/");
+    assert.equal(calls[3].method, "PATCH");
+    assert.equal(calls[3].headers.Authorization, "Bearer new");
+    assert.deepEqual(JSON.parse(calls[3].body), { follow_cursor: false });
+});
+
+test("после смены аккаунта изменение движения не отправляется повторно", async t => {
+    const client = signedIn(user);
+    const calls = mockApi(t, new Response(null, { status: 401 }),
+        Response.json({ access: "new" }), Response.json(admin));
+    await assert.rejects(withUserAccess(client, user.id, access =>
+        saveAvatarSettings(access, { idle_animation: false })), SessionExpiredError);
+    assert.equal(calls.filter(call => call.method === "PATCH").length, 1);
 });
 
 test("поиск учеников передаёт строку отдельным параметром и сохраняет общий счётчик заявок", async t => {

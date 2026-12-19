@@ -112,6 +112,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 ) : <span className="account-logo">{logo}</span>}
                 <h1>{page.title}</h1>
                 <AccountMenu
+                    key={user.id}
                     user={user}
                     checking={checking}
                     onLogout={onLogout}

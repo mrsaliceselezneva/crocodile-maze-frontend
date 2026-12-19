@@ -9,7 +9,7 @@ import CodeforcesHandle from "./CodeforcesHandle";
 import "./AccountMenu.css";
 
 type Props = {
-    user: Pick<User, "id" | "username" | "avatar">;
+    user: Pick<User, "id" | "username" | "avatar" | "avatar_settings">;
     checking: boolean;
     onLogout: () => Promise<void>;
     onPin: () => void;
@@ -23,7 +23,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
     const profile = useRef<HTMLDivElement>(null);
     const avatar = useRef<HTMLButtonElement>(null);
     const timer = useRef<number | undefined>(undefined);
-    const { motion, setMotion } = useAvatarSettings(user.id);
+    const { motion, setMotion, saving, error: settingsError } = useAvatarSettings(user);
     const motionRef = useAvatarMotion(motion);
     const visible = mode !== "closed" && !covered;
 
@@ -120,12 +120,14 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                                 <input
                                     type="checkbox"
                                     checked={motion[field]}
+                                    disabled={saving || leaving}
                                     onChange={event => setMotion(field, event.target.checked)}
                                 />
                                 {account.profile[field]}
                             </label>
                         ))}
                     </div>
+                    {settingsError && <p role="alert" className="form-error">{settingsError.message}</p>}
                     {error && <p role="alert" className="form-error">{error}</p>}
                     <Button
                         type="primary"

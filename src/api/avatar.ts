@@ -16,6 +16,14 @@ export type Avatar = {
     [K in keyof typeof supported]: (typeof supported)[K][number];
 };
 
+export type AvatarSettings = { follow_cursor: boolean; idle_animation: boolean };
+
+export function isAvatarSettings(value: unknown): value is AvatarSettings {
+    return !!value && typeof value === "object"
+        && "follow_cursor" in value && typeof value.follow_cursor === "boolean"
+        && "idle_animation" in value && typeof value.idle_animation === "boolean";
+}
+
 const fields = Object.keys(avatarOptions) as (keyof Avatar)[];
 
 export function isAvatar(value: unknown): value is Avatar {

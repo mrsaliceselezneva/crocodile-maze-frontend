@@ -36,6 +36,7 @@
 .login-card__body {
     min-width: 0;
     padding-block: 16px;
+    overflow-wrap: anywhere;
 }
 
 .login-card h1 {
@@ -66,6 +67,15 @@
     margin-top: 6px;
     color: var(--color-text-muted);
     font-size: 13px;
+}
+
+.login-card .ant-form-item-has-error {
+    padding-bottom: 12px;
+}
+
+.login-card .ant-form-item-explain-error,
+.login-card .form-error {
+    color: var(--color-primary-hover);
 }
 
 .login-card .ant-input-password-icon {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { createAvatarSettingsStore } from "../src/stores/avatarSettings.ts";
+import { avatarPreferences, createAvatarSettingsStore, motionChanges } from "../src/stores/avatarSettings.ts";
 
 const defaults = { followCursor: true, idleAnimation: true };
 
@@ -47,6 +47,27 @@ test("подписка обновляет профиль сразу и толь�
     unsubscribe();
     store.set("idleAnimation", false);
     assert.deepEqual(snapshots, [{ followCursor: false, idleAnimation: true }]);
+});
+
+test("профиль учитывает серверные настройки и сохраняет локальный выбор до первого изменения", () => {
+    mockStorage();
+    const store = createAvatarSettingsStore(12);
+    const enabled = { follow_cursor: true, idle_animation: true };
+    store.set("idleAnimation", false);
+    assert.deepEqual(avatarPreferences(store.getSnapshot(), enabled), { ...defaults, idleAnimation: false });
+    const cursorOff = { follow_cursor: false, idle_animation: true };
+    assert.deepEqual(avatarPreferences(store.getSnapshot(), cursorOff), { ...defaults, followCursor: false });
+    store.synced(cursorOff);
+    const reloaded = createAvatarSettingsStore(12);
+    assert.deepEqual(avatarPreferences(reloaded.getSnapshot(), enabled), defaults);
+    assert.deepEqual(createAvatarSettingsStore(34).getSnapshot(), defaults);
+});
+
+test("изменение одного флажка не сбрасывает другой на сервере", () => {
+    const server = { follow_cursor: false, idle_animation: true };
+    assert.deepEqual(motionChanges(server, defaults), { follow_cursor: true });
+    assert.deepEqual(motionChanges(server, { followCursor: false, idleAnimation: false }), { idle_animation: false });
+    assert.deepEqual(motionChanges(server, { followCursor: false, idleAnimation: true }), {});
 });
 
 test("повреждённые или неполные настройки не ломают профиль", () => {
