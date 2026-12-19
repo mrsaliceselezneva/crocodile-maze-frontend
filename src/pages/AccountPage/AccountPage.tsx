@@ -23,8 +23,9 @@ type Props = {
     onCheck: () => Promise<User["role"] | undefined>;
 };
 
-function PendingRequest({ checking, onCheck }: Pick<Props, "checking" | "onCheck">) {
+function GuestRequest({ user, checking, onCheck }: Pick<Props, "user" | "checking" | "onCheck">) {
     const [checked, setChecked] = useState(false);
+    const rejected = user.registration_status === "REJECTED";
 
     async function checkStatus() {
         setChecked(false);
@@ -33,12 +34,12 @@ function PendingRequest({ checking, onCheck }: Pick<Props, "checking" | "onCheck
 
     return (
         <div className="pending-request">
-            <h2>{account.request.title}</h2>
-            <p>{account.request.description}</p>
+            <h2 aria-live="polite">{rejected ? account.request.rejected : account.request.title}</h2>
+            <p>{rejected ? account.request.rejectedDescription : account.request.description}</p>
             <Button type="primary" size="large" loading={checking} onClick={checkStatus}>
                 {account.request.checkStatus}
             </Button>
-            {checked && <p role="status">{account.request.pending}</p>}
+            {checked && !rejected && <p role="status">{account.request.pending}</p>}
         </div>
     );
 }
@@ -82,9 +83,9 @@ function useNavigation() {
 
 export default function AccountPage({ page, user, onLogout, checking, onCheck }: Props) {
     const guest = user.role === "GUEST";
-    const requests = useRegistrationRequests(user);
     const showRequests = user.role === "ADMIN" && page.icon === "student";
-    const count = user.role === "ADMIN" ? requests.data?.length : 0;
+    const requests = useRegistrationRequests(user, showRequests);
+    const count = user.role === "ADMIN" ? requests.pendingCount : 0;
     const badge = count ? <span className="request-count" title={account.requests.title}>{count}</span> : null;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
@@ -141,7 +142,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                             <TorchArt src={image} className="maze-deck__art" />
                         </div>
                         {guest
-                            ? <PendingRequest checking={checking} onCheck={onCheck} />
+                            ? <GuestRequest user={user} checking={checking} onCheck={onCheck} />
                             : <p className="opening-soon">{common.comingSoon}</p>}
                     </>
                 )}

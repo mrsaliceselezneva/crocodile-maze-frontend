@@ -1,9 +1,12 @@
-import { useState } from "react";
-import { CheckOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { useLayoutEffect, useRef, useState } from "react";
+import { LeftOutlined, ReloadOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
 import { Button, Input } from "antd";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, common } from "@/i18n";
-import { useApproveRegistration, type useRegistrationRequests } from "./useRegistrationRequests";
+import CodeforcesHandle from "./CodeforcesHandle";
+import RequestActions from "./RequestActions";
+import StudentTabs from "./StudentTabs";
+import { useRegistrationDecision, type useRegistrationRequests } from "./useRegistrationRequests";
 import "./RegistrationRequests.css";
 
 type Props = {
@@ -14,17 +17,46 @@ type Props = {
 const text = account.requests;
 
 export default function RegistrationRequests({ adminId, requests }: Props) {
+    const { filter, setFilter, query, rows, pages, paged } = requests;
+    const { status, page } = filter;
     const [search, setSearch] = useState("");
-    const approval = useApproveRegistration(adminId);
-    const query = search.trim().toLowerCase().replace(/^@/, "");
-    const rows = requests.data?.filter(({ first_name, last_name, username }) =>
-        `${first_name} ${last_name} ${username}`.toLowerCase().includes(query),
-    );
+    const start = useRef<HTMLElement>(null);
+    const decision = useRegistrationDecision(adminId);
+    const term = search.trim().replace(/^@+/, "");
+    const searching = filter.search !== term;
+    const notice = decision.isSuccess ? text[decision.data].split("{handle}") : null;
+    const registered = status === "APPROVED";
+
+    useLayoutEffect(() => {
+        if (!searching) return;
+        const apply = () => setFilter(current => ({ ...current, search: term, page: 1 }));
+        if (!paged || !term) return apply();
+        const timer = window.setTimeout(apply, 250);
+        return () => window.clearTimeout(timer);
+    }, [term, searching, paged, setFilter]);
+
+    function changePage(next: number) {
+        setFilter({ ...filter, page: next });
+        start.current?.scrollIntoView({ block: "start" });
+    }
+
+    let empty = term ? text.noMatches : text.empty[status];
+    if (query.data && !query.data.paged) {
+        if (status === "APPROVED") empty = text.studentsUnavailable;
+        if (status === "REJECTED" && query.data.rows.every(row => row.registration_status === undefined)) {
+            empty = text.rejectionsUnavailable;
+        }
+    }
 
     return (
-        <section className="requests" aria-labelledby="requests-title">
+        <section className="requests" ref={start} aria-label={account.sections.students}>
             <div className="requests__tools">
-                <h2 id="requests-title">{text.title}</h2>
+                <StudentTabs value={status} onChange={next => {
+                    if (next === status) return;
+                    setSearch("");
+                    setFilter({ status: next, search: "", page: 1 });
+                    if (!decision.isPending) decision.reset();
+                }} />
                 <Input
                     type="search"
                     aria-label={text.search}
@@ -37,61 +69,67 @@ export default function RegistrationRequests({ adminId, requests }: Props) {
                     aria-label={text.refresh}
                     title={text.refresh}
                     icon={<ReloadOutlined />}
-                    disabled={requests.isFetching || approval.isPending}
-                    onClick={() => void requests.refetch()}
+                    disabled={query.isFetching || decision.isPending || searching}
+                    onClick={() => void query.refetch()}
                 />
             </div>
-            {requests.error && (
-                <p className="requests__error" role="alert">
-                    {requests.error.message}
-                    <Button disabled={requests.isFetching} onClick={() => void requests.refetch()}>{common.retry}</Button>
-                </p>
-            )}
-            {approval.error && <p className="requests__error" role="alert">{approval.error.message}</p>}
-            {approval.isSuccess && (
-                <p className="requests__notice" role="status">
-                    {text[approval.data].replace("{handle}", () => approval.variables.username)}
-                </p>
-            )}
-            {requests.isPending && <p className="requests__empty" role="status">{common.loading}</p>}
-            {rows && (rows.length === 0 ? (
-                <p className="requests__empty" role="status">{requests.data?.length ? text.noMatches : text.empty}</p>
-            ) : (
-                <table className="requests__table" aria-labelledby="requests-title">
-                    <thead>
-                        <tr>
-                            <th scope="col">{text.student}</th>
-                            <th scope="col">{account.profile.codeforces}</th>
-                            <th scope="col">{text.action}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.map(({ id, first_name, last_name, username, avatar }) => (
-                            <tr key={id}>
-                                <th scope="row">
-                                    <div className="requests__student">
-                                        <DiceAvatar avatar={avatar} />
-                                        <span>{[first_name, last_name].filter(Boolean).join(" ") || text.unnamed}</span>
-                                    </div>
-                                </th>
-                                <td className="requests__handle">@{username}</td>
-                                <td>
-                                    <Button
-                                        type="primary"
-                                        icon={<CheckOutlined />}
-                                        aria-label={`${text.approve} @${username}`}
-                                        loading={approval.isPending && approval.variables.id === id}
-                                        disabled={approval.isPending && approval.variables.id !== id}
-                                        onClick={() => approval.mutate({ id, username })}
-                                    >
-                                        {text.approve}
-                                    </Button>
-                                </td>
+            <div id="students-panel" className="requests__panel" role="tabpanel" aria-labelledby={`students-${status}`}>
+                {query.error && (
+                    <p className="requests__error" role="alert">
+                        {query.error.message}
+                        <Button disabled={query.isFetching} onClick={() => void query.refetch()}>{common.retry}</Button>
+                    </p>
+                )}
+                {decision.error && <p className="requests__error" role="alert">{decision.error.message}</p>}
+                {notice && decision.variables && (
+                    <p className={`requests__notice requests__notice--${decision.data}`} role="status">
+                        {notice[0]}<CodeforcesHandle username={decision.variables.username} />{notice[1]}
+                    </p>
+                )}
+                {(query.isPending || searching) && <p className="requests__empty" role="status">{common.loading}</p>}
+                {!searching && rows && (rows.length === 0 ? (
+                    <p className="requests__empty" role="status">{empty}</p>
+                ) : (
+                    <table className="requests__table" aria-label={text.tabs[status]}>
+                        <thead>
+                            <tr>
+                                <th scope="col">{text.student}</th>
+                                <th scope="col">{account.profile.codeforces}</th>
+                                <th scope="col">{registered ? text.status : text.action}</th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
-            ))}
+                        </thead>
+                        <tbody>
+                            {rows.map(row => (
+                                <tr key={row.id}>
+                                    <th scope="row">
+                                        <div className="requests__student">
+                                            <DiceAvatar avatar={row.avatar} />
+                                            <span>{[row.first_name, row.last_name].filter(Boolean).join(" ") || text.unnamed}</span>
+                                        </div>
+                                    </th>
+                                    <td className="requests__handle">
+                                        <CodeforcesHandle username={row.username} />
+                                    </td>
+                                    <td>
+                                        {registered
+                                            ? <span className="requests__registered">{text.registered}</span>
+                                            : <RequestActions row={row} decision={decision} />}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                ))}
+                {!searching && pages > 1 && (
+                    <nav className="requests__pages" aria-label={text.pagination}>
+                        <Button aria-label={text.previous} icon={<LeftOutlined />} disabled={page <= 1}
+                            onClick={() => changePage(page - 1)} />
+                        <span aria-live="polite">{page} / {pages}</span>
+                        <Button aria-label={text.next} icon={<RightOutlined />} disabled={page >= pages}
+                            onClick={() => changePage(page + 1)} />
+                    </nav>
+                )}
+            </div>
         </section>
     );
 }

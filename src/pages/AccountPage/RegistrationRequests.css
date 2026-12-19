@@ -10,6 +10,10 @@
     --rim: #414940;
     --secondary: #c4c9bf;
     --avatar: 38px;
+    scroll-margin-top: 16px;
+}
+
+.requests, .requests__panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
@@ -17,13 +21,60 @@
 
 .requests__tools {
     display: grid;
-    grid-template-columns: 1fr minmax(230px, 40%) auto;
+    grid-template-columns: 1fr clamp(245px, 34%, 440px) auto;
     align-items: center;
     gap: 12px;
 }
 
-.requests__tools h2 {
-    font: 700 22px/1.35 "Maze Sans", var(--sans);
+.requests__tabs {
+    display: flex;
+    justify-self: start;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 13px;
+    background: #1b211e;
+    border: 1px solid var(--rim);
+}
+
+.requests__tabs button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    min-height: 38px;
+    border: 0;
+    border-radius: 9px;
+    padding: 0;
+    font-size: 20px;
+    background: transparent;
+    color: var(--secondary);
+    cursor: pointer;
+}
+
+.requests__tabs [aria-selected="true"] {
+    background: var(--color-accent-text);
+    color: var(--color-on-accent);
+    cursor: default;
+}
+
+@media (hover: hover) {
+    .requests__tabs [aria-selected="false"]:hover {
+        color: var(--color-accent-text);
+        background: #b9d68f0e;
+    }
+}
+
+.requests__pages {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+}
+
+.requests__pages .ant-btn {
+    width: 44px;
+    height: 44px;
 }
 
 .requests__tools .ant-input-affix-wrapper,
@@ -74,7 +125,7 @@
 }
 
 .requests__table tr > :last-child {
-    width: 210px;
+    width: 268px;
     text-align: right;
 }
 
@@ -100,9 +151,79 @@
     font-family: inherit;
 }
 
+.requests__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.requests__table .requests__reject {
+    width: 40px;
+    flex: none;
+    color: var(--secondary);
+    font-size: 19px;
+}
+
+.requests__table .requests__reject:is(:hover, :focus-visible) {
+    background: #e45b3d20;
+    color: #ff9a81;
+}
+
+.requests__confirm {
+    width: min(304px, 100vw - 48px);
+    overflow-wrap: anywhere;
+}
+
+.requests__confirm .ant-btn {
+    min-height: 36px;
+    padding-inline: 14px;
+    font-size: 14px;
+}
+
+.requests__registered, .requests__rejected {
+    display: inline-block;
+    white-space: nowrap;
+    padding: 5px 12px;
+    border-radius: 8px;
+    color: #ffa08a;
+    background: #e45b3d1a;
+    font-weight: 650;
+    font-size: 14px;
+}
+
+.requests__registered {
+    color: var(--color-accent-text);
+    background: #b9d68f14;
+}
+
 .requests__notice {
     overflow-wrap: anywhere;
+    color: var(--secondary);
+}
+
+.requests__notice--approved, .requests__notice--accepted {
     color: var(--color-accent-text);
+}
+
+.requests__notice--rejected {
+    color: #ff9a81;
+}
+
+.requests__notice .codeforces-handle {
+    color: inherit;
+    text-decoration-color: currentColor;
+}
+
+.requests__table .requests__accept:not(:disabled),
+:is(.requests__confirm--approve, .requests__confirm--accept) .ant-btn-primary:not(:disabled) {
+    background: var(--color-accent-text);
+    color: var(--color-on-accent);
+}
+
+.requests__table .requests__accept:not(:disabled):hover,
+:is(.requests__confirm--approve, .requests__confirm--accept) .ant-btn-primary:not(:disabled):hover {
+    background: #cae7a1;
 }
 
 .requests__empty {
@@ -128,20 +249,28 @@
     padding: 14px 0 0;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 540px) {
     .requests__tools {
         grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .requests__tools h2 {
+    .requests__tabs {
         grid-column: 1 / -1;
-        font-size: 20px;
+        justify-self: stretch;
+    }
+
+    .requests__tabs button {
+        flex: 1;
+        min-height: 44px;
     }
 }
 
 @media (max-width: 600px) {
     .requests {
         --avatar: 44px;
+    }
+
+    .requests, .requests__panel {
         gap: 14px;
     }
 
@@ -205,7 +334,18 @@
     }
 
     .requests__table .ant-btn {
-        width: 100%;
         height: 44px;
+    }
+
+    .requests__actions .ant-btn-primary {
+        flex: 1;
+    }
+
+    .requests__table .requests__reject {
+        width: 44px;
+    }
+
+    .requests__table tbody tr > :last-child {
+        text-align: left;
     }
 }

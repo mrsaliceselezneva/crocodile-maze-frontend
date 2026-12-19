@@ -5,6 +5,7 @@ import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { useAvatarMotion } from "@/components/DiceAvatar/useAvatarMotion";
 import { account, errors } from "@/i18n";
 import { useAvatarSettings } from "@/stores/avatarSettings";
+import CodeforcesHandle from "./CodeforcesHandle";
 import "./AccountMenu.css";
 
 type Props = {
@@ -110,7 +111,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
             >
                 <div className="account-menu__identity">
                     <span>{account.profile.codeforces}</span>
-                    <strong>{user.username}</strong>
+                    <strong><CodeforcesHandle username={user.username} /></strong>
                 </div>
                 <div className="account-menu__body">
                     <div className="account-menu__motion">

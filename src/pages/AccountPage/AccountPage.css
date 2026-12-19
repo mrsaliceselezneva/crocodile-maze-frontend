@@ -131,8 +131,15 @@ button.account-logo {
     color: #26180e;
 }
 
-button.account-logo:hover, .section-link:hover {
-    outline: 1px solid var(--color-accent-text);
+@media (hover: hover) {
+    button.account-logo:hover, .section-link:not(.active):hover {
+        outline: 1px solid var(--color-accent-text);
+    }
+}
+
+.codeforces-handle {
+    text-underline-offset: 3px;
+    text-decoration-color: #b9d68f80;
 }
 
 .request-count {
@@ -143,15 +150,17 @@ button.account-logo:hover, .section-link:hover {
     padding: 0 5px;
     border: 2px solid var(--color-bg);
     border-radius: 20px;
-    color: var(--color-on-primary);
-    background: var(--color-primary);
+    color: var(--color-accent-soft);
+    background: var(--color-accent-text);
     font: 800 13px/20px "Maze Sans", var(--sans);
     font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+    text-align: center;
 }
 
 .section-link.active .request-count {
-    color: var(--color-accent-soft);
-    background: var(--color-accent-text);
+    color: var(--color-on-primary);
+    background: var(--color-primary);
 }
 
 .account__stage {
