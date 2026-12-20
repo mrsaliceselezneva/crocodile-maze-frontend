@@ -15,10 +15,13 @@ export type RegistrationFields = LoginFields & {
 
 type RegistrationStatus = "PENDING" | "REJECTED";
 
+export const admissionRoles = ["STUDENT", "TEACHER"] as const;
+export type AdmissionRole = typeof admissionRoles[number];
+
 export type User = {
     id: number;
     username: string;
-    role: "GUEST" | "STUDENT" | "TEACHER" | "ADMIN";
+    role: "GUEST" | AdmissionRole | "ADMIN";
     avatar?: Avatar | null;
     avatar_settings?: AvatarSettings;
     registration_status?: RegistrationStatus | null;
@@ -240,11 +243,12 @@ export async function getRegistrationPage(
 
 const outcomes = { approve: "approved", reject: "rejected", accept: "accepted" } as const;
 
-async function decideRegistration(access: string, userId: number, action: keyof typeof outcomes) {
+async function decideRegistration(access: string, userId: number, action: keyof typeof outcomes, role?: AdmissionRole) {
     const failure = errors[`${action}Registration`];
     if (!Number.isSafeInteger(userId) || userId < 1) throw new Error(failure);
     const response = await authorizedRequest(`registration-requests/${userId}/${action}`, access, {
         method: "POST",
+        ...(role && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) }),
         allowMissing: true,
     });
     if (response.status === 204) return outcomes[action];
@@ -255,12 +259,12 @@ async function decideRegistration(access: string, userId: number, action: keyof 
     throw new Error(failure);
 }
 
-export function approveRegistrationRequest(access: string, userId: number) {
-    return decideRegistration(access, userId, "approve");
+export function approveRegistrationRequest(access: string, userId: number, role?: AdmissionRole) {
+    return decideRegistration(access, userId, "approve", role);
 }
 
-export function acceptRejectedRegistration(access: string, userId: number) {
-    return decideRegistration(access, userId, "accept");
+export function acceptRejectedRegistration(access: string, userId: number, role?: AdmissionRole) {
+    return decideRegistration(access, userId, "accept", role);
 }
 
 export function rejectRegistrationRequest(access: string, userId: number) {

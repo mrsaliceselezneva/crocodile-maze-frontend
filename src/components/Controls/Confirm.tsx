@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { account } from "@/i18n";
 import Dialog from "./Dialog";
 
@@ -5,13 +6,14 @@ type Props = {
     className: string;
     title: string;
     description?: string;
+    children?: ReactNode;
     label: string;
     disabled?: boolean;
     onConfirm: () => void;
     onClose: () => void;
 };
 
-export default function Confirm({ className, title, description, label, disabled, onConfirm, onClose }: Props) {
+export default function Confirm({ className, title, description, children, label, disabled, onConfirm, onClose }: Props) {
     return (
         <Dialog className={className} title={title} onClose={onClose} footer={
             <>
@@ -22,6 +24,7 @@ export default function Confirm({ className, title, description, label, disabled
             </>
         }>
             {description && <p>{description}</p>}
+            {children}
         </Dialog>
     );
 }

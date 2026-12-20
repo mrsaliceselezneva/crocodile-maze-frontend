@@ -1,0 +1,50 @@
+.admission-role {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+}
+
+.admission-role legend { padding: 0; }
+.admission-role small { display: block; }
+
+.admission-role__options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-block: 6px;
+}
+
+.admission-role__options label {
+    position: relative;
+    min-height: 44px;
+}
+
+.admission-role__options input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.admission-role__options label:has(:checked) {
+    color: var(--color-accent-text);
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent);
+}
+
+.admission-role__options label:has(:focus-visible) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.admission-role:disabled { opacity: .6; }
+.admission-role:disabled input { cursor: default; }
+
+.admission-role small:not(.maze-error) {
+    color: var(--color-text-muted);
+    font-size: 13px;
+}

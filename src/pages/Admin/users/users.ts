@@ -1,4 +1,4 @@
-import type { RegistrationFields, User } from "../../../api/auth.ts";
+import { admissionRoles, type AdmissionRole, type RegistrationFields, type User } from "../../../api/auth.ts";
 import { isAvatar } from "../../../api/avatar.ts";
 import { adminUsers as text } from "../../../i18n/index.ts";
 
@@ -23,10 +23,7 @@ export type UserDialogState = { action: "create"; row?: never } | {
 };
 export type RowAction = Exclude<UserDialogState["action"], "create" | "edit">;
 
-export const creationRoles = ["STUDENT", "TEACHER"] as const satisfies readonly User["role"][];
-export type CreationRole = typeof creationRoles[number];
-
-export function profileBody(values: RegistrationFields, createAs?: CreationRole) {
+export function profileBody(values: RegistrationFields, createAs?: AdmissionRole) {
     const profile = {
         first_name: values.first_name.trim(),
         last_name: values.last_name.trim(),
@@ -36,11 +33,10 @@ export function profileBody(values: RegistrationFields, createAs?: CreationRole)
 }
 
 export const roleChanges = {
-    approve: { endpoint: "approve", target: "STUDENT" },
     makeTeacher: { endpoint: "make-teacher", target: "TEACHER" },
     makeStudent: { endpoint: "make-student", target: "STUDENT" },
     returnToGuest: { endpoint: "return-to-guest", target: "GUEST" },
-} as const satisfies Record<Exclude<RowAction, "password" | "accept">, {
+} as const satisfies Record<Exclude<RowAction, "password" | "approve" | "accept">, {
     endpoint: string;
     target: Exclude<User["role"], "ADMIN">;
 }>;
@@ -82,13 +78,13 @@ export function rowActions(row: AdminUser, adminId: number): RowAction[] {
     return actions;
 }
 
-export function actionConsequence({ action, row }: UserDialogState, adminId: number, role: CreationRole = creationRoles[0]) {
-    if (action === "create") return text.consequence.create[role];
+export function actionConsequence({ action, row }: UserDialogState, adminId: number, role: AdmissionRole = admissionRoles[0]) {
+    if (action === "create" || action === "approve" || action === "accept") return text.consequence[action][role];
     if (action === "edit") return "";
     if (action === "password" && row.id === adminId) return text.consequence.ownPassword;
     if (action === "makeTeacher" && row.role === "GUEST") {
-        if (row.registration_status === "REJECTED") return text.consequence.teacherAfterRejection;
-        if (row.registration_status === "PENDING") return text.consequence.teacherFromRequest;
+        if (row.registration_status === "REJECTED") return text.consequence.accept.TEACHER;
+        if (row.registration_status === "PENDING") return text.consequence.approve.TEACHER;
     }
     return text.consequence[action];
 }

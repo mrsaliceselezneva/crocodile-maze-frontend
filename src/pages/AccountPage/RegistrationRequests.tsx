@@ -26,7 +26,7 @@ export default function RegistrationRequests({ requests, decision }: Props) {
             <thead>
                 <tr>
                     <th scope="col">{adminUsers.columns.id}</th>
-                    <th scope="col">{text.student}</th>
+                    <th scope="col">{text.applicant}</th>
                     <th scope="col">{account.profile.codeforces}</th>
                     <th scope="col">{text.action}</th>
                 </tr>

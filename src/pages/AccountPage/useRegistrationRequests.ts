@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import {
     acceptRejectedRegistration, approveRegistrationRequest, getRegistrationPage, registrationPageSize,
     rejectRegistrationRequest,
-    type RegistrationFilter, type RegistrationPage, type RegistrationRequest, type User,
+    type AdmissionRole, type RegistrationFilter, type RegistrationPage, type RegistrationRequest, type User,
 } from "@/api/auth";
 import { withAdminAccess } from "@/auth/session";
 import { applyDecision, filterGuests } from "./studentList";
@@ -71,23 +71,25 @@ const submitDecision = {
     reject: rejectRegistrationRequest,
 };
 export type RequestAction = keyof typeof submitDecision;
-type Decision = Pick<RegistrationRequest, "id" | "username"> & { action: RequestAction };
+type Decision = Pick<RegistrationRequest, "id" | "username"> & (
+    { action: "approve" | "accept"; role: AdmissionRole } | { action: "reject"; role?: never }
+);
 
 type DecisionResult = Awaited<ReturnType<typeof submitDecision[RequestAction]>>;
 
-export function useRegistrationDecision(adminId: number, onResult: (result: DecisionResult, username: string) => void,
+export function useRegistrationDecision(adminId: number, onResult: (result: DecisionResult, decision: Decision) => void,
     onFailure: (message: string) => void) {
     const client = useQueryClient();
     const queryKey = requestsKey(adminId);
     return useMutation({
-        mutationFn: ({ id, action }: Decision) =>
-            withAdminAccess(client, adminId, access => submitDecision[action](access, id)),
+        mutationFn: ({ id, action, role }: Decision) =>
+            withAdminAccess(client, adminId, access => submitDecision[action](access, id, role)),
         onError: error => onFailure(error.message),
-        onSuccess: async (result, { id, username }) => {
-            onResult(result, username);
+        onSuccess: async (result, decision) => {
+            onResult(result, decision);
             await client.cancelQueries({ queryKey });
             if (result !== "missing") {
-                client.setQueriesData<RegistrationPage>({ queryKey }, data => data && applyDecision(data, id, result));
+                client.setQueriesData<RegistrationPage>({ queryKey }, data => data && applyDecision(data, decision.id, result));
             }
             await Promise.all([
                 client.invalidateQueries({ queryKey }),

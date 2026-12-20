@@ -253,6 +253,25 @@ test("подтверждение отправляет POST без тела и т
     }
 });
 
+test("подтверждение заявки и принятие после отказа передают роль одним запросом", async t => {
+    const calls = mockApi(t, ...Array.from({ length: 4 }, () => new Response(null, { status: 204 })));
+    for (const [decide, path, result] of [
+        [approveRegistrationRequest, "approve", "approved"],
+        [acceptRejectedRegistration, "accept", "accepted"],
+    ]) {
+        for (const role of ["STUDENT", "TEACHER"]) {
+            assert.equal(await decide("admin", user.id, role), result);
+            const request = calls.at(-1);
+            assert.equal(request.url, `/api/auth/registration-requests/12/${path}/`);
+            assert.equal(request.method, "POST");
+            assert.equal(request.headers.Authorization, "Bearer admin");
+            assert.equal(request.headers["Content-Type"], "application/json");
+            assert.deepEqual(JSON.parse(request.body), { role });
+        }
+    }
+    assert.equal(calls.length, 4);
+});
+
 test("принятие после отказа отправляет отдельный POST и учитывает конфликт решений", async t => {
     const calls = mockApi(t, ...[204, 409].map(status => new Response(null, { status })));
     assert.equal(await acceptRejectedRegistration("admin", user.id), "accepted");

@@ -3,54 +3,9 @@
     gap: 12px;
 }
 
-.user-dialog__names, .user-dialog__options {
+.user-dialog__names {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-
-.user-dialog__role {
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    margin: 0;
-}
-
-.user-dialog__role legend { padding: 0; }
-.user-dialog__role small { display: block; }
-
-.user-dialog__options {
-    display: grid;
-    gap: 8px;
-    margin-block: 6px;
-}
-
-.user-dialog__options label {
-    position: relative;
-    min-height: 44px;
-}
-
-.user-dialog__options input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-
-.user-dialog__options label:has(:checked) {
-    color: var(--color-accent-text);
-    background: var(--color-accent-soft);
-    border-color: var(--color-accent);
-}
-
-.user-dialog__options label:has(:focus-visible) {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-}
-
-.user-dialog__role:disabled { opacity: .6; }
-.user-dialog__role:disabled input { cursor: default; }
 
 .user-dialog__identity {
     display: flex;
@@ -81,7 +36,7 @@
     padding-right: 46px;
 }
 
-.user-dialog small:not(.maze-error) {
+.user-dialog .maze-field small:not(.maze-error) {
     color: var(--color-text-muted);
     font-size: 13px;
 }

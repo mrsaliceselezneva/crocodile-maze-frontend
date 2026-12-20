@@ -25,8 +25,9 @@ type Props = { user: User; requests: ReturnType<typeof useRegistrationRequests> 
 export default function UsersPage({ user, requests }: Props) {
     const notify = useToast();
     const [dialog, open] = useState<UserDialogState | null>(null);
-    const decision = useRegistrationDecision(user.id, (result, username) => {
-        const [start, end] = labels[result].split("{handle}");
+    const decision = useRegistrationDecision(user.id, (result, { username, role }) => {
+        const message = role ? labels[result].replace("{role}", text.roles[role]) : labels[result];
+        const [start, end] = message.split("{handle}");
         notify(<>{start}<CodeforcesHandle username={username} />{end}</>,
             result === "missing" ? "info" : result === "rejected" ? "error" : "success");
     }, message => notify(message, "error"));

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { admissionRoles } from "../src/api/auth.ts";
 import { readUserFilter } from "../src/pages/Admin/listFilters.ts";
 import {
-    actionConsequence, creationRoles, initialFilter, profileBody, readAdminUser, roleChanges, rowActions, userParams,
+    actionConsequence, initialFilter, profileBody, readAdminUser, roleChanges, rowActions, userParams,
 } from "../src/pages/Admin/users/users.ts";
 import { adminUsers } from "../src/i18n/index.ts";
 
@@ -12,13 +13,13 @@ const admin = {
 };
 
 test("создание предлагает только ученика и учителя и отправляет выбранную роль сразу", () => {
-    assert.deepEqual(creationRoles, ["STUDENT", "TEACHER"]);
+    assert.deepEqual(admissionRoles, ["STUDENT", "TEACHER"]);
     const form = {
         first_name: " Мария ", last_name: " Лисова ", username: " fox ",
         password: "Spruce71!", repeat: "Spruce71!",
     };
     const profile = { first_name: "Мария", last_name: "Лисова", username: "fox" };
-    for (const role of creationRoles) {
+    for (const role of admissionRoles) {
         assert.deepEqual(profileBody(form, role), { ...profile, role, password: form.password });
         assert.equal(actionConsequence({ action: "create" }, admin.id, role), adminUsers.consequence.create[role]);
         assert.ok(adminUsers.success.create[role].startsWith(adminUsers.roles[role]));
@@ -77,9 +78,20 @@ test("ученик и учитель могут поменять роль или
 test("подтверждение назначения учителем учитывает состояние заявки", () => {
     const guest = { ...admin, id: 12, role: "GUEST" };
     const explain = row => actionConsequence({ action: "makeTeacher", row }, admin.id);
-    assert.equal(explain({ ...guest, registration_status: "PENDING" }), adminUsers.consequence.teacherFromRequest);
-    assert.equal(explain({ ...guest, registration_status: "REJECTED" }), adminUsers.consequence.teacherAfterRejection);
+    assert.equal(explain({ ...guest, registration_status: "PENDING" }), adminUsers.consequence.approve.TEACHER);
+    assert.equal(explain({ ...guest, registration_status: "REJECTED" }), adminUsers.consequence.accept.TEACHER);
     assert.equal(explain({ ...guest, role: "STUDENT" }), adminUsers.consequence.makeTeacher);
+});
+
+test("приём из заявки и из отказов по умолчанию предлагает ученика и поясняет выбранную роль", () => {
+    for (const [action, registration_status] of [["approve", "PENDING"], ["accept", "REJECTED"]]) {
+        const dialog = { action, row: { ...admin, role: "GUEST", id: 12, registration_status } };
+        assert.equal(actionConsequence(dialog, admin.id), adminUsers.consequence[action].STUDENT);
+        for (const role of admissionRoles) {
+            const hint = actionConsequence(dialog, admin.id, role);
+            assert.match(hint, role === "TEACHER" ? /учител/i : /ученик/i);
+        }
+    }
 });
 
 test("каждая кнопка смены роли соответствует переходу API и имеет тексты для подтверждения и результата", () => {
@@ -87,7 +99,6 @@ test("каждая кнопка смены роли соответствует �
         ["makeTeacher", "make-teacher", "TEACHER"],
         ["makeStudent", "make-student", "STUDENT"],
         ["returnToGuest", "return-to-guest", "GUEST"],
-        ["approve", "approve", "STUDENT"],
     ]) {
         assert.deepEqual(roleChanges[action], { endpoint, target });
         for (const group of ["action", "consequence", "success"]) assert.ok(adminUsers[group][action]);
