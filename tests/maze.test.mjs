@@ -4,7 +4,9 @@ import { mazes } from "../src/i18n/index.ts";
 import {
     coordinates, edgeAt, emptyMaze, readGrid, readMaze, readyError, saveRequest, setCell, toggleWall,
 } from "../src/pages/Admin/mazes/model.ts";
-import { hitTest, maxScale, screenRow, viewport, zoomAt } from "../src/pages/Admin/mazes/geometry.ts";
+import {
+    edgeVelocity, hitTest, maxScale, panBy, sameTarget, screenRow, viewport, wheelPixels, zoomAt,
+} from "../src/pages/Admin/mazes/geometry.ts";
 
 const draft = {
     id: 8, revision: 3, code: "M-008", status: "DRAFT", path_length: null,
@@ -25,8 +27,17 @@ test("ручное создание позволяет сохранить неп
     assert.deepEqual(saveRequest(ready, "READY", loaded), {
         method: "PUT", path: "mazes/8", body: { ...first, objects: ready.objects, revision: 3, status: "READY" },
     });
-    for (const status of ["READY", "IN_USE"]) {
-        assert.throws(() => saveRequest(ready, "DRAFT", { ...loaded, status }));
+});
+
+test("готовая карта сохраняется под тем же кодом, а используемая защищена от изменений", () => {
+    const grid = setCell(setCell(emptyMaze(3, 2), 0, "START"), 5, "FINISH");
+    const original = readMaze({ ...grid, ...draft, status: "READY", path_length: 3 });
+    const changed = setCell(grid, 1, "CAMP");
+    for (const status of ["DRAFT", "READY"]) {
+        assert.deepEqual(saveRequest(changed, status, original), {
+            method: "PUT", path: "mazes/8", body: { ...changed, revision: 3, status },
+        });
+        assert.throws(() => saveRequest(changed, status, { ...original, status: "IN_USE" }), /Только просмотр/);
     }
 });
 
@@ -114,4 +125,43 @@ test("масштабирование большого поля удержива�
     const fit = viewport(grid, area, { x: 0, y: 0, scale: view.fit });
     assert.equal(fit.cols, grid.width);
     assert.equal(fit.rows, grid.height);
+});
+
+test("смахивание сохраняет обе оси трекпада, Shift с колесом сдвигает карту по горизонтали", () => {
+    const area = { width: 600, height: 400 };
+    const wheel = { deltaMode: 0, deltaX: 24.5, deltaY: -10, shiftKey: false };
+    assert.deepEqual(wheelPixels(wheel, area), { x: 24.5, y: -10 });
+    assert.deepEqual(wheelPixels({ ...wheel, deltaMode: 1, deltaX: 0, shiftKey: true }, area), { x: -160, y: 0 });
+    assert.deepEqual(wheelPixels({ ...wheel, deltaMode: 2, deltaX: 0, deltaY: 1 }, area), { x: 0, y: 400 });
+    const grid = { width: 120, height: 80 };
+    const view = viewport(grid, area, { x: 60, y: 40, scale: 20 });
+    const moved = panBy(grid, area, view, 25, -10);
+    assert.equal(moved.x, 61.25);
+    assert.equal(moved.y, 39.5);
+    assert.equal(moved.scale, view.scale);
+    const limit = panBy(grid, area, moved, -10000, 10000);
+    assert.equal(limit.left, 0);
+    assert.equal(limit.top + limit.rows, grid.height);
+    assert.deepEqual(panBy(grid, area, limit, -1, 1), limit);
+    const fit = viewport(grid, area, { ...view, scale: view.fit });
+    assert.deepEqual(panBy(grid, area, fit, 30, -40), fit);
+});
+
+test("карта прокручивается со скоростью, зависящей от близости курсора к краю", () => {
+    const speed = (x, y) => edgeVelocity({ x, y }, { width: 600, height: 400 });
+    assert.deepEqual(speed(300, 180), { x: 0, y: 0 });
+    assert.ok(speed(1, 200).x < speed(14, 200).x && speed(14, 200).x < 0);
+    assert.ok(speed(590, 390).x > 0 && speed(590, 390).y > 0);
+    assert.ok(speed(300, 2).y < 0);
+});
+
+test("нажатие мимо грани и отпускание на ней не считаются щелчком по стене", () => {
+    const grid = emptyMaze(3, 2);
+    const view = viewport(grid, { width: 120, height: 80 }, { x: 0, y: 0, scale: 40 });
+    const at = (x, y) => hitTest(grid, view, { x, y });
+    assert.equal(sameTarget(at(32, 60), at(34, 60)), false);
+    assert.equal(sameTarget(at(39, 60), at(41, 60)), true);
+    assert.equal(sameTarget(at(39, 42), at(38, 41)), false);
+    assert.equal(sameTarget(null, at(39, 60)), false);
+    assert.equal(sameTarget(at(20, 60), at(20, 60)), true);
 });

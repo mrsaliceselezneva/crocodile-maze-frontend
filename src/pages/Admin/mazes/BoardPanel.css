@@ -1,0 +1,13 @@
+.board-symbol {
+    display: inline-flex;
+    flex: none;
+    vertical-align: middle;
+}
+
+.board-side .board-symbol > svg,
+.board-side .maze-select button .board-symbol > svg {
+    color: inherit;
+    transform: none;
+}
+
+.board-side .maze-popup .board-symbol { margin-right: 7px; }

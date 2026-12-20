@@ -2,7 +2,9 @@ import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { common, mazes as text } from "@/i18n";
 import { coordinates, cellIcons, setCell, type CellType, type MazeGrid, type SavedMaze } from "./model";
+import { cellColors } from "./palette";
 import { useMazeMonsters } from "./useMazeMonsters";
+import "./BoardPanel.css";
 
 type Props = {
     userId: number;
@@ -11,11 +13,15 @@ type Props = {
     change: (grid: MazeGrid) => void;
 };
 
+function CellIcon({ type }: { type: CellType }) {
+    return <span className="board-symbol" style={{ color: cellColors[type] }}><Icon name={cellIcons[type]} /></span>;
+}
+
 export function CellPanel({ userId, grid, selected, change }: Props) {
     const cell = grid.objects.find(c => c.index === selected);
     const current = cell?.type ?? "EMPTY";
     const monsters = useMazeMonsters(userId);
-    const options = (monsters.data ?? []).map(m => ({ label: m.name, value: m.id, icon: <Icon name="beast" /> }));
+    const options = (monsters.data ?? []).map(m => ({ label: m.name, value: m.id, icon: <CellIcon type="MONSTER" /> }));
     const missing = cell?.type === "MONSTER" && !options.some(o => o.value === cell.monster_id);
 
     return (
@@ -27,7 +33,7 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
                         disabled={type === "MONSTER" && !options.length}
                         onClick={() => change(setCell(grid, selected, type,
                             type === "MONSTER" ? cell?.monster_id ?? options[0].value : undefined))}>
-                        <Icon name={cellIcons[type]} />{text.types[type]}
+                        <CellIcon type={type} />{text.types[type]}
                     </button>
                 ))}
             </div>
@@ -55,17 +61,21 @@ export function Parameters({ maze }: { maze: SavedMaze }) {
                 <div><dt>{text.generation}</dt><dd>{text.modes[maze.generation]}</dd></div>
                 {maze.min_path !== null && <div><dt>{text.minPath}</dt><dd>{maze.min_path}</dd></div>}
                 <div><dt>{text.path}</dt><dd>{maze.path_length}</dd></div>
-                <div className="board-count board-break"><dt><Icon name="beast" />{text.monsters}</dt><dd>{total}</dd></div>
+                <div className="board-count board-break"><dt><CellIcon type="MONSTER" />{text.monsters}</dt>
+                    <dd style={{ color: cellColors.MONSTER }}>{total}</dd></div>
                 {maze.monsters.map(m => (
                     <div className="board-kind" key={m.monster_id}><dt>{m.name}</dt><dd>{m.count}</dd></div>
                 ))}
-                <div className="board-count board-break"><dt><Icon name="treasure" />{text.chests}</dt><dd>{maze.chests}</dd></div>
-                <div className="board-count"><dt><Icon name="camp" />{text.camps}</dt><dd>{maze.camps}</dd></div>
-                <div className="board-count"><dt><Icon name="merchant" />{text.merchants}</dt><dd>{maze.merchants}</dd></div>
+                <div className="board-count board-break"><dt><CellIcon type="CHEST" />{text.chests}</dt>
+                    <dd style={{ color: cellColors.CHEST }}>{maze.chests}</dd></div>
+                <div className="board-count"><dt><CellIcon type="CAMP" />{text.camps}</dt>
+                    <dd style={{ color: cellColors.CAMP }}>{maze.camps}</dd></div>
+                <div className="board-count"><dt><CellIcon type="MERCHANT" />{text.merchants}</dt>
+                    <dd style={{ color: cellColors.MERCHANT }}>{maze.merchants}</dd></div>
                 {(["START", "FINISH"] as const).map(type => {
                     const point = points.find(c => c.type === type);
                     return point && <div key={type} className={type === "START" ? "board-break" : ""}>
-                        <dt><Icon name={cellIcons[type]} />{text.types[type]}</dt><dd>{coordinates(point.index, maze.width)}</dd>
+                        <dt><CellIcon type={type} />{text.types[type]}</dt><dd>{coordinates(point.index, maze.width)}</dd>
                     </div>;
                 })}
             </dl>

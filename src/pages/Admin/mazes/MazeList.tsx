@@ -1,18 +1,19 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminRequest, type AdminPage } from "@/api/admin";
 import Icon from "@/components/Controls/Icon";
 import Pagination from "@/components/Controls/Pagination";
+import { usePopover } from "@/components/Controls/usePopover";
 import { common, mazes as text } from "@/i18n";
 import { defaultPageSize, pageCount, readPageSize } from "@/pagination";
 import { readSummary, type MazeStatus, type MazeSummary } from "./model";
 import "./MazeList.css";
 
-type Props = { userId: number; onOpen: (id: number | "new") => void };
+type Props = { userId: number; onOpen: (id: number | "new", edit?: boolean) => void };
+type RowProps = { row: MazeSummary; onOpen: Props["onOpen"] };
 const statuses = Object.keys(text.filters) as MazeStatus[];
 const badgeIcons = { DRAFT: "edit", READY: "check", IN_USE: "lock" } as const;
-const openIcons = { DRAFT: "edit", READY: "forward", IN_USE: "eye" } as const;
 
 export function MazeBadge({ status }: { status: MazeStatus }) {
     return (
@@ -22,7 +23,58 @@ export function MazeBadge({ status }: { status: MazeStatus }) {
     );
 }
 
-function MazeRow({ row, onOpen }: { row: MazeSummary; onOpen: Props["onOpen"] }) {
+function ReadyActions({ row, onOpen }: RowProps) {
+    const { id, open, setOpen, popup, trigger } = usePopover("right");
+    const focusLast = useRef(false);
+    useLayoutEffect(() => {
+        if (!open) return;
+        const selector = focusLast.current ? "button:last-child" : "button:first-child";
+        popup.current?.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true });
+        focusLast.current = false;
+    }, [open, popup]);
+
+    function choose(action: "view" | "edit") {
+        setOpen(false);
+        trigger.current?.focus();
+        if (action === "edit") onOpen(row.id, true);
+        else onOpen(row.id);
+    }
+
+    return (
+        <div className="maze-list__actions" onClick={event => event.stopPropagation()}>
+            <button type="button" className="maze-button maze-button--icon" ref={trigger}
+                title={text.actions} aria-label={text.actions + " · " + row.code} aria-haspopup="menu"
+                aria-controls={open ? id : undefined} aria-expanded={open} onClick={() => setOpen(!open)}
+                onKeyDown={event => {
+                    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                    event.preventDefault();
+                    focusLast.current = event.key === "ArrowUp";
+                    setOpen(true);
+                }}>
+                <Icon name="more" />
+            </button>
+            {open && (
+                <div className="maze-popup" popover="manual" ref={popup} id={id} role="menu" aria-label={text.actions}
+                    onKeyDown={event => {
+                        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                        event.preventDefault();
+                        const items = event.currentTarget.querySelectorAll("button");
+                        const last = event.key === "End" || (event.key !== "Home" && event.target === items[0]);
+                        items[last ? 1 : 0].focus();
+                    }}>
+                    <button type="button" role="menuitem" tabIndex={-1} onClick={() => choose("view")}>
+                        <Icon name="eye" />{text.view}
+                    </button>
+                    <button type="button" role="menuitem" tabIndex={-1} onClick={() => choose("edit")}>
+                        <Icon name="edit" />{text.edit}
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function MazeRow({ row, onOpen }: RowProps) {
     const monsters = row.monsters.reduce((total, monster) => total + monster.count, 0);
     const label = row.status === "DRAFT" ? text.edit : text.open;
     return (
@@ -37,10 +89,12 @@ function MazeRow({ row, onOpen }: { row: MazeSummary; onOpen: Props["onOpen"] })
                 {row.status === "IN_USE" && <small>{text.readOnly}</small>}
             </td>
             <td>
-                <button className="maze-button maze-button--icon" type="button" title={label}
-                    aria-label={label + " " + row.code}>
-                    <Icon name={openIcons[row.status]} />
-                </button>
+                {row.status === "READY" ? <ReadyActions row={row} onOpen={onOpen} /> : (
+                    <button className="maze-button maze-button--icon" type="button" title={label}
+                        aria-label={label + " " + row.code}>
+                        <Icon name={row.status === "DRAFT" ? "edit" : "eye"} />
+                    </button>
+                )}
             </td>
         </tr>
     );
@@ -122,7 +176,7 @@ export default function MazeList({ userId, onOpen }: Props) {
                             <tr>
                                 {[text.code, text.size, text.monsters, text.chests, text.camps, text.statusTitle]
                                     .map(label => <th key={label} scope="col">{label}</th>)}
-                                <th scope="col" aria-label={text.open} />
+                                <th scope="col" aria-label={text.actions} />
                             </tr>
                         </thead>
                         <tbody>

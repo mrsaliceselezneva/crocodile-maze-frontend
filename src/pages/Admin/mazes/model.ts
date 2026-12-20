@@ -146,7 +146,7 @@ export function readyError(grid: MazeGrid) {
 }
 
 export function saveRequest(grid: MazeGrid, status: "DRAFT" | "READY", original?: MazeSummary) {
-    if (original && original.status !== "DRAFT") throw new Error(text.readOnly);
+    if (original?.status === "IN_USE") throw new Error(text.readOnly);
     const { width, height, walls, objects, generation, min_path } = grid;
     return {
         method: original ? "PUT" as const : "POST" as const,

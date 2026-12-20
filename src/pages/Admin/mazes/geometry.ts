@@ -44,3 +44,38 @@ export function zoomAt(view: WindowRect, target: number, offset: Point): View {
     const shift = 1 / view.scale - 1 / scale;
     return { x: view.x + offset.x * shift, y: view.y + offset.y * shift, scale };
 }
+
+// Трекпад отдаёт пиксели по обеим осям, мышь может передавать строки или страницы.
+export function wheelPixels(event: Pick<WheelEvent, "deltaMode" | "deltaX" | "deltaY" | "shiftKey">, area: Size): Point {
+    const { deltaMode, deltaX, deltaY, shiftKey } = event;
+    const horizontal = shiftKey && !deltaX;
+    const unit = (size: number) => deltaMode === 2 ? size : deltaMode === 1 ? 16 : 1;
+    return {
+        x: (horizontal ? deltaY : deltaX) * unit(area.width),
+        y: (horizontal ? 0 : deltaY) * unit(area.height),
+    };
+}
+
+// Расстояние от курсора до края задаёт скорость в пикселях в секунду.
+export function edgeVelocity(point: Point, size: Size): Point {
+    function speed(position: number, length: number) {
+        const band = Math.min(30, length / 4);
+        if (band <= 0 || position < 0 || position >= length) return 0;
+        const distance = Math.min(position, length - position);
+        if (distance >= band) return 0;
+        return (position < length / 2 ? -480 : 480) * (1 - distance / band);
+    }
+    return { x: speed(point.x, size.width), y: speed(point.y, size.height) };
+}
+
+export function panBy(grid: Size, area: Size, view: WindowRect, dx: number, dy: number) {
+    return viewport(grid, area, { x: view.x + dx / view.scale, y: view.y + dy / view.scale, scale: view.scale });
+}
+
+// Одна грань принадлежит двум клеткам. Сравниваем саму стену, даже если
+// курсор за время щелчка сместился на пиксель в соседнюю клетку.
+export function sameTarget(down: Hit | null, up: Hit | null) {
+    if (!down || !up) return false;
+    if (!down.edge && !up.edge) return down.index === up.index;
+    return down.edge?.index === up.edge?.index && down.edge?.bit === up.edge?.bit;
+}

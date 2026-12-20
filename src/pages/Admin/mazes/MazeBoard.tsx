@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import Icon, { type IconName } from "@/components/Controls/Icon";
 import { mazes as text } from "@/i18n";
 import { drawField, drawMini } from "./draw";
-import { baseScale, hitTest, maxScale, screenRow, viewport, zoomAt, type Hit, type Point, type View, type WindowRect } from "./geometry";
+import { baseScale, maxScale, screenRow, viewport, zoomAt, type View, type WindowRect } from "./geometry";
 import { coordinates, edgeAt, setCell, toggleWall, type Direction, type MazeGrid } from "./model";
+import { useBoardNavigation } from "./useBoardNavigation";
 import "./MazeBoard.css";
 
 type Props = {
@@ -58,16 +59,12 @@ function MiniMap({ grid, view, move }: { grid: MazeGrid; view: WindowRect; move:
     );
 }
 
-type Drag = { origin: Point; view: View; moved: boolean; id: number };
-
 export default function MazeBoard({ grid, selected, onSelect, onChange, children, tools }: Props) {
     const field = useRef<HTMLCanvasElement>(null);
     const board = useRef<HTMLElement>(null);
-    const drag = useRef<Drag | null>(null);
     const [pan, setPan] = useState(false);
     const [full, setFull] = useState(false);
     const [panel, setPanel] = useState(false);
-    const [hover, setHover] = useState<Hit | null>(null);
     const [size, setSize] = useState({ width: 400, height: 300 });
     const [camera, move] = useState<View>(() => ({
         x: selected % grid.width + .5, y: screenRow(selected, grid) + .5, scale: 0,
@@ -80,6 +77,13 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
     const objects = useMemo(() => new Map(grid.objects.map(obj => [obj.index, obj])), [grid.objects]);
     const cell = objects.get(selected);
     const editable = !!onChange;
+    const { hover, setHover, handlers } = useBoardNavigation({
+        field, grid, area, gutter, view, move,
+        onPick: onChange && !pan ? hit => {
+            if (hit.edge) onChange(toggleWall(grid, hit.edge));
+            else onSelect(hit.index);
+        } : undefined,
+    });
     const zoom = (factor: number) => {
         setHover(null);
         move(zoomAt(view, view.scale * factor, { x: 0, y: 0 }));
@@ -98,20 +102,6 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
         drawField(field.current!, grid, objects, view, editable ? selected : null, hover, gutter);
     });
 
-    useEffect(() => {
-        const node = field.current!;
-        function wheel(event: WheelEvent) {
-            if (!event.ctrlKey && !event.metaKey) return;
-            event.preventDefault();
-            const rect = node.getBoundingClientRect();
-            const offset = { x: event.clientX - rect.left - gutter - area.width / 2, y: event.clientY - rect.top - gutter - area.height / 2 };
-            move(zoomAt(view, view.scale * Math.exp(-event.deltaY * .01), offset));
-            setHover(null);
-        }
-        node.addEventListener("wheel", wheel, { passive: false });
-        return () => node.removeEventListener("wheel", wheel);
-    }, [area.width, area.height, gutter, view]);
-
     useLayoutEffect(() => {
         if (!full) return;
         const header = board.current?.closest(".account")?.querySelector("header");
@@ -128,43 +118,6 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
             if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
         };
     }, [full]);
-
-    function pick(event: PointerEvent<HTMLCanvasElement>) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        const point = { x: event.clientX - rect.left - gutter, y: event.clientY - rect.top - gutter };
-        if (point.x < 0 || point.y < 0 || point.y >= area.height) return null;
-        return hitTest(grid, view, point);
-    }
-
-    function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
-        const start = drag.current;
-        if (!start) {
-            if (editable && !pan && event.pointerType !== "touch") {
-                const hit = pick(event);
-                if (hit?.index !== hover?.index || hit?.edge?.bit !== hover?.edge?.bit
-                    || hit?.edge?.index !== hover?.edge?.index) setHover(hit);
-            }
-            return;
-        }
-        if (event.pointerId !== start.id) return;
-        const dx = event.clientX - start.origin.x;
-        const dy = event.clientY - start.origin.y;
-        if (!start.moved && Math.hypot(dx, dy) < 5) return;
-        start.moved = true;
-        setHover(null);
-        move({ x: start.view.x - dx / view.scale, y: start.view.y - dy / view.scale, scale: view.scale });
-    }
-
-    function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
-        const start = drag.current;
-        if (!start || event.pointerId !== start.id) return;
-        drag.current = null;
-        if (start.moved || pan || !onChange) return;
-        const hit = pick(event);
-        if (!hit) return;
-        if (hit.edge) onChange(toggleWall(grid, hit.edge));
-        else onSelect(hit.index);
-    }
 
     function keyDown(event: KeyboardEvent<HTMLCanvasElement>) {
         if (event.key === "Delete" || event.key === "Backspace") {
@@ -212,17 +165,13 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
                     <Tool name={full ? "collapse" : "expand"} label={full ? text.collapse : text.fullscreen}
                         action={() => { setFull(!full); setPanel(false); setPan(false); setHover(null); }} />
                 </div>
-                <canvas className="board-field" tabIndex={0} ref={field}
-                    aria-label={text.field + " · " + coordinates(selected, grid.width) + " · " + text.types[cell?.type ?? "EMPTY"]}
-                    aria-description={editable ? text.keyboard : undefined}
-                    style={{ cursor: !editable || pan ? "grab" : hover?.edge ? "crosshair" : "pointer" }}
-                    onPointerDown={event => {
-                        if (event.button !== 0 || !event.isPrimary) return;
-                        event.currentTarget.setPointerCapture(event.pointerId);
-                        drag.current = { origin: { x: event.clientX, y: event.clientY }, view, moved: false, id: event.pointerId };
-                    }}
-                    onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerLeave={() => setHover(null)}
-                    onLostPointerCapture={() => { drag.current = null; }} onKeyDown={keyDown} />
+                <div className="board-viewport">
+                    <canvas className="board-field" tabIndex={0} ref={field}
+                        aria-label={text.field + " · " + coordinates(selected, grid.width) + " · " + text.types[cell?.type ?? "EMPTY"]}
+                        aria-description={editable ? text.keyboard : undefined}
+                        style={{ cursor: !editable || pan ? "grab" : hover?.edge ? "crosshair" : "pointer" }}
+                        {...handlers} onKeyDown={keyDown} />
+                </div>
             </div>
             {(!full || panel) && (
                 <aside className="admin-panel board-side">

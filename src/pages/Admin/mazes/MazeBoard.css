@@ -81,11 +81,15 @@
     min-width: 0;
 }
 
+/* Высоту задаёт сетка. Размер буфера canvas после масштабирования или
+   выхода из полного экрана не должен растягивать строку обратно. */
+.board-viewport { position: relative; }
 .board-field {
+    position: absolute;
+    inset: 0;
     background: #171d1c;
     border-radius: 9px;
     outline-offset: 2px;
-    contain: size;
 }
 
 .board-field:active { cursor: grabbing !important; }
@@ -216,6 +220,7 @@ html:has(.maze-board--full) { overflow: hidden; }
     min-height: 0;
     border-radius: 0;
 }
+.maze-board--full .board-viewport { height: 100%; }
 .maze-board--full .board-tools, .maze-board--full .board-side {
     position: absolute;
     top: var(--gap);

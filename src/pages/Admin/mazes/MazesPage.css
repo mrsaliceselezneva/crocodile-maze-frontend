@@ -1,54 +1,41 @@
-.maze-heading, .maze-heading__buttons {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.maze-heading { flex: 1; min-width: 0; gap: 20px; }
+.maze-heading { flex: 1; min-width: 0; }
 .account__header .maze-heading h1 { top: 0; }
 .account__header .maze-code {
     font: 650 clamp(25px, 3vw, 40px)/1.2 "Maze Sans", var(--sans);
     white-space: nowrap;
 }
-.maze-heading__buttons { margin-left: auto; }
-.maze-heading__buttons .maze-button { min-height: 46px; padding-inline: 20px; font-size: 16px; }
+
+.maze-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.maze-toolbar .maze-button { min-height: 46px; padding-inline: 20px; font-size: 16px; }
+.maze-toolbar .maze-back { margin-right: auto; }
+.maze-toolbar:has(~ * .maze-board--full) { visibility: hidden; }
 .maze-board-error { margin-bottom: 12px; }
 .maze-discard { width: min(94vw, 410px); }
 
-@media (max-width: 1190px) {
-    .maze-heading { gap: 10px; }
-    .maze-heading__buttons { gap: 6px; }
-    .maze-heading__buttons .maze-button { padding-inline: 10px; font-size: 14px; }
-    .maze-back span { display: none; }
-    .account__header .maze-heading h1 { font-size: clamp(24px, 2.8vw, 34px); }
+/* На телефоне колода разделов открывается слева от действий с лабиринтом. */
+.account--overlay:has(.maze-toolbar) { row-gap: 10px; }
+.account--overlay:has(.maze-toolbar) .account__nav {
+    position: absolute;
+    top: calc(100% + 10px);
 }
-@media (max-width: 1030px) {
-    .maze-heading:has(.maze-heading__buttons) { flex-wrap: wrap; }
-    .maze-heading__buttons:has(.maze-button--primary) { flex-basis: 100%; }
-    .maze-heading__buttons .maze-button { min-height: 40px; }
+.account--overlay .maze-toolbar {
+    padding-left: 60px;
+    gap: 8px;
+    margin-bottom: 26px;
 }
-@media (max-width: 760px), (max-height: 620px), (pointer: coarse) and (max-width: 1024px) {
-    .account__header:has(.maze-heading) { flex-wrap: wrap; }
-    .account--overlay:has(.maze-heading__buttons) { row-gap: 8px; }
-    .account__header .maze-heading { display: contents; }
-    .account__header .maze-heading h1 {
-        flex: 1;
-        font-size: clamp(18px, 5vw, 27px);
-        overflow-wrap: anywhere;
-    }
-    .maze-heading__buttons, .maze-heading .maze-badge { order: 1; }
-    .maze-heading__buttons:has(.maze-button--primary) { flex-basis: auto; }
-    .maze-heading .maze-badge { margin-left: 72px; }
-    .account__header:has(.maze-heading__buttons)::before { content: ""; flex-basis: 100%; order: 1; height: 10px; }
+.account--overlay .maze-toolbar .maze-button { min-height: 42px; padding-inline: 12px; font-size: 14px; }
+.account--overlay .maze-heading h1 { font-size: clamp(18px, 5vw, 27px); overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+    .maze-toolbar:has(.maze-button--primary) .maze-back span { display: none; }
+    .maze-toolbar:has(.maze-button--primary) .maze-button:not(.maze-back) { flex: 1; }
+    .account--overlay .maze-toolbar .maze-button { padding-inline: 8px; gap: 6px; }
 }
-@media (max-width: 510px) {
-    .maze-heading__buttons:has(.maze-button--primary) { flex: 1; }
-    .maze-heading__buttons .maze-button:not(.maze-back) { flex: 1; }
-    .maze-heading .maze-badge { margin-left: 0; font-size: 12px; }
-    .maze-heading:has(.maze-button--primary) .maze-badge { display: none; }
-    .maze-heading__buttons .maze-button { gap: 6px; padding-inline: 8px; }
-    .maze-heading__buttons .maze-back { margin-left: 60px; }
-    .maze-heading__buttons .maze-back:only-child span { display: block; }
-}
-@media (max-width: 380px) {
-    .maze-heading__buttons .maze-button:not(.maze-back) svg { display: none; }
+@media (max-width: 410px) {
+    .maze-toolbar .maze-button:not(.maze-back) svg { display: none; }
+    .account--overlay .maze-toolbar { gap: 5px; }
 }

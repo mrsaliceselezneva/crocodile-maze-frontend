@@ -95,6 +95,12 @@
 .maze-list tbody :is(th, td) { border-top: 1px solid #39423d; height: 84px; }
 .maze-list td > span:not(.maze-badge) svg { color: var(--color-accent-text); font-size: 23px; }
 .maze-list small { display: block; font-size: 13px; margin: 3px 0 0 8px; }
+.maze-list__actions { display: inline-flex; vertical-align: middle; }
+.maze-list__actions [aria-expanded="true"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    border-color: var(--color-accent);
+}
 
 @container maze-list (max-width: 930px) {
     .maze-list :is(th, td) { padding-inline: 9px; }

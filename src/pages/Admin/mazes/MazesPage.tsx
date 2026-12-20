@@ -25,8 +25,9 @@ function Back({ onClick }: { onClick: () => void }) {
     </button>;
 }
 
-function Editor({ initial, header, userId, dirty, back, saved }: Props & Navigation & {
+function Editor({ initial, editing, header, userId, dirty, back, saved }: Props & Navigation & {
     initial: MazeGrid | SavedMaze;
+    editing: boolean;
 }) {
     const client = useQueryClient();
     const notify = useToast();
@@ -37,7 +38,7 @@ function Editor({ initial, header, userId, dirty, back, saved }: Props & Navigat
     const [past, setPast] = useState<MazeGrid[]>([]);
     const [future, setFuture] = useState<MazeGrid[]>([]);
     const [error, setError] = useState("");
-    const locked = original && original.status !== "DRAFT";
+    const locked = original && (original.status === "IN_USE" || (original.status === "READY" && !editing));
     const changed = !locked && grid !== original;
     const allowExit = useRef(false);
     const blocker = useBlocker(() => changed && !allowExit.current);
@@ -104,19 +105,17 @@ function Editor({ initial, header, userId, dirty, back, saved }: Props & Navigat
 
     return (
         <>
-            {createPortal(<>
-                <h1 className={original ? "maze-code" : undefined}>{original?.code ?? text.new}</h1>
-                <MazeBadge status={original?.status ?? "DRAFT"} />
-                <div className="maze-heading__buttons">
-                    <Back onClick={back} />
-                    {!locked && <>
-                        <button className="maze-button" type="button" disabled={save.isPending || !changed}
-                            onClick={() => submit("DRAFT")}><Icon name="save" />{text.save}</button>
-                        <button className="maze-button maze-button--primary" type="button" disabled={save.isPending}
-                            onClick={() => submit("READY")}><Icon name="check" />{text.ready}</button>
-                    </>}
-                </div>
-            </>, header)}
+            {createPortal(<h1 className={original ? "maze-code" : undefined}>{original?.code ?? text.new}</h1>, header)}
+            <div className="maze-toolbar">
+                <Back onClick={back} />
+                {locked ? <MazeBadge status={original.status} /> : <>
+                    <button className="maze-button" type="button"
+                        disabled={save.isPending || (!changed && original?.status !== "READY")}
+                        onClick={() => submit("DRAFT")}><Icon name="save" />{text.save}</button>
+                    <button className="maze-button maze-button--primary" type="button" disabled={save.isPending}
+                        onClick={() => submit("READY")}><Icon name="check" />{text.ready}</button>
+                </>}
+            </div>
             {error && <p className="maze-error maze-board-error" role="alert">{error}</p>}
             <div inert={save.isPending} aria-busy={save.isPending}>
                 <MazeBoard grid={grid} selected={selected} onSelect={select} onChange={locked ? undefined : change}
@@ -157,33 +156,34 @@ function MazeScreen(props: Props) {
         refetchOnWindowFocus: false,
     });
 
-    function open(value?: number | "new", replace = false) {
+    function open(value?: number | "new", edit = false) {
         const next = new URLSearchParams(url);
         if (value) next.set("maze", String(value));
         else next.delete("maze");
-        setUrl(next, { replace });
+        if (edit) next.set("edit", "1");
+        else next.delete("edit");
+        // Сохраняем в истории исходный список с фильтрами, но не промежуточные режимы редактора.
+        setUrl(next, { replace: route !== null });
     }
 
-    const back = () => open(undefined, true);
+    const back = () => open();
     function saved(maze: SavedMaze) {
         client.setQueryData(["admin-maze", userId, maze.id], maze);
         void client.invalidateQueries({ queryKey: ["admin-mazes", userId] });
-        if (maze.id !== id) {
-            createdId.current = maze.id;
-            open(maze.id, true);
-        }
+        if (maze.id !== id) createdId.current = maze.id;
+        if (maze.id !== id || url.has("edit")) open(maze.id);
     }
 
     if (existing || route === "new") {
         const grid = existing ? query.data : draft;
         if (grid) {
             const key = existing && createdId.current !== id ? id : "new";
-            return <Editor key={key} {...props} initial={grid} back={back} saved={saved} />;
+            return <Editor key={key} {...props} initial={grid} editing={url.get("edit") === "1"} back={back} saved={saved} />;
         }
         return (
             <>
-                {createPortal(<><h1>{existing ? account.sections.mazes : text.new}</h1>
-                    <div className="maze-heading__buttons"><Back onClick={back} /></div></>, header)}
+                {createPortal(<h1>{existing ? account.sections.mazes : text.new}</h1>, header)}
+                <div className="maze-toolbar"><Back onClick={back} /></div>
                 {!existing ? <NewMaze userId={userId} onCreate={setDraft} />
                     : query.error ? <p className="maze-error" role="alert">{query.error.message}{" "}
                         <button type="button" className="maze-button" onClick={() => void query.refetch()}>{common.retry}</button>
@@ -194,7 +194,7 @@ function MazeScreen(props: Props) {
 
     return <>
         {createPortal(<h1>{account.sections.mazes}</h1>, header)}
-        <MazeList userId={userId} onOpen={value => open(value)} />
+        <MazeList userId={userId} onOpen={open} />
     </>;
 }
 

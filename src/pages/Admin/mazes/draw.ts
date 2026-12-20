@@ -1,25 +1,21 @@
 import { mazePaths } from "@/components/Controls/mazePaths";
 import { cellIcons, type MazeGrid, type MazeObject } from "./model";
 import { screenRow, type Hit, type WindowRect } from "./geometry";
+import { cellColors } from "./palette";
 
 const symbols = new Map(Object.entries(cellIcons).map(([type, key]) => [type, new Path2D(mazePaths[key])]));
 const moss = "#b9d68f";
 const floor = "#3b4544";
+const objectFloor = "#232d2c";
 
-function symbol(ctx: CanvasRenderingContext2D, item: MazeObject, size: number, active: boolean) {
-    ctx.fillStyle = active ? "#1b2419" : moss;
-    if (size < 11) {
-        ctx.fillRect(-size * .3, -size * .3, size * .6, size * .6);
-        return;
-    }
+function symbol(ctx: CanvasRenderingContext2D, item: MazeObject, x: number, y: number, size: number) {
     ctx.save();
-    const scale = size * .56 / 24;
+    const scale = size * .6 / 24;
+    ctx.translate(x, y);
     ctx.scale(scale, scale);
     ctx.translate(-12, -12);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = ctx.fillStyle;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(2, 1 / scale);
+    ctx.strokeStyle = cellColors[item.type];
     ctx.stroke(symbols.get(item.type)!);
     ctx.restore();
 }
@@ -34,6 +30,8 @@ export function prepare(canvas: HTMLCanvasElement) {
     }
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     return ctx;
 }
@@ -66,23 +64,29 @@ export function drawField(
             ctx.fillStyle = floor;
             if (!(bits & 1) && col + 1 < grid.width) ctx.fillRect(x + s - pad - .5, y + neck, 2 * pad + 1, s - 2 * neck);
             if (!(bits & 2) && row > 0) ctx.fillRect(x + neck, y - pad - .5, s - 2 * neck, 2 * pad + 1);
+            const item = objects.get(index);
             const active = selected === index;
-            if (active) ctx.fillStyle = moss;
-            else if (hover?.index === index && !hover.edge) ctx.fillStyle = "#53614e";
+            const hovered = hover?.index === index && !hover.edge;
+            // У выбранного объекта меняется рамка, цвет значка остаётся таким же, как в легенде.
+            if (item) ctx.fillStyle = s < 15 ? cellColors[item.type] : hovered && !active ? floor : objectFloor;
+            else if (active) ctx.fillStyle = moss;
+            else if (hovered) ctx.fillStyle = "#53614e";
             if (s >= 15) {
                 ctx.beginPath();
                 ctx.roundRect(x + pad, y + pad, side, side, Math.min(4, s * .09));
                 ctx.fill();
                 ctx.strokeStyle = active ? "#d4efad" : "#4b5553";
-                ctx.lineWidth = .75;
+                ctx.lineWidth = active ? Math.min(3, s * .08) : .75;
                 ctx.stroke();
-            } else ctx.fillRect(x + pad, y + pad, side, side);
-            const item = objects.get(index);
-            if (item) {
-                ctx.save();
-                ctx.translate(x + s / 2, y + s / 2);
-                symbol(ctx, item, s, active);
-                ctx.restore();
+                if (item) symbol(ctx, item, x + s / 2, y + s / 2, s);
+            } else {
+                // При обзоре всех 40 000 клеток достаточно меток без трансформаций и обводок.
+                ctx.fillRect(x + pad, y + pad, side, side);
+                if (active && item) {
+                    ctx.strokeStyle = "#d4efad";
+                    ctx.lineWidth = Math.min(1.5, s * .15);
+                    ctx.strokeRect(x + pad, y + pad, side, side);
+                }
             }
         }
     }
@@ -132,9 +136,37 @@ export function drawMini(canvas: HTMLCanvasElement, grid: MazeGrid) {
         if (grid.walls[i] & 1) ctx.fillRect(x + dx - .5, y, 1, dy);
         if (grid.walls[i] & 2) ctx.fillRect(x, y, dx, 1);
     }
+    const size = Math.min(dx, dy);
+    const dot = Math.max(2, size * .6);
+    const endpoints: MazeObject[] = [];
     for (const cell of grid.objects) {
-        ctx.fillStyle = cell.type === "FINISH" || cell.type === "START" ? "#ecf9ac" : "#97b881";
-        const dot = Math.max(2, Math.min(5, dx * .5));
-        ctx.fillRect((cell.index % grid.width + .5) * dx - dot / 2, (screenRow(cell.index, grid) + .5) * dy - dot / 2, dot, dot);
+        if (cell.type === "FINISH" || cell.type === "START") {
+            endpoints.push(cell);
+            continue;
+        }
+        const x = (cell.index % grid.width + .5) * dx, y = (screenRow(cell.index, grid) + .5) * dy;
+        if (size >= 15) symbol(ctx, cell, x, y, size);
+        else {
+            ctx.fillStyle = cellColors[cell.type];
+            ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+        }
+    }
+    // Рисуем края маршрута последними, чтобы соседние объекты не перекрыли их на большой карте.
+    for (const cell of endpoints) {
+        const x = (cell.index % grid.width + .5) * dx, y = (screenRow(cell.index, grid) + .5) * dy;
+        if (size >= 15) {
+            symbol(ctx, cell, x, y, size);
+            continue;
+        }
+        const cx = Math.max(3, Math.min(canvas.clientWidth - 3, x));
+        const cy = Math.max(3, Math.min(canvas.clientHeight - 3, y));
+        ctx.beginPath();
+        if (cell.type === "START") ctx.arc(cx, cy, 5, 0, 2 * Math.PI);
+        else ctx.rect(cx - 4.5, cy - 4.5, 9, 9);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#151817";
+        ctx.stroke();
+        ctx.fillStyle = cellColors[cell.type];
+        ctx.fill();
     }
 }
