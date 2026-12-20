@@ -83,9 +83,9 @@ function useNavigation() {
 
 export default function AccountPage({ page, user, onLogout, checking, onCheck }: Props) {
     const guest = user.role === "GUEST";
-    const students = user.role === "ADMIN" && page.icon === "student";
+    const users = user.role === "ADMIN" && page.icon === "users";
     const items = user.role === "ADMIN" && page.icon === "bag";
-    const requests = useRegistrationRequests(user, students);
+    const requests = useRegistrationRequests(user, users);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
@@ -118,10 +118,10 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            <main className={students || items ? "account__requests" : "account__stage"} inert={overlayOpen}>
-                {students || items ? (
+            <main className={users || items ? "account__requests" : "account__stage"} inert={overlayOpen}>
+                {users || items ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
-                        <AdminLayout key={user.id} user={user} requests={students ? requests : undefined} />
+                        <AdminLayout key={user.id} user={user} requests={users ? requests : undefined} />
                     </Suspense>
                 ) : (
                     <>

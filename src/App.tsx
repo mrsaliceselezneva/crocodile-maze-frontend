@@ -54,8 +54,9 @@ function SessionRoutes() {
         );
     }
 
+    const url = pathname + search + hash;
     if (!user) {
-        const from = destination(pathname + search + hash);
+        const from = destination(url);
         return (
             <Routes>
                 <Route path="/login" element={<LoginPage key="login" onLogin={signIn} />} />
@@ -82,7 +83,7 @@ function SessionRoutes() {
                     />
                 } />
             ))}
-            <Route path="*" element={<Navigate to={pages[0].path} replace />} />
+            <Route path="*" element={<Navigate to={destination(url, pages)} replace />} />
         </Routes>
     );
 }

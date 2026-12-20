@@ -52,7 +52,7 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
                             ? <span className="account-icon account-icon--home"><Icon name="home" /></span>
                             : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                         <span className="section-link__title">{title}</span>
-                        {expanded && icon === "student" && badge}
+                        {expanded && icon === "users" && badge}
                     </NavLink>
                 ))}
             </div>

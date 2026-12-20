@@ -20,17 +20,10 @@
         url("@/assets/account/icons/maze3.svg") 6.24px 9.61px no-repeat;
 }
 
-.account-icon--student {
+.account-icon--users {
     mask:
         url("@/assets/account/icons/student1.svg") center 4px no-repeat,
         url("@/assets/account/icons/student2.svg") center 14.1px no-repeat;
-}
-
-.account-icon--teacher {
-    mask:
-        url("@/assets/account/icons/teacher1.svg") center 4px no-repeat,
-        url("@/assets/account/icons/teacher2.svg") center 13px no-repeat,
-        url("@/assets/account/icons/teacher3.svg") 24.24px 10.75px no-repeat;
 }
 
 .account-icon--team {

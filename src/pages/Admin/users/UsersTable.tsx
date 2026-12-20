@@ -1,10 +1,19 @@
 import { useLayoutEffect } from "react";
-import Icon from "@/components/Controls/Icon";
+import Icon, { type IconName } from "@/components/Controls/Icon";
 import { usePopover } from "@/components/Controls/usePopover";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { adminUsers as text } from "@/i18n";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
-import { rowActions, type AdminUser, type SortColumn, type UserDialogState, type UserFilter } from "./users";
+import { rowActions, type AdminUser, type RowAction, type SortColumn, type UserDialogState, type UserFilter } from "./users";
+
+const actionIcons: Record<RowAction, IconName> = {
+    approve: "check",
+    accept: "check",
+    makeTeacher: "teacher",
+    makeStudent: "student",
+    returnToGuest: "role",
+    password: "password",
+};
 
 type Props = Pick<UserFilter, "order" | "descending"> & {
     onSort: (column: SortColumn) => void;
@@ -27,7 +36,7 @@ function RowActions({ row, adminId, onOpen }: Pick<Props, "adminId" | "onOpen"> 
                 <Icon name="edit" />
             </button>
             <button type="button" className="maze-button maze-button--icon maze-button--quiet" ref={trigger}
-                aria-label={`${text.actions} · ${row.username}`} aria-expanded={open} aria-haspopup="menu"
+                title={text.actions} aria-label={`${text.actions} · ${row.username}`} aria-expanded={open} aria-haspopup="menu"
                 aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}
                 onKeyDown={event => {
                     if (event.key === "ArrowDown") {
@@ -53,7 +62,7 @@ function RowActions({ row, adminId, onOpen }: Pick<Props, "adminId" | "onOpen"> 
                             trigger.current?.focus();
                             onOpen({ action, row });
                         }}>
-                            <Icon name={action === "role" || action === "password" ? action : "check"} />
+                            <Icon name={actionIcons[action]} />
                             {text.action[action]}
                         </button>
                     ))}

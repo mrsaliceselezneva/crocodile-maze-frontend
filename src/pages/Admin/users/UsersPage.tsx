@@ -50,7 +50,7 @@ export default function UsersPage({ user, requests }: Props) {
     }
 
     return (
-        <section className="requests admin-users" ref={top} aria-label={account.sections.students}>
+        <section className="requests admin-users" ref={top} aria-label={account.sections.users}>
             <div className="requests__tools">
                 <StudentTabs value={tab} onChange={next => {
                     if (next !== tab) requests.changeTab(next);
@@ -60,8 +60,8 @@ export default function UsersPage({ user, requests }: Props) {
                     title={labels.refresh} disabled={query.isFetching || decision.isPending || searching}
                     onClick={() => void query.refetch()}><Icon name="refresh" /></button>
             </div>
-            <div id="students-panel" className="requests__panel" role="tabpanel"
-                aria-busy={query.isFetching} aria-labelledby={`students-${tab}`}>
+            <div id="users-panel" className="requests__panel" role="tabpanel"
+                aria-busy={query.isFetching} aria-labelledby={`users-${tab}`}>
                 <div className="users-toolbar">
                     {users && (
                         <div className="users-filters" role="group" aria-label={text.toolbar}>

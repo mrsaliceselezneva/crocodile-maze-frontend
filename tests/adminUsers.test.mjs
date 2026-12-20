@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readUserFilter } from "../src/pages/Admin/listFilters.ts";
-import { initialFilter, readAdminUser, rowActions, userParams } from "../src/pages/Admin/users/users.ts";
+import { actionConsequence, initialFilter, readAdminUser, roleChanges, rowActions, userParams } from "../src/pages/Admin/users/users.ts";
+import { adminUsers } from "../src/i18n/index.ts";
 
 const admin = {
     id: 8, role: "ADMIN", registration_status: null,
@@ -37,11 +38,40 @@ test("неизвестный аватар заменяется заглушко�
     }
 });
 
-test("действия учитывают свою роль и допустимые переходы между учеником и гостем", () => {
+test("нельзя менять роль администратора или свою собственную", () => {
     assert.deepEqual(rowActions(admin, admin.id), ["password"]);
     assert.deepEqual(rowActions(admin, 10), ["password"]);
-    assert.deepEqual(rowActions({ ...admin, role: "STUDENT" }, 10), ["role", "password"]);
+    assert.deepEqual(rowActions({ ...admin, role: "TEACHER" }, admin.id), ["password"]);
+});
+
+test("гостя можно сделать учителем независимо от статуса заявки", () => {
     const guest = { ...admin, id: admin.id + 1, role: "GUEST" };
-    assert.deepEqual(rowActions({ ...guest, registration_status: "PENDING" }, admin.id), ["approve", "password"]);
-    assert.deepEqual(rowActions({ ...guest, registration_status: "REJECTED" }, admin.id), ["accept", "password"]);
+    assert.deepEqual(rowActions({ ...guest, registration_status: "PENDING" }, admin.id), ["approve", "makeTeacher", "password"]);
+    assert.deepEqual(rowActions({ ...guest, registration_status: "REJECTED" }, admin.id), ["accept", "makeTeacher", "password"]);
+    assert.deepEqual(rowActions(guest, admin.id), ["makeTeacher", "password"]);
+});
+
+test("ученик и учитель могут поменять роль или вернуться в гости", () => {
+    assert.deepEqual(rowActions({ ...admin, role: "STUDENT" }, 10), ["makeTeacher", "returnToGuest", "password"]);
+    assert.deepEqual(rowActions({ ...admin, role: "TEACHER" }, 10), ["makeStudent", "returnToGuest", "password"]);
+});
+
+test("подтверждение назначения учителем учитывает состояние заявки", () => {
+    const guest = { ...admin, id: 12, role: "GUEST" };
+    const explain = row => actionConsequence({ action: "makeTeacher", row }, admin.id);
+    assert.equal(explain({ ...guest, registration_status: "PENDING" }), adminUsers.consequence.teacherFromRequest);
+    assert.equal(explain({ ...guest, registration_status: "REJECTED" }), adminUsers.consequence.teacherAfterRejection);
+    assert.equal(explain({ ...guest, role: "STUDENT" }), adminUsers.consequence.makeTeacher);
+});
+
+test("каждая кнопка смены роли соответствует переходу API и имеет тексты для подтверждения и результата", () => {
+    for (const [action, endpoint, target] of [
+        ["makeTeacher", "make-teacher", "TEACHER"],
+        ["makeStudent", "make-student", "STUDENT"],
+        ["returnToGuest", "return-to-guest", "GUEST"],
+        ["approve", "approve", "STUDENT"],
+    ]) {
+        assert.deepEqual(roleChanges[action], { endpoint, target });
+        for (const group of ["action", "consequence", "success"]) assert.ok(adminUsers[group][action]);
+    }
 });

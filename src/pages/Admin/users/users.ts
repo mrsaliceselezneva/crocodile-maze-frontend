@@ -21,6 +21,17 @@ export type UserDialogState = { action: "create"; row?: never } | {
     action: Exclude<keyof typeof text.action, "create">;
     row: AdminUser;
 };
+export type RowAction = Exclude<UserDialogState["action"], "create" | "edit">;
+
+export const roleChanges = {
+    approve: { endpoint: "approve", target: "STUDENT" },
+    makeTeacher: { endpoint: "make-teacher", target: "TEACHER" },
+    makeStudent: { endpoint: "make-student", target: "STUDENT" },
+    returnToGuest: { endpoint: "return-to-guest", target: "GUEST" },
+} as const satisfies Record<Exclude<RowAction, "password" | "accept">, {
+    endpoint: string;
+    target: Exclude<User["role"], "ADMIN">;
+}>;
 
 export function userParams({ search, role, order, descending, page, size }: UserFilter) {
     const params = new URLSearchParams({
@@ -44,13 +55,27 @@ export function readAdminUser(row: AdminUser): AdminUser {
     return { id, username, first_name, last_name, role, registration_status, avatar: isAvatar(avatar) ? avatar : null };
 }
 
-export function rowActions(row: AdminUser, adminId: number) {
-    const actions: Exclude<UserDialogState["action"], "create" | "edit">[] = [];
-    if (row.id !== adminId) {
-        if (row.role === "STUDENT") actions.push("role");
+export function rowActions(row: AdminUser, adminId: number): RowAction[] {
+    if (row.id === adminId || row.role === "ADMIN") return ["password"];
+
+    const actions: RowAction[] = [];
+    if (row.role === "GUEST") {
         if (row.registration_status === "PENDING") actions.push("approve");
         if (row.registration_status === "REJECTED") actions.push("accept");
     }
+    if (row.role === "GUEST" || row.role === "STUDENT") actions.push("makeTeacher");
+    if (row.role === "TEACHER") actions.push("makeStudent");
+    if (row.role === "STUDENT" || row.role === "TEACHER") actions.push("returnToGuest");
     actions.push("password");
     return actions;
+}
+
+export function actionConsequence({ action, row }: UserDialogState, adminId: number) {
+    if (action === "edit") return "";
+    if (action === "password" && row.id === adminId) return text.consequence.ownPassword;
+    if (action === "makeTeacher" && row.role === "GUEST") {
+        if (row.registration_status === "REJECTED") return text.consequence.teacherAfterRejection;
+        if (row.registration_status === "PENDING") return text.consequence.teacherFromRequest;
+    }
+    return text.consequence[action];
 }

@@ -6,14 +6,34 @@ import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 test("управление остаётся внутри игровых разделов и доступно только администратору", () => {
     const pages = pagesFor("ADMIN");
     assert.deepEqual(pages.filter(page => page.icon).map(page => page.path),
-        ["/", "/game", "/students", "/teachers", "/groups", "/items", "/monsters"]);
-    for (const path of ["/students?role=GUEST&page=2", "/students?tab=pending", "/items?rarity=RARE"]) {
+        ["/", "/game", "/users", "/groups", "/items", "/monsters"]);
+    assert.equal(pages.find(page => page.path === "/users").title, "Пользователи");
+    for (const path of ["/users?role=TEACHER&page=2", "/users?tab=pending", "/items?rarity=RARE"]) {
         assert.equal(destination(path), path);
         assert.equal(destination(path, pages), path);
         assert.equal(destination(path, pagesFor("STUDENT")), "/");
         assert.equal(destination(path, pagesFor("GUEST")), "/profile");
     }
     assert.ok(pages.every(page => !page.path.startsWith("/admin")));
+});
+
+test("старые ссылки на список открывают пользователей с теми же фильтрами после входа администратора", () => {
+    for (const [old, url] of [
+        ["/students", "/users"],
+        ["/students/?role=GUEST&page=2", "/users?role=GUEST&page=2"],
+        ["/students?tab=pending&search=fox#row", "/users?tab=pending&search=fox#row"],
+    ]) {
+        const from = destination(old);
+        assert.equal(from, url);
+        assert.equal(destination(from, pagesFor("ADMIN")), url);
+        assert.equal(destination(old, pagesFor("ADMIN")), url);
+        assert.equal(destination(old, pagesFor("TEACHER")), "/");
+        assert.equal(destination(old, pagesFor("STUDENT")), "/");
+        assert.equal(destination(old, pagesFor("GUEST")), "/profile");
+    }
+    for (const path of ["/teachers", "/teachers?role=TEACHER", "/students-old", "/students/extra"]) {
+        assert.equal(destination(path, pagesFor("ADMIN")), "/");
+    }
 });
 
 test("гостю доступны только профиль и статус заявки", () => {
@@ -27,7 +47,7 @@ test("учителю доступны только главная и профи�
     const pages = pagesFor("TEACHER");
     assert.deepEqual(pages.map(page => page.path), ["/", "/profile"]);
     assert.equal(destination("/profile", pages), "/profile");
-    for (const path of ["/students", "/teachers", "/items", "/game", "/backpack"]) {
+    for (const path of ["/users", "/items", "/game", "/backpack"]) {
         assert.equal(destination(path, pages), "/");
     }
 });
@@ -52,11 +72,11 @@ test("у администратора и ученика свои разделы 
     const student = pagesFor("STUDENT");
     const menu = pages => pages.filter(page => page.icon).map(page => page.title);
     const titles = account.sections;
-    assert.deepEqual(menu(admin), [titles.home, titles.mazes, titles.students, titles.teachers, titles.groups, titles.items, titles.monsters]);
+    assert.deepEqual(menu(admin), [titles.home, titles.mazes, titles.users, titles.groups, titles.items, titles.monsters]);
     assert.deepEqual(menu(student), [titles.home, titles.maze, titles.backpack]);
     assert.equal(destination("/backpack", student), "/backpack");
     assert.equal(destination("/backpack", admin), "/");
-    for (const path of ["/students", "/teachers", "/groups", "/items", "/monsters"]) {
+    for (const path of ["/users", "/groups", "/items", "/monsters"]) {
         assert.equal(destination(path), path);
         assert.equal(destination(path, admin), path);
         assert.equal(destination(path, student), "/");

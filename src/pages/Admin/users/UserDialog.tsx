@@ -8,7 +8,7 @@ import PasswordToggle from "@/components/Controls/PasswordToggle";
 import Dialog from "@/components/Controls/Dialog";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, auth, errors, adminUsers as text } from "@/i18n";
-import type { UserDialogState } from "./users";
+import { actionConsequence, roleChanges, type UserDialogState } from "./users";
 import "./UserDialog.css";
 
 type Props = {
@@ -22,7 +22,8 @@ type Issues = Partial<Record<keyof Values, string>>;
 
 const { fields, validation } = auth;
 
-export default function UserDialog({ adminId, dialog: { action, row }, onClose, onSuccess }: Props) {
+export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Props) {
+    const { action, row } = dialog;
     const client = useQueryClient();
     const form = useRef<HTMLFormElement>(null);
     const focusIssue = useRef(false);
@@ -36,7 +37,7 @@ export default function UserDialog({ adminId, dialog: { action, row }, onClose, 
     const identity = action === "create" || action === "edit";
     const password = action === "create" || action === "password";
     const confirming = review || !(identity || password);
-    const nextRole = action === "role" ? "GUEST" : action === "approve" || action === "accept" ? "STUDENT" : null;
+    const nextRole = identity || password ? null : action === "accept" ? "STUDENT" : roleChanges[action].target;
 
     async function saveUser() {
         if (action === "create" || action === "edit") {
@@ -59,7 +60,7 @@ export default function UserDialog({ adminId, dialog: { action, row }, onClose, 
                 throw new Error(account.requests.missing.replace("{handle}", () => row.username));
             }
         } else {
-            const endpoint = action === "role" ? "return-to-guest" : action === "password" ? "set-password" : action;
+            const endpoint = action === "password" ? "set-password" : roleChanges[action].endpoint;
             const body = action === "password" ? { password: values.password } : undefined;
             await adminRequest<void>(client, adminId, `users/${row.id}/${endpoint}/`, { method: "POST", body });
         }
@@ -158,8 +159,7 @@ export default function UserDialog({ adminId, dialog: { action, row }, onClose, 
         );
     }
 
-    const consequence = action === "password" && row.id === adminId ? text.consequence.ownPassword
-        : action === "edit" ? "" : text.consequence[action];
+    const consequence = actionConsequence(dialog, adminId);
     const ok = confirming ? text.action[action]
         : action === "create" ? text.create : action === "edit" ? text.save : text.continue;
 

@@ -4,7 +4,7 @@ import { account } from "../../i18n/index.ts";
 export type AccountPageInfo = {
     path: string;
     title: string;
-    icon?: "home" | "maze" | "student" | "teacher" | "team" | "bag" | "monster";
+    icon?: "home" | "maze" | "users" | "team" | "bag" | "monster";
 };
 
 const titles = account.sections;
@@ -14,8 +14,7 @@ const sections: Record<User["role"], AccountPageInfo[]> = {
     ADMIN: [
         home,
         { path: "/game", title: titles.mazes, icon: "maze" },
-        { path: "/students", title: titles.students, icon: "student" },
-        { path: "/teachers", title: titles.teachers, icon: "teacher" },
+        { path: "/users", title: titles.users, icon: "users" },
         { path: "/groups", title: titles.groups, icon: "team" },
         { path: "/items", title: titles.items, icon: "bag" },
         { path: "/monsters", title: titles.monsters, icon: "monster" },
@@ -39,9 +38,10 @@ const allPages = Object.values(sections).flat();
 
 export function destination(value: unknown, allowed = allPages) {
     if (typeof value === "string") {
-        const path = value.split(/[?#]/, 1)[0];
+        const url = value.replace(/^\/students\/?(?=[?#]|$)/, "/users");
+        const path = url.split(/[?#]/, 1)[0];
         if (allowed.some(page => page.path === path || (page.path !== "/" && page.path + "/" === path))) {
-            return value;
+            return url;
         }
     }
     return allowed[0].path;

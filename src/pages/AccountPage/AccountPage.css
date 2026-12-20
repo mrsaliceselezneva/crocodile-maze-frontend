@@ -217,6 +217,12 @@ html:has(.account__shade) {
     border-radius: 16px;
 }
 
+@media (max-width: 390px) {
+    .account--overlay .account__header:has(.section-link.active .account-icon--users) h1 {
+        font-size: 4.65vw;
+    }
+}
+
 @media (max-width: 370px) {
     .account--overlay .account__header {
         gap: 8px;

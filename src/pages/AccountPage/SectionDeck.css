@@ -1,5 +1,5 @@
 .account__nav {
-    --rows: 7;
+    --rows: 6;
     --step: calc(var(--side) + 10px);
     --arrow: 40px;
     --folded: var(--side);
@@ -72,6 +72,10 @@
     line-height: 15px;
     font-weight: 700;
     text-decoration: none;
+}
+
+.account-icon--users + .section-link__title {
+    transform: scaleX(.77);
 }
 
 .section-link::after {

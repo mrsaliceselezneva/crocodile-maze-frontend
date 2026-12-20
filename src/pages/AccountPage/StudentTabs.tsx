@@ -24,23 +24,23 @@ export default function StudentTabs({ value, onChange }: Props) {
         const target = keys[event.key];
         if (target === undefined) return;
         event.preventDefault();
-        document.getElementById(`students-${tabs[target].status}`)?.focus();
+        document.getElementById(`users-${tabs[target].status}`)?.focus();
         onChange(tabs[target].status);
     }
 
     return (
-        <div className="requests__tabs" role="tablist" aria-label={account.sections.students}>
+        <div className="requests__tabs" role="tablist" aria-label={account.sections.users}>
             {tabs.map(({ status, icon }, index) => {
                 const label = account.requests.tabs[status];
                 return (
                     <button
                         key={status}
-                        id={`students-${status}`}
+                        id={`users-${status}`}
                         type="button"
                         role="tab"
                         aria-label={label}
                         aria-selected={value === status}
-                        aria-controls="students-panel"
+                        aria-controls="users-panel"
                         tabIndex={value === status ? 0 : -1}
                         onKeyDown={event => move(event, index)}
                         onClick={() => onChange(status)}
