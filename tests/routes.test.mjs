@@ -23,6 +23,15 @@ test("гостю доступны только профиль и статус з
     assert.equal(destination("/profile#status", pages), "/profile#status");
 });
 
+test("учителю доступны только главная и профиль", () => {
+    const pages = pagesFor("TEACHER");
+    assert.deepEqual(pages.map(page => page.path), ["/", "/profile"]);
+    assert.equal(destination("/profile", pages), "/profile");
+    for (const path of ["/students", "/teachers", "/items", "/game", "/backpack"]) {
+        assert.equal(destination(path, pages), "/");
+    }
+});
+
 test("ученик и администратор возвращаются на запрошенную страницу", () => {
     for (const role of ["STUDENT", "ADMIN"]) {
         const pages = pagesFor(role);

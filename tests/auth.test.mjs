@@ -106,6 +106,16 @@ test("после перезагрузки получаем роль через �
     assert.equal(calls[1].headers.Authorization, "Bearer new");
 });
 
+test("учитель входит и восстанавливает сеанс без доступа к управлению заявками", async t => {
+    const teacher = { ...user, role: "TEACHER", registration_status: null };
+    const calls = mockApi(t, Response.json({ access: "first" }), Response.json(teacher),
+        Response.json({ access: "next" }), Response.json(teacher));
+    assert.deepEqual(await loadSession(await login(credentials)), { access: "first", user: teacher });
+    assert.deepEqual(await loadSession(), { access: "next", user: teacher });
+    await assert.rejects(withAdminAccess(signedIn(teacher), teacher.id, loadRequests), SessionExpiredError);
+    assert.equal(calls.length, 4);
+});
+
 test("после одобрения роль обновляется без обмена refresh", async t => {
     const student = { ...user, role: "STUDENT" };
     const calls = mockApi(t, Response.json(student));

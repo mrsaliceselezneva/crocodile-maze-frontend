@@ -18,7 +18,7 @@ type RegistrationStatus = "PENDING" | "REJECTED";
 export type User = {
     id: number;
     username: string;
-    role: "GUEST" | "STUDENT" | "ADMIN";
+    role: "GUEST" | "STUDENT" | "TEACHER" | "ADMIN";
     avatar?: Avatar | null;
     avatar_settings?: AvatarSettings;
     registration_status?: RegistrationStatus | null;
@@ -272,7 +272,7 @@ function readUser(value: unknown): User | null {
     const { id, username, role, registration_status, avatar, avatar_settings } = value as Partial<User>;
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1
         || typeof username !== "string" || !username.trim()
-        || (role !== "GUEST" && role !== "STUDENT" && role !== "ADMIN")
+        || (role !== "GUEST" && role !== "STUDENT" && role !== "TEACHER" && role !== "ADMIN")
         || (registration_status != null && (role !== "GUEST" || !isRegistrationStatus(registration_status)))) return null;
     const user: User = { id, username, role };
     if (registration_status !== undefined) user.registration_status = registration_status;

@@ -27,6 +27,7 @@ const sections: Record<User["role"], AccountPageInfo[]> = {
         { path: "/backpack", title: titles.backpack, icon: "bag" },
         profile,
     ],
+    TEACHER: [home, profile],
     GUEST: [profile],
 };
 
