@@ -100,6 +100,26 @@
     white-space: pre-line;
 }
 
+.item-card__stats, .item-card__stats div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.item-card__stats {
+    margin: 10px 0 0;
+    flex-wrap: wrap;
+    column-gap: 18px;
+    color: var(--color-text-muted);
+}
+
+.item-card__stats dd {
+    margin: 0;
+    color: var(--color-text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
 .item-card__content ul {
     display: flex;
     flex-wrap: wrap;

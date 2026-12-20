@@ -24,55 +24,90 @@ export function listParams(filter: Filters) {
     return params;
 }
 
-export function readItem(item: Item): Item {
-    if (item && ["EPIC", "LEGENDARY"].includes(item.rarity)) item = { ...item, rarity: "RARE" };
-    if (!item || !Number.isSafeInteger(item.id) || item.id < 1 || typeof item.name !== "string"
-        || !item.name.trim() || typeof item.description !== "string"
-        || !Object.keys(text.categories).includes(item.category) || !Object.keys(text.rarities).includes(item.rarity)
-        || !Number.isSafeInteger(item.max_stack) || item.max_stack < 1
-        || [item.is_archived, item.is_usable, item.is_equippable].some(flag => typeof flag !== "boolean")
-        || typeof item.equipment_slot !== "string" || (item.image !== null && typeof item.image !== "string")
-        || !Array.isArray(item.effects) || item.effects.some(effect =>
-            !effect || typeof effect.code !== "string" || !Number.isFinite(effect.value))) {
-        throw new Error(text.invalidResponse);
-    }
-    return item;
+const maxNumber = 2_147_483_647;
+
+function inRange(value: number | null, min: number) {
+    return value !== null && Number.isInteger(value) && value >= min && value <= maxNumber;
 }
 
-export function categoryDefaults(category: Category) {
-    const slots: Partial<Record<Category, string>> = { WEAPON: "main_hand", ARMOR: "body", ACCESSORY: "accessory" };
-    const equipment_slot = slots[category] ?? "";
-    return { equipment_slot, is_equippable: !!equipment_slot, is_usable: category === "CONSUMABLE" };
+export function readItem(item: Item): Item {
+    if (!item || !Number.isSafeInteger(item.id) || item.id < 1 || typeof item.name !== "string"
+        || !item.name.trim() || typeof item.description !== "string"
+        || typeof item.is_archived !== "boolean" || !inRange(item.action_cost, 0)
+        || (item.category === "WEAPON" ? !inRange(item.damage, 1) : item.damage !== null)
+        || (item.category === "ARMOR" ? !inRange(item.defense, 1) : item.defense !== null)
+        || typeof item.equipment_slot !== "string" || (item.image !== null && typeof item.image !== "string")
+        || !Array.isArray(item.effects) || item.effects.some(effect =>
+            !effect || typeof effect.code !== "string" || !codePattern.test(effect.code) || !Number.isFinite(effect.value))) {
+        throw new Error(text.invalidResponse);
+    }
+    const legacy = ["KEY", "OTHER"].includes(item.category);
+    const rarity = ["EPIC", "LEGENDARY"].includes(item.rarity) ? "RARE" : item.rarity;
+    if ((!legacy && !Object.keys(text.categories).includes(item.category)) || !Object.keys(text.rarities).includes(rarity)) {
+        throw new Error(text.invalidResponse);
+    }
+    return { ...item, category: legacy ? "" : item.category, rarity };
+}
+
+export function categoryDefaults(category: GameItem["category"]) {
+    const slots = { WEAPON: "main_hand", ARMOR: "body", ACCESSORY: "accessory", CONSUMABLE: "", "": "" };
+    return {
+        equipment_slot: slots[category],
+        damage: category === "WEAPON" ? 1 : null,
+        defense: category === "ARMOR" ? 1 : null,
+    };
 }
 
 export function initialDraft(editor: Editor): Draft {
     if (editor.mode === "create") {
         return {
             name: "", description: "", category: "WEAPON", rarity: "COMMON",
-            ...categoryDefaults("WEAPON"), max_stack: 1, effects: [],
+            ...categoryDefaults("WEAPON"), action_cost: 1, effects: [],
         };
     }
 
-    const { name, description, category, rarity, is_usable, is_equippable, equipment_slot, max_stack, effects } = editor.item;
+    const { name, description, category, rarity, equipment_slot, damage, defense, action_cost, effects } = editor.item;
     return {
         name: editor.mode === "copy" ? (text.copyName + name).slice(0, 150) : name,
-        description, category, rarity, is_usable, is_equippable, equipment_slot, max_stack,
+        description, category, rarity, equipment_slot, damage, defense, action_cost,
         effects: effects.map(effect => ({ ...effect })),
     };
 }
 
 export function normalizeDraft(values: Draft): Draft {
+    const { category } = values;
     return {
         name: values.name.trim(),
         description: values.description.trim(),
-        category: values.category,
+        category,
         rarity: values.rarity,
-        is_usable: values.is_usable,
-        is_equippable: values.is_equippable,
-        equipment_slot: values.is_equippable ? values.equipment_slot.trim() : "",
-        max_stack: values.max_stack,
-        effects: values.effects.map(({ code, value }) => ({ code: code.trim(), value })),
+        equipment_slot: category === "WEAPON" ? values.equipment_slot : categoryDefaults(category).equipment_slot,
+        damage: category === "WEAPON" ? values.damage : null,
+        defense: category === "ARMOR" ? values.defense : null,
+        action_cost: values.action_cost,
+        effects: values.effects.map(({ code, value }) => ({ code, value })),
     };
+}
+
+export function validateDraft(draft: Draft) {
+    const errors: Record<string, string> = {};
+    if (!draft.name) errors.name = text.required;
+    else if (draft.name.length > 150) errors.name = text.maxName;
+    if (!draft.category) errors.category = text.chooseCategory;
+    if (draft.category === "WEAPON") {
+        if (!Object.keys(text.slots).includes(draft.equipment_slot)) errors.equipment_slot = text.required;
+        if (!inRange(draft.damage, 1)) errors.damage = text.statRange;
+    }
+    if (draft.category === "ARMOR" && !inRange(draft.defense, 1)) errors.defense = text.statRange;
+    if (!inRange(draft.action_cost, 0)) errors.action_cost = text.costRange;
+    const seen = new Set<string>();
+    draft.effects.forEach(({ code, value }, i) => {
+        if (!codePattern.test(code)) errors[`effects_${i}_code`] = text.effectHint;
+        else if (seen.has(code)) errors[`effects_${i}_code`] = text.duplicateCode;
+        if (!Number.isFinite(value)) errors[`effects_${i}_value`] = text.effectRange;
+        seen.add(code);
+    });
+    return errors;
 }
 
 export type SavedTemplate = { id: number; draft: Draft };

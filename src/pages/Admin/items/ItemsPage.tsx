@@ -12,8 +12,8 @@ import { readItemFilter } from "../listFilters";
 import { optionsFor } from "../options";
 import { useAdminList } from "../useAdminList";
 import ItemEditor from "./ItemEditor";
-import ItemList from "./ItemList";
-import { listParams, readItem, type Editor, type Item } from "./model";
+import ItemList, { type ItemAction } from "./ItemList";
+import { listParams, readItem, type Editor } from "./model";
 import "./ItemsPage.css";
 
 const categories = [{ value: undefined, label: text.allCategories }, ...optionsFor(text.categories)];
@@ -29,13 +29,17 @@ export default function ItemsPage({ user }: { user: User }) {
     const filtered = !!(filter.search || filter.category || filter.rarity);
     const empty = filtered ? text.notFound : filter.archived ? text.archiveEmpty : text.empty;
 
-    const changeArchive = useMutation({
+    const changeItem = useMutation({
         retry: false,
         networkMode: "always",
-        mutationFn: async (item: Item) => {
+        mutationFn: async ({ item, action }: ItemAction) => {
             const path = `items/${item.id}/`;
-            await adminRequest(client, user.id, path + (item.is_archived ? "restore" : "archive"), { method: "POST" });
-            if (item.is_archived && "is_active" in item) {
+            if (action === "remove") {
+                await adminRequest(client, user.id, path + "permanent", { method: "DELETE" });
+                return;
+            }
+            await adminRequest(client, user.id, path + action, { method: "POST" });
+            if (action === "restore" && "is_active" in item) {
                 try {
                     await adminRequest(client, user.id, path, { method: "PATCH", body: { is_active: true } });
                 } catch {
@@ -43,9 +47,7 @@ export default function ItemsPage({ user }: { user: User }) {
                 }
             }
         },
-        onSuccess: (_, item) => {
-            notify(item.is_archived ? text.restoreDone : text.archiveDone);
-        },
+        onSuccess: (_, { action }) => notify(text[`${action}Done`]),
         onError: error => notify(error.message, "error"),
         onSettled: () => client.invalidateQueries({ queryKey: key }),
     });
@@ -60,24 +62,28 @@ export default function ItemsPage({ user }: { user: User }) {
     return (
         <section className="admin-items" ref={top}>
             <div className="admin-toolbar item-toolbar">
-                <Search label={text.search} value={search} onChange={setSearch} maxLength={300} />
+                <button className="maze-button maze-button--primary item-create" type="button" disabled={changeItem.isPending}
+                    onClick={() => setEditor({ mode: "create" })}><Icon name="plus" />{text.create}</button>
                 <Select label={text.fields.category} value={filter.category}
                     options={categories} onChange={category => update({ category })} />
                 <Select label={text.fields.rarity} value={filter.rarity}
                     options={rarities} onChange={rarity => update({ rarity })} />
-                <button className="maze-button maze-button--icon item-archive" type="button"
-                    title={filter.archived ? text.closeArchive : text.archiveTitle} aria-label={text.archiveTitle}
-                    aria-pressed={!!filter.archived} onClick={() => update({ archived: !filter.archived })}>
-                    <Icon name="archive" />
-                </button>
-                <button className="maze-button maze-button--accent" type="button" disabled={changeArchive.isPending}
-                    onClick={() => setEditor({ mode: "create" })}><Icon name="plus" />{text.create}</button>
-            </div>
-            <div className="item-summary">
-                <span aria-live="polite">{filter.archived ? text.archiveTitle : text.total} · {data?.count ?? "—"}</span>
-                {filtered && <button className="maze-button maze-button--quiet" type="button" onClick={reset}>{text.reset}</button>}
-                <Pagination page={filter.page} pages={Math.ceil((data?.count ?? 0) / filter.size)}
-                    onPage={page => changePage(page, filter.size)} />
+                <Search label={text.search} value={search} onChange={setSearch} maxLength={300} />
+                <div className="item-navigation">
+                    <div className="item-tools">
+                        <button className="maze-button maze-button--icon item-archive" type="button"
+                            title={filter.archived ? text.closeArchive : text.archiveTitle} aria-label={text.archiveTitle}
+                            aria-pressed={!!filter.archived} onClick={() => update({ archived: !filter.archived })}>
+                            <Icon name="archive" />
+                        </button>
+                        {filtered && (
+                            <button className="maze-button maze-button--icon" type="button"
+                                aria-label={text.reset} title={text.reset} onClick={reset}><Icon name="clear" /></button>
+                        )}
+                    </div>
+                    <Pagination page={filter.page} pages={Math.ceil((data?.count ?? 0) / filter.size)} total={data?.count}
+                        onPage={page => changePage(page, filter.size)} />
+                </div>
             </div>
             {query.error && !searching && (
                 <div className="maze-error" role="alert">
@@ -94,8 +100,8 @@ export default function ItemsPage({ user }: { user: User }) {
                     userId={user.id}
                     items={data.results}
                     onEdit={setEditor}
-                    onArchive={item => changeArchive.mutate(item)}
-                    busy={changeArchive.isPending}
+                    onAction={changeItem.mutate}
+                    busy={changeItem.isPending}
                 />
             ) : (
                 <div className="admin-panel item-empty">

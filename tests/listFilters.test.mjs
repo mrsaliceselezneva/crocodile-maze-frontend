@@ -58,7 +58,7 @@ test("у каждой вкладки учеников есть ссылка с �
 
 test("ссылка каталога восстанавливает редкость, категорию, поиск и архив", () => {
     const filter = {
-        archived: true, category: "KEY", rarity: "UNCOMMON", search: "Лёд + камень", page: 4, size: 12,
+        archived: true, category: "ARMOR", rarity: "UNCOMMON", search: "Лёд + камень", page: 4, size: 12,
     };
     const restored = readItemFilter(new URLSearchParams(listUrl(filter).toString()));
     assert.deepEqual(restored, filter);
@@ -75,5 +75,13 @@ test("некорректные значения не попадают в API, д
             invalid.set("page", page);
             assert.equal(read(invalid).page, 1);
         }
+    }
+});
+
+test("старые категории не применяются при переходе из закладок", () => {
+    for (const category of ["KEY", "OTHER"]) {
+        const filter = readItemFilter(new URLSearchParams({ category, search: "щит" }));
+        assert.equal(listUrl(filter).toString(), new URLSearchParams({ search: "щит" }).toString());
+        assert.equal(listParams(filter).has("category"), false);
     }
 });

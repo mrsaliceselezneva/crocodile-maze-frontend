@@ -6,20 +6,23 @@ import { items as text } from "@/i18n";
 import { useStoredImage } from "./useItemImage";
 import type { Editor, Item } from "./model";
 
+export type ItemAction = { item: Item; action: "archive" | "restore" | "remove" };
+
 type Props = {
     userId: number;
     items: Item[];
     onEdit: (editor: Editor) => void;
-    onArchive: (item: Item) => void;
+    onAction: (change: ItemAction) => void;
     busy: boolean;
 };
 
 type CardProps = Omit<Props, "items"> & { item: Item };
 
-function ItemActions({ item, onEdit, onArchive, busy }: CardProps) {
-    const [confirming, setConfirming] = useState(false);
-    const action = item.is_archived ? text.restore : text.archive;
-    const question = item.is_archived ? text.confirmRestore : text.confirmArchive;
+function ItemActions({ item, onEdit, onAction, busy }: CardProps) {
+    const [confirming, setConfirming] = useState<ItemAction["action"]>();
+    const archiveAction = item.is_archived ? "restore" : "archive";
+    const question = confirming === "remove" ? text.confirmRemove
+        : confirming === "restore" ? text.confirmRestore : text.confirmArchive;
     return (
         <div className="item-actions">
             <button type="button" className="maze-button maze-button--quiet maze-button--icon"
@@ -29,15 +32,18 @@ function ItemActions({ item, onEdit, onArchive, busy }: CardProps) {
                 disabled={busy} aria-label={`${text.copy} ${item.name}`} title={text.copy}
                 onClick={() => onEdit({ mode: "copy", item })}><Icon name="copy" /></button>
             <button type="button" className="maze-button maze-button--quiet maze-button--icon"
-                disabled={busy} aria-label={`${action} ${item.name}`} title={action} onClick={() => setConfirming(true)}>
-                <Icon name={item.is_archived ? "restore" : "archive"} />
-            </button>
+                disabled={busy} aria-label={`${text[archiveAction]} ${item.name}`} title={text[archiveAction]}
+                onClick={() => setConfirming(archiveAction)}><Icon name={archiveAction} /></button>
+            <button type="button" className="maze-button maze-button--quiet maze-button--icon"
+                disabled={busy} aria-label={`${text.remove} ${item.name}`} title={text.remove}
+                onClick={() => setConfirming("remove")}><Icon name="trash" /></button>
             {confirming && (
                 <Confirm className="item-confirm" title={question.replace("{name}", () => item.name)}
-                    label={action} disabled={busy} onClose={() => setConfirming(false)}
+                    description={confirming === "remove" ? text.removeWarning : undefined}
+                    label={text[confirming]} disabled={busy} onClose={() => setConfirming(undefined)}
                     onConfirm={() => {
-                        setConfirming(false);
-                        onArchive(item);
+                        setConfirming(undefined);
+                        onAction({ item, action: confirming });
                     }} />
             )}
         </div>

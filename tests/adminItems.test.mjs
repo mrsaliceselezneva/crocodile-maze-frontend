@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { items } from "../src/i18n/index.ts";
 import {
-    categoryDefaults, codePattern, imageRequest, initialDraft, listParams, normalizeDraft, readItem, templateRequest,
+    categoryDefaults, codePattern, imageRequest, initialDraft, listParams, normalizeDraft, readItem, templateRequest, validateDraft,
 } from "../src/pages/Admin/items/model.ts";
 
 const item = {
@@ -11,16 +11,55 @@ const item = {
     effects: [{ code: "cold_damage", value: 2.5 }, { code: "speed", value: -1 }],
 };
 
-test("категория подсказывает значения, пользователь может снять экипировку и задать свой слот", () => {
+test("выбор категории задаёт слот, лишняя характеристика сбрасывается", () => {
     const draft = initialDraft({ mode: "edit", item });
     assert.equal(draft.equipment_slot, "main_hand");
-    assert.equal(normalizeDraft({ ...draft, is_equippable: false }).equipment_slot, "");
-    assert.equal(normalizeDraft({ ...draft, equipment_slot: "a-2" }).equipment_slot, "a-2");
-    const potion = normalizeDraft({ ...draft, category: "CONSUMABLE", ...categoryDefaults("CONSUMABLE") });
-    assert.equal(potion.is_usable, true);
-    assert.equal(potion.is_equippable, false);
-    assert.equal(potion.equipment_slot, "");
-    assert.deepEqual(potion.effects, item.effects);
+    assert.equal(normalizeDraft({ ...draft, equipment_slot: "off_hand" }).equipment_slot, "off_hand");
+    assert.deepEqual(Object.keys(items.categories), ["WEAPON", "ARMOR", "ACCESSORY", "CONSUMABLE"]);
+    for (const [category, slot] of [["ARMOR", "body"], ["ACCESSORY", "accessory"], ["CONSUMABLE", ""]]) {
+        const updated = normalizeDraft({ ...draft, category, damage: 22, defense: 5, action_cost: 3 });
+        assert.equal(updated.equipment_slot, slot);
+        assert.equal(updated.damage, null);
+        assert.equal(updated.defense, category === "ARMOR" ? 5 : null);
+        assert.equal(updated.action_cost, 3);
+        assert.deepEqual(updated.effects, item.effects);
+        for (const field of ["is_equippable", "is_usable", "max_stack"]) assert.ok(!(field in updated));
+    }
+});
+
+test("урон и защита положительны, стоимость применения может равняться нулю", () => {
+    const draft = initialDraft({ mode: "edit", item });
+    for (const value of [-1, 0.1, NaN, 2147483648]) {
+        assert.ok(validateDraft({ ...draft, action_cost: value }).action_cost);
+    }
+    assert.deepEqual(validateDraft({ ...draft, action_cost: 0 }), {});
+    assert.ok(validateDraft({ ...draft, equipment_slot: "head" }).equipment_slot);
+    assert.ok(validateDraft({ ...draft, damage: 0 }).damage);
+    const armor = { ...draft, category: "ARMOR", ...categoryDefaults("ARMOR") };
+    assert.deepEqual(validateDraft(armor), {});
+    assert.ok(validateDraft({ ...armor, defense: null }).defense);
+    assert.ok(validateDraft({ ...armor, defense: 1.5 }).defense);
+});
+
+test("эффекты хранятся по одному разу, локализованы и сохраняются при копировании", () => {
+    const effects = [{ code: "fire", value: 4 }, { code: "poison", value: 3 }, { code: "old_effect", value: -1 }];
+    const copy = initialDraft({ mode: "copy", item: { ...item, effects, damage: 10, action_cost: 2 } });
+    assert.equal(items.effects.fire, "Огонь");
+    assert.equal(items.effects.poison, "Отравление");
+    assert.equal(copy.damage, 10);
+    assert.equal(copy.action_cost, 2);
+    assert.deepEqual(normalizeDraft(copy).effects, effects);
+    assert.deepEqual(validateDraft(copy), {});
+    assert.ok(validateDraft({ ...copy, effects: [...effects, effects[0]] }).effects_3_code);
+    assert.ok(validateDraft({ ...copy, effects: [{ code: "", value: 1 }] }).effects_0_code);
+});
+
+test("предметы из старых категорий видны, для сохранения нужно выбрать новую категорию", () => {
+    for (const category of ["KEY", "OTHER"]) {
+        const old = readItem({ ...item, category, damage: null, equipment_slot: "" });
+        assert.equal(old.category, "");
+        assert.ok(validateDraft(initialDraft({ mode: "edit", item: old })).category);
+    }
 });
 
 test("дублирование не меняет оригинал и переносит защищённое изображение отдельным запросом", async () => {
@@ -65,11 +104,11 @@ test("при редактировании различаются замена, �
 
 test("архив открывается отдельно, фильтра активности нет", () => {
     const params = listParams({
-        page: 2, size: 12, search: " огонь & лёд ", category: "KEY", rarity: "UNCOMMON",
+        page: 2, size: 12, search: " огонь & лёд ", category: "WEAPON", rarity: "UNCOMMON",
     });
     assert.deepEqual(Object.fromEntries(params), {
         search: "огонь & лёд", page: "2", page_size: "12",
-        category: "KEY", rarity: "UNCOMMON", ordering: "-id",
+        category: "WEAPON", rarity: "UNCOMMON", ordering: "-id",
     });
     const archive = listParams({ page: 1, size: 12, search: "", archived: true });
     assert.equal(archive.has("is_active"), false);

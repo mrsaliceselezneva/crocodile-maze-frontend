@@ -4,8 +4,8 @@ import "./ItemCard.css";
 
 type Props = { item: Pick<GameItem, "category" | "image" | "equipment_slot"> };
 
-function Illustration({ category, equipment_slot }: Pick<GameItem, "category" | "equipment_slot">) {
-    switch (category === "ARMOR" && equipment_slot === "head" ? "HEAD" : category) {
+function Illustration({ category, equipment_slot }: Props["item"]) {
+    switch (category === "WEAPON" && equipment_slot === "off_hand" ? "DAGGER" : category) {
         case "ACCESSORY":
             return (
                 <g transform="rotate(-22 48 48)">
@@ -21,20 +21,6 @@ function Illustration({ category, equipment_slot }: Pick<GameItem, "category" | 
                     <path d="M31 38h1m32 0h1" stroke="#fff1ba" strokeWidth="5"/>
                 </g>
             );
-        case "HEAD":
-            return (
-                <g transform="rotate(8 48 48)">
-                    <path fill="#b85837" d="M42 25C40 7 22 8 15 16Q24-2 48 9q13 5 9 17Z"/>
-                    <path fill="#97aaba" d="M15 47q0-30 33-30t33 30l-5 26-18 13-10-6-10 6-18-13Z"/>
-                    <path fill="#5c6e7c" d="m48 17 5 57 8 9 15-10 5-26Q79 17 48 17Z"/>
-                    <path fill="#263134" d="M23 44h50v12L48 69 23 56Z"/>
-                    <path fill="#c1ccca" d="m19 52 29 11 29-11-3 20-26 17-26-17Z"/>
-                    <path fill="#819098" d="m48 63 29-11-3 20-26 17Z"/>
-                    <path fill="none" strokeWidth="3" d="M32 64v6m8-3v8m8-6v10m8-12v8m8-11v6"/>
-                    <path fill="#d9a95c" d="M12 38h29l3-22h8l3 22h29v8H53l-5 14-5-14H12Z"/>
-                    <path fill="none" stroke="#edf0de" strokeWidth="4" d="M24 33q4-7 11-8"/>
-                </g>
-            );
         case "ARMOR":
             return (
                 <g>
@@ -47,6 +33,20 @@ function Illustration({ category, equipment_slot }: Pick<GameItem, "category" | 
                     <path fill="#d7a348" d="M40 63h16v13H40Z"/>
                     <path d="M47 69h4" fill="none"/>
                     <path fill="none" stroke="#d7e4dc" strokeWidth="3" d="m33 36 8 4m-9 3 6 3"/>
+                </g>
+            );
+        case "DAGGER":
+            return (
+                <g transform="rotate(39 48 48)">
+                    <path fill="#94acaf" d="M37 53V35l11-23 11 23v18Z"/>
+                    <path fill="#e1eadc" stroke="none" d="M39 52V36l9-20v36Z"/>
+                    <path fill="#526977" stroke="none" d="m48 19 6 18v12l-6 3Z"/>
+                    <path stroke="#f8f2d5" d="M43 37v10"/>
+                    <path fill="#734839" d="M42 56h12v22H42z"/>
+                    <path stroke="#c49d72" fill="none" d="m44 65 8-4m-8 9 8-4m-8 9 8-4"/>
+                    <path fill="#ddb467" d="m27 46 21 6 21-6-4 10-17 3-17-3Z"/>
+                    <path fill="#71ab8e" d="m48 47 7 7-7 7-7-7Z"/>
+                    <path fill="#ebb96b" d="M41 76h14v6l-7 4-7-4Z"/>
                 </g>
             );
         case "WEAPON":
@@ -76,28 +76,6 @@ function Illustration({ category, equipment_slot }: Pick<GameItem, "category" | 
                     <circle stroke="none" fill="#ffb584" cx="56" cy="68" r="3"/>
                 </g>
             );
-        case "OTHER":
-            return (
-                <>
-                    <path fill="#71919c" d="M47 86 31 29 47 5l17 21-5 45Z"/>
-                    <path fill="#ddf1ce" d="m47 5 17 21-17 7-16-4Z"/>
-                    <path fill="#98c5c6" d="m47 33 4 48-5 5-15-57Z"/>
-                    <path fill="#8597bc" d="M52 82 66 44l22-8-2 23-26 26Z"/>
-                    <path fill="#bba8da" d="m66 44 6 12 16-20ZM52 82l20-26-6-12Z"/>
-                    <path fill="#739e88" d="M46 86 12 66 7 39l26 11 19 34Z"/>
-                    <path fill="#bddea8" d="m7 39 15 21 24 26-34-20ZM7 39l26 11-11 10Z"/>
-                </>
-            );
-        case "KEY":
-            return (
-                <g transform="rotate(39 48 48)">
-                    <path fill="#d9a95c" d="M41 39h14v22h15v10h-8v6h8v10H41Z"/>
-                    <path stroke="#ffe0a2" d="M46 46v34"/>
-                    <path fill="#e1b46c" fillRule="evenodd"
-                        d="M48 4 67 15v20L48 46 29 35V15ZM48 15l-9 5v10l9 5 9-5V20Z"/>
-                    <path stroke="#ffe0a2" fill="none" d="M34 30V18l13-8"/>
-                </g>
-            );
         default:
             return (
                 <g transform="rotate(-16 48 48)">
@@ -121,7 +99,7 @@ export default function ItemArtwork({ item }: Props) {
     return (
         <svg className="item-art" viewBox="0 0 96 96" stroke="#201e19" strokeWidth="2.5"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <Illustration category={item.category} equipment_slot={item.equipment_slot} />
+            <Illustration {...item} />
         </svg>
     );
 }

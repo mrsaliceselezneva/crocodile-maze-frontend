@@ -8,6 +8,8 @@ import { categoryDefaults, type Draft } from "./model";
 const { fields } = text;
 const categories = optionsFor(text.categories);
 const rarities = optionsFor(text.rarities);
+const sizes = optionsFor(text.slots);
+const effectTypes = optionsFor(text.effects);
 
 type Props = {
     values: Draft;
@@ -18,14 +20,6 @@ type Props = {
     onChange: (patch: Partial<Draft>) => void;
     onImage: (file: File | null) => void;
 };
-
-function Suggestions({ id, labels }: { id: string; labels: Record<string, string> }) {
-    return (
-        <datalist id={id}>
-            {Object.entries(labels).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-        </datalist>
-    );
-}
 
 function Field({ name, label, children, error }: { name: string; label?: string; children: ReactNode; error?: string }) {
     return (
@@ -40,6 +34,8 @@ function Field({ name, label, children, error }: { name: string; label?: string;
 export default function ItemFields({ values, errors, disabled, hasImage, imageError, onChange, onImage }: Props) {
     const file = useRef<HTMLInputElement>(null);
     const { effects } = values;
+    const selected = new Set(effects.map(effect => effect.code));
+    const remaining = effectTypes.filter(option => !selected.has(option.value));
 
     function updateEffect(index: number, patch: Partial<Draft["effects"][number]>) {
         onChange({ effects: effects.map((effect, i) => i === index ? { ...effect, ...patch } : effect) });
@@ -52,6 +48,24 @@ export default function ItemFields({ values, errors, disabled, hasImage, imageEr
         };
     }
 
+    function numberField(name: "damage" | "defense" | "action_cost") {
+        const value = values[name];
+        return (
+            <Field name={name} label={fields[name]} error={errors[name]}>
+                <input {...input(name, fields[name])} type="number" inputMode="numeric"
+                    min={name === "action_cost" ? 0 : 1} required value={value !== null && Number.isFinite(value) ? value : ""}
+                    onChange={event => onChange({ [name]: event.target.valueAsNumber })} />
+            </Field>
+        );
+    }
+
+    function effectOptions(code: string) {
+        if (effectTypes.some(option => option.value === code)) {
+            return effectTypes.filter(option => option.value === code || !selected.has(option.value));
+        }
+        return [{ value: code, label: code ? text.unknownEffect : text.effectHint }, ...remaining];
+    }
+
     return (
         <>
             <Field name="name" label={fields.name} error={errors.name}>
@@ -60,7 +74,8 @@ export default function ItemFields({ values, errors, disabled, hasImage, imageEr
             </Field>
             <div className="item-editor__pair">
                 <Field name="category" label={fields.category} error={errors.category}>
-                    <Select id="item_category" label={fields.category} options={categories} value={values.category}
+                    <Select id="item_category" label={fields.category} value={values.category}
+                        options={values.category ? categories : [{ value: "" as const, label: text.chooseCategory }, ...categories]}
                         disabled={disabled} onChange={category => onChange({ category, ...categoryDefaults(category) })} />
                 </Field>
                 <Field name="rarity" label={fields.rarity} error={errors.rarity}>
@@ -91,47 +106,32 @@ export default function ItemFields({ values, errors, disabled, hasImage, imageEr
                     <span>{text.formats}</span>
                 </div>
             </Field>
-            <div className="item-editor__flags">
-                <label>
-                    <input type="checkbox" id="item_is_usable" checked={values.is_usable}
-                        onChange={event => onChange({ is_usable: event.target.checked })} />
-                    {fields.usable}
-                </label>
-                <label>
-                    <input type="checkbox" id="item_is_equippable" checked={values.is_equippable}
-                        onChange={event => onChange({ is_equippable: event.target.checked })} />
-                    {fields.equippable}
-                </label>
-            </div>
-            <div className="item-editor__pair">
-                <Field name="max_stack" label={fields.maxStack} error={errors.max_stack}>
-                    <input {...input("max_stack", fields.maxStack)} type="number" min={1} max={2147483647}
-                        value={Number.isFinite(values.max_stack) ? values.max_stack : ""}
-                        onChange={event => onChange({ max_stack: event.target.valueAsNumber })} />
-                </Field>
-                {values.is_equippable && (
-                    <Field name="equipment_slot" label={fields.slot} error={errors.equipment_slot}>
-                        <input {...input("equipment_slot", fields.slot)} list="item-slots" placeholder={text.slotHint}
-                            value={values.equipment_slot} onChange={event => onChange({ equipment_slot: event.target.value })} />
-                        <Suggestions id="item-slots" labels={text.slots} />
+            <div className="item-editor__stats">
+                {values.category === "WEAPON" && (
+                    <Field name="equipment_slot" label={fields.size} error={errors.equipment_slot}>
+                        <Select id="item_equipment_slot" label={fields.size} value={values.equipment_slot}
+                            options={sizes} disabled={disabled} onChange={equipment_slot => onChange({ equipment_slot })} />
                     </Field>
                 )}
+                {values.category === "WEAPON" && numberField("damage")}
+                {values.category === "ARMOR" && numberField("defense")}
+                {numberField("action_cost")}
             </div>
             <div className="item-effects">
                 <div className="item-effects__header">
                     <strong>{fields.effects}</strong>
                     <button type="button" className="maze-button maze-button--quiet"
+                        disabled={selected.has("") || !remaining.length}
                         onClick={() => onChange({ effects: [...effects, { code: "", value: 1 }] })}>
                         <Icon name="plus" />{text.addEffect}
                     </button>
                 </div>
                 {errors.effects && <span className="maze-error" role="alert">{errors.effects}</span>}
-                <Suggestions id="item-codes" labels={text.effects} />
                 {effects.map(({ code, value }, i) => (
                     <div className="item-effects__row" key={i}>
                         <Field name={`effects_${i}_code`} error={errors[`effects_${i}_code`]}>
-                            <input {...input(`effects_${i}_code`, fields.effectType)} list="item-codes" value={code}
-                                placeholder={text.effectHint} onChange={event => updateEffect(i, { code: event.target.value })} />
+                            <Select id={`item_effects_${i}_code`} label={fields.effectType} value={code}
+                                options={effectOptions(code)} disabled={disabled} onChange={next => updateEffect(i, { code: next })} />
                         </Field>
                         <Field name={`effects_${i}_value`} error={errors[`effects_${i}_value`]}>
                             <input {...input(`effects_${i}_value`, fields.effectValue)} type="number" step="any"

@@ -7,12 +7,12 @@ export type ItemEffect = { code: string; value: number };
 export type GameItem = {
     name: string;
     description: string;
-    category: Category;
+    category: Category | "";
     rarity: Rarity;
     image: string | null;
-    is_usable: boolean;
-    is_equippable: boolean;
     equipment_slot: string;
-    max_stack: number;
+    action_cost: number;
+    damage: number | null;
+    defense: number | null;
     effects: ItemEffect[];
 };

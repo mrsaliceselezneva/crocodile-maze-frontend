@@ -7,8 +7,8 @@ import { common, items as text } from "@/i18n";
 import ItemFields from "./ItemFields";
 import { useItemImage } from "./useItemImage";
 import {
-    codePattern, imageRequest, initialDraft, normalizeDraft, templateRequest,
-    type Draft, type Editor, type Item, type SavedTemplate,
+    imageRequest, initialDraft, normalizeDraft, templateRequest, validateDraft,
+    type Editor, type Item, type SavedTemplate,
 } from "./model";
 import "./ItemEditor.css";
 
@@ -18,26 +18,6 @@ type Props = {
     close: () => void;
     onSaved: () => void;
 };
-
-function validate(draft: Draft) {
-    const errors: Record<string, string> = {};
-    if (!draft.name) errors.name = text.required;
-    else if (draft.name.length > 150) errors.name = text.maxName;
-    if (!Number.isInteger(draft.max_stack) || draft.max_stack < 1 || draft.max_stack > 2147483647) {
-        errors.max_stack = text.stackRange;
-    }
-    if (draft.is_equippable && !codePattern.test(draft.equipment_slot)) {
-        errors.equipment_slot = draft.equipment_slot ? text.invalidCode : text.required;
-    }
-    const seen = new Set<string>();
-    draft.effects.forEach(({ code, value }, i) => {
-        if (!codePattern.test(code)) errors[`effects_${i}_code`] = code ? text.invalidCode : text.required;
-        else if (seen.has(code)) errors[`effects_${i}_code`] = text.duplicateCode;
-        if (!Number.isFinite(value)) errors[`effects_${i}_value`] = text.effectRange;
-        seen.add(code);
-    });
-    return errors;
-}
 
 export default function ItemEditor({ userId, editor, close, onSaved }: Props) {
     const client = useQueryClient();
@@ -123,7 +103,7 @@ export default function ItemEditor({ userId, editor, close, onSaved }: Props) {
                 <form id="item" noValidate onSubmit={event => {
                     event.preventDefault();
                     if (save.isPending || unavailable) return;
-                    const invalid = validate(draft);
+                    const invalid = validateDraft(draft);
                     setErrors(invalid);
                     if (!Object.keys(invalid).length) save.mutate();
                 }}>
