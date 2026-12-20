@@ -27,7 +27,7 @@ function Back({ onClick }: { onClick: () => void }) {
 
 function Editor({ initial, editing, header, userId, dirty, back, saved }: Props & Navigation & {
     initial: MazeGrid | SavedMaze;
-    editing: boolean;
+    editing?: boolean;
 }) {
     const client = useQueryClient();
     const notify = useToast();
@@ -38,7 +38,7 @@ function Editor({ initial, editing, header, userId, dirty, back, saved }: Props 
     const [past, setPast] = useState<MazeGrid[]>([]);
     const [future, setFuture] = useState<MazeGrid[]>([]);
     const [error, setError] = useState("");
-    const locked = original && (original.status === "IN_USE" || (original.status === "READY" && !editing));
+    const locked = original && (original.status === "IN_USE" || !(editing ?? (original.status === "DRAFT")));
     const changed = !locked && grid !== original;
     const allowExit = useRef(false);
     const blocker = useBlocker(() => changed && !allowExit.current);
@@ -156,12 +156,12 @@ function MazeScreen(props: Props) {
         refetchOnWindowFocus: false,
     });
 
-    function open(value?: number | "new", edit = false) {
+    function open(value?: number | "new", edit?: boolean) {
         const next = new URLSearchParams(url);
         if (value) next.set("maze", String(value));
         else next.delete("maze");
-        if (edit) next.set("edit", "1");
-        else next.delete("edit");
+        if (edit === undefined) next.delete("edit");
+        else next.set("edit", edit ? "1" : "0");
         // Сохраняем в истории исходный список с фильтрами, но не промежуточные режимы редактора.
         setUrl(next, { replace: route !== null });
     }
@@ -178,7 +178,8 @@ function MazeScreen(props: Props) {
         const grid = existing ? query.data : draft;
         if (grid) {
             const key = existing && createdId.current !== id ? id : "new";
-            return <Editor key={key} {...props} initial={grid} editing={url.get("edit") === "1"} back={back} saved={saved} />;
+            const editing = url.has("edit") ? url.get("edit") === "1" : undefined;
+            return <Editor key={key} {...props} initial={grid} editing={editing} back={back} saved={saved} />;
         }
         return (
             <>

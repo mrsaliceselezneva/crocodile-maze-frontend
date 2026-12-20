@@ -1,17 +1,25 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { useSearchParams } from "react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminRequest, type AdminPage } from "@/api/admin";
+import Confirm from "@/components/Controls/Confirm";
 import Icon from "@/components/Controls/Icon";
 import Pagination from "@/components/Controls/Pagination";
-import { usePopover } from "@/components/Controls/usePopover";
+import { useToast } from "@/components/Controls/useToast";
 import { common, mazes as text } from "@/i18n";
 import { defaultPageSize, pageCount, readPageSize } from "@/pagination";
+import MazeActions, { type MazeAction } from "./MazeActions";
+import { changeMaze, type MazeChange } from "./requests";
 import { readSummary, type MazeStatus, type MazeSummary } from "./model";
 import "./MazeList.css";
 
 type Props = { userId: number; onOpen: (id: number | "new", edit?: boolean) => void };
-type RowProps = { row: MazeSummary; onOpen: Props["onOpen"] };
+type RowProps = {
+    row: MazeSummary;
+    busy: boolean;
+    onOpen: Props["onOpen"];
+    onAction: (action: MazeAction) => void;
+};
 const statuses = Object.keys(text.filters) as MazeStatus[];
 const badgeIcons = { DRAFT: "edit", READY: "check", IN_USE: "lock" } as const;
 
@@ -23,62 +31,10 @@ export function MazeBadge({ status }: { status: MazeStatus }) {
     );
 }
 
-function ReadyActions({ row, onOpen }: RowProps) {
-    const { id, open, setOpen, popup, trigger } = usePopover("right");
-    const focusLast = useRef(false);
-    useLayoutEffect(() => {
-        if (!open) return;
-        const selector = focusLast.current ? "button:last-child" : "button:first-child";
-        popup.current?.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true });
-        focusLast.current = false;
-    }, [open, popup]);
-
-    function choose(action: "view" | "edit") {
-        setOpen(false);
-        trigger.current?.focus();
-        if (action === "edit") onOpen(row.id, true);
-        else onOpen(row.id);
-    }
-
-    return (
-        <div className="maze-list__actions" onClick={event => event.stopPropagation()}>
-            <button type="button" className="maze-button maze-button--icon" ref={trigger}
-                title={text.actions} aria-label={text.actions + " · " + row.code} aria-haspopup="menu"
-                aria-controls={open ? id : undefined} aria-expanded={open} onClick={() => setOpen(!open)}
-                onKeyDown={event => {
-                    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-                    event.preventDefault();
-                    focusLast.current = event.key === "ArrowUp";
-                    setOpen(true);
-                }}>
-                <Icon name="more" />
-            </button>
-            {open && (
-                <div className="maze-popup" popover="manual" ref={popup} id={id} role="menu" aria-label={text.actions}
-                    onKeyDown={event => {
-                        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-                        event.preventDefault();
-                        const items = event.currentTarget.querySelectorAll("button");
-                        const last = event.key === "End" || (event.key !== "Home" && event.target === items[0]);
-                        items[last ? 1 : 0].focus();
-                    }}>
-                    <button type="button" role="menuitem" tabIndex={-1} onClick={() => choose("view")}>
-                        <Icon name="eye" />{text.view}
-                    </button>
-                    <button type="button" role="menuitem" tabIndex={-1} onClick={() => choose("edit")}>
-                        <Icon name="edit" />{text.edit}
-                    </button>
-                </div>
-            )}
-        </div>
-    );
-}
-
-function MazeRow({ row, onOpen }: RowProps) {
+function MazeRow({ row, busy, onOpen, onAction }: RowProps) {
     const monsters = row.monsters.reduce((total, monster) => total + monster.count, 0);
-    const label = row.status === "DRAFT" ? text.edit : text.open;
     return (
-        <tr data-status={row.status} onClick={() => onOpen(row.id)}>
+        <tr data-status={row.status} aria-busy={busy} onClick={() => !busy && onOpen(row.id)}>
             <th scope="row">{row.code}</th>
             <td>{row.width} × {row.height}</td>
             <td><span title={text.monsters}><Icon name="beast" />{monsters}</span></td>
@@ -88,14 +44,7 @@ function MazeRow({ row, onOpen }: RowProps) {
                 <MazeBadge status={row.status} />
                 {row.status === "IN_USE" && <small>{text.readOnly}</small>}
             </td>
-            <td>
-                {row.status === "READY" ? <ReadyActions row={row} onOpen={onOpen} /> : (
-                    <button className="maze-button maze-button--icon" type="button" title={label}
-                        aria-label={label + " " + row.code}>
-                        <Icon name={row.status === "DRAFT" ? "edit" : "eye"} />
-                    </button>
-                )}
-            </td>
+            <td><MazeActions row={row} busy={busy} onAction={onAction} /></td>
         </tr>
     );
 }
@@ -112,6 +61,27 @@ export default function MazeList({ userId, onOpen }: Props) {
     const top = useRef<HTMLElement>(null);
     const client = useQueryClient();
     const [url, setUrl] = useSearchParams();
+    const notify = useToast();
+    const [removing, setRemoving] = useState<MazeSummary>();
+    const change = useMutation({
+        retry: false,
+        networkMode: "always",
+        mutationFn: (command: MazeChange) => changeMaze(client, userId, command),
+        onSuccess: (copy, { row }) => {
+            if (copy) {
+                // Фильтр может скрывать черновики. Прямая ссылка открывает копию без сброса фильтров.
+                const next = new URLSearchParams(url);
+                next.set("maze", String(copy.id));
+                notify(<>{text.copied.replace("{code}", row.code)}{" "}
+                    <Link className="maze-copy-link" to={"?" + next}>{text.open} {copy.code}</Link></>);
+            } else {
+                client.removeQueries({ queryKey: ["admin-maze", userId, row.id] });
+                notify(text.removed.replace("{code}", row.code));
+            }
+        },
+        onError: error => notify(error.message, "error"),
+        onSettled: () => client.invalidateQueries({ queryKey: ["admin-mazes", userId] }),
+    });
     const number = Number(url.get("page"));
     const page = Number.isSafeInteger(number) && number > 0 ? number : 1;
     const size = readPageSize(url);
@@ -137,6 +107,13 @@ export default function MazeList({ userId, onOpen }: Props) {
         const last = pageCount(count, size);
         if (page > last) setUrl(listUrl(last, size, status), { replace: true });
     }, [count, page, size, status, setUrl]);
+
+    function act(row: MazeSummary, action: MazeAction) {
+        if (change.isPending) return;
+        if (action === "remove") setRemoving(row);
+        else if (action === "copy") change.mutate({ row, action });
+        else onOpen(row.id, action === "edit");
+    }
 
     function toggle(value: MazeStatus) {
         const next = statuses.filter(key => key === value ? !selected?.includes(key) : selected?.includes(key));
@@ -180,13 +157,27 @@ export default function MazeList({ userId, onOpen }: Props) {
                             </tr>
                         </thead>
                         <tbody>
-                            {query.data.results.map(row => <MazeRow key={row.id} row={row} onOpen={onOpen} />)}
+                            {query.data.results.map(row => (
+                                <MazeRow key={row.id} row={row} busy={change.isPending} onOpen={onOpen}
+                                    onAction={action => act(row, action)} />
+                            ))}
                         </tbody>
                     </table>
                 </div>
             ) : <div className="admin-panel admin-loading" role="status">{status ? text.noResults : text.empty}</div>)}
             {((count ?? 0) > defaultPageSize || size !== defaultPageSize) && (
                 <Pagination page={page} size={size} total={count} onChange={changePage} />
+            )}
+            {removing && (
+                <Confirm className="maze-remove"
+                    title={(removing.status === "DRAFT" ? text.confirmRemoveDraft : text.confirmRemove)
+                        .replace("{code}", removing.code)}
+                    description={text.removeWarning} label={text.remove} disabled={change.isPending}
+                    onClose={() => setRemoving(undefined)}
+                    onConfirm={() => {
+                        setRemoving(undefined);
+                        change.mutate({ row: removing, action: "remove" });
+                    }} />
             )}
         </section>
     );

@@ -95,11 +95,17 @@
 .maze-list tbody :is(th, td) { border-top: 1px solid #39423d; height: 84px; }
 .maze-list td > span:not(.maze-badge) svg { color: var(--color-accent-text); font-size: 23px; }
 .maze-list small { display: block; font-size: 13px; margin: 3px 0 0 8px; }
-.maze-list__actions { display: inline-flex; vertical-align: middle; }
-.maze-list__actions [aria-expanded="true"] {
-    background: var(--color-accent-soft);
-    color: var(--color-accent-text);
-    border-color: var(--color-accent);
+
+.maze-list tbody tr[aria-busy="true"] { cursor: progress; }
+.maze-copy-link { color: var(--color-accent-text); text-underline-offset: 3px; white-space: nowrap; }
+.maze-remove { --dialog-width: 410px; }
+.maze-remove .maze-button--accent {
+    background: #ff9a84;
+    color: #31150f;
+}
+.maze-remove .maze-button--accent:enabled:is(:hover, :focus-visible) {
+    background: #ffb09c;
+    color: #31150f;
 }
 
 @container maze-list (max-width: 930px) {

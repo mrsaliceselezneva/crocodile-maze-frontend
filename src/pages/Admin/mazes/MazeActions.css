@@ -1,0 +1,28 @@
+.maze-list__actions {
+    display: inline-flex;
+    vertical-align: middle;
+}
+
+.maze-list__actions [aria-expanded="true"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    border-color: var(--color-accent);
+}
+
+.maze-list__actions .maze-popup [data-action="remove"] {
+    position: relative;
+    margin-top: 7px;
+    color: #ffa08a;
+}
+
+.maze-list__actions [data-action="remove"]::before {
+    content: "";
+    position: absolute;
+    inset: -4px 8px auto;
+    border-top: 1px solid #495346;
+}
+
+.maze-list__actions [data-action="remove"]:is(:hover, :focus-visible) {
+    background: #482d26;
+    outline-color: #ffa08a;
+}

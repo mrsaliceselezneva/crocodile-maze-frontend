@@ -5,6 +5,7 @@ import { AdminApiError, adminImage, adminRequest } from "../src/api/admin.ts";
 import { AccessDeniedError, SessionExpiredError } from "../src/api/auth.ts";
 import { sessionQuery } from "../src/auth/session.ts";
 import { admin, auth } from "../src/i18n/index.ts";
+import { changeMaze } from "../src/pages/Admin/mazes/requests.ts";
 
 const user = { id: 8, role: "ADMIN", username: "admin" };
 
@@ -18,6 +19,49 @@ function api(t, ...responses) {
     });
     return { client, calls };
 }
+
+const draft = {
+    id: 21, code: "MZ-0021", revision: 1, status: "DRAFT", width: 3, height: 2,
+    path_length: null, camps: 0, chests: 0, merchants: 0, monsters: [],
+};
+
+test("копирование из списка передаёт версию исходника и получает отдельный черновик", async t => {
+    const { client, calls } = api(t, Response.json(draft, { status: 201 }), Response.json(draft, { status: 201 }));
+    for (const status of ["DRAFT", "READY"]) {
+        const row = { ...draft, id: 7, code: "MZ-0007", revision: 3, status, path_length: 2 };
+        assert.deepEqual(await changeMaze(client, 8, { row, action: "copy" }), draft);
+        assert.equal(row.status, status);
+        assert.equal(row.revision, 3);
+    }
+    assert.equal(calls.length, 2);
+    for (const call of calls) {
+        assert.equal(call.method, "POST");
+        assert.equal(call.url, "/api/admin/mazes/7/copy/");
+        assert.deepEqual(JSON.parse(call.body), { revision: 3 });
+    }
+});
+
+test("удаление проверяет версию из подтверждения и не повторяется при конфликте", async t => {
+    const { client, calls } = api(t, Response.json({ detail: "Карта изменена" }, { status: 409 }),
+        new Response(null, { status: 204 }));
+    const remove = revision => changeMaze(client, 8, { row: { ...draft, revision }, action: "remove" });
+    await assert.rejects(remove(3), /Карта изменена/);
+    assert.equal(calls.length, 1);
+    await remove(4);
+    assert.deepEqual(calls.map(c => [c.method, c.url]), [
+        ["DELETE", "/api/admin/mazes/21/?revision=3"],
+        ["DELETE", "/api/admin/mazes/21/?revision=4"],
+    ]);
+});
+
+test("используемые лабиринты защищены от действий списка, исходник не выдаётся за копию", async t => {
+    const { client, calls } = api(t, Response.json(draft));
+    for (const action of ["copy", "remove"]) {
+        await assert.rejects(changeMaze(client, 8, { action, row: { ...draft, status: "IN_USE" } }), /Только просмотр/);
+    }
+    assert.equal(calls.length, 0);
+    await assert.rejects(changeMaze(client, 8, { row: draft, action: "copy" }), /некорректный лабиринт/);
+});
 
 test("список валидируется, одиночные записи и ответы без тела поддерживаются", async t => {
     const record = { id: 1, name: "Ключ" };

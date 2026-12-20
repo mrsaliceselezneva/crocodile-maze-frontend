@@ -60,7 +60,7 @@ export function Parameters({ maze }: { maze: SavedMaze }) {
                 <div className="board-full-size"><dt>{text.fieldSize}</dt><dd>{maze.width} × {maze.height}</dd></div>
                 <div><dt>{text.generation}</dt><dd>{text.modes[maze.generation]}</dd></div>
                 {maze.min_path !== null && <div><dt>{text.minPath}</dt><dd>{maze.min_path}</dd></div>}
-                <div><dt>{text.path}</dt><dd>{maze.path_length}</dd></div>
+                <div><dt>{text.path}</dt><dd>{maze.path_length ?? "—"}</dd></div>
                 <div className="board-count board-break"><dt><CellIcon type="MONSTER" />{text.monsters}</dt>
                     <dd style={{ color: cellColors.MONSTER }}>{total}</dd></div>
                 {maze.monsters.map(m => (
