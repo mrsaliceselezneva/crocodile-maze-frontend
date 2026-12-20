@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router";
+import { listUrl, readRequests } from "../Admin/listFilters";
+import { useSearchDelay } from "../Admin/useSearchDelay";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
     acceptRejectedRegistration, approveRegistrationRequest, getRegistrationPage, registrationPageSize,
@@ -24,31 +27,41 @@ function pageQuery(client: QueryClient, id: number, filter: RegistrationFilter) 
 
 export function useRegistrationRequests(user: User, open: boolean) {
     const client = useQueryClient();
-    const [filter, setFilter] = useState(firstPage);
-    const admin = user.role === "ADMIN";
-    const filtered = open && (filter.status !== "PENDING" || filter.page !== 1 || !!filter.search);
-
-    const base = useQuery({
-        ...pageQuery(client, user.id, firstPage),
-        enabled: query => admin && !(filtered && query.state.data?.paged),
+    const [url, setUrl] = useSearchParams();
+    const current = useMemo(() => open ? readRequests(url) : firstPage, [open, url]);
+    const showRequests = open && current.status !== "APPROVED";
+    const filter = showRequests ? { ...current, search: current.search.trim().replace(/^@+/, "") } : firstPage;
+    const searching = useSearchDelay(filter.search);
+    const query = useQuery({
+        ...pageQuery(client, user.id, filter),
+        enabled: user.role === "ADMIN" && !searching,
+        placeholderData: (previous, previousQuery) =>
+            previousQuery?.queryKey[1] === user.id ? previous : undefined,
     });
-    const remote = admin && filtered && !!base.data?.paged;
-    const selected = useQuery({ ...pageQuery(client, user.id, filter), enabled: remote });
-    const query = remote ? selected : base;
     const data = query.data;
-    const local = open && data && !data.paged ? filterGuests(data.rows, filter) : undefined;
+    const local = showRequests && data && !data.paged ? filterGuests(data.rows, filter) : undefined;
     const count = data?.paged ? data.count : local?.count ?? 0;
     const pages = Math.max(1, Math.ceil(count / registrationPageSize));
 
     useEffect(() => {
-        if (!open) setFilter(firstPage);
-        else if (data && filter.page > pages) setFilter(current => ({ ...current, page: pages }));
-    }, [data, open, filter.page, pages]);
+        if (showRequests && data && !query.isPlaceholderData && current.page > pages) {
+            setUrl(listUrl({ ...current, page: pages }), { replace: true });
+        }
+    }, [showRequests, current, data, query.isPlaceholderData, pages, setUrl]);
 
     return {
-        filter, setFilter, query, pages, rows: data?.paged ? data.rows : local?.rows,
-        pendingCount: data?.pendingCount ?? base.data?.pendingCount,
-        paged: !!base.data?.paged,
+        filter: current, query, pages, rows: data?.paged ? data.rows : local?.rows,
+        searching: searching || query.isPlaceholderData,
+        pendingCount: data?.pendingCount,
+        changeTab(status: RegistrationFilter["status"]) {
+            setUrl(listUrl({ status, search: "", page: 1 }));
+        },
+        setSearch(search: string) {
+            setUrl(listUrl({ ...current, search, page: 1 }), { replace: true });
+        },
+        changePage(page: number) {
+            setUrl(listUrl({ ...current, page }));
+        },
     };
 }
 

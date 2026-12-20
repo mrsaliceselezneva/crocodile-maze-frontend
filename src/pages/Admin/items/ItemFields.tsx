@@ -56,9 +56,6 @@ export default function ItemFields({ values, hasImage, imageError, onImage }: Pr
                 </div>
             </Form.Item>
             <div className="item-editor__flags">
-                <Form.Item name="is_active" valuePropName="checked">
-                    <Checkbox>{fields.active}</Checkbox>
-                </Form.Item>
                 <Form.Item name="is_usable" valuePropName="checked">
                     <Checkbox>{fields.usable}</Checkbox>
                 </Form.Item>

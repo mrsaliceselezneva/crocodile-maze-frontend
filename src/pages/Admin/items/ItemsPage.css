@@ -1,3 +1,7 @@
+.admin-items {
+    container: items / inline-size;
+}
+
 .item-toolbar > .ant-input-affix-wrapper {
     flex: 1 1 218px;
 }
@@ -7,7 +11,7 @@
     min-width: 0;
 }
 
-.item-toolbar__view {
+.item-summary {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -17,13 +21,21 @@
     font-size: 13px;
 }
 
-.item-toolbar__view .ant-segmented {
-    margin-left: auto;
+.item-toolbar .item-archive {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: 19px;
 }
 
-.item-toolbar__view .ant-segmented-item-selected {
+.item-toolbar .item-archive:is(:hover, :focus-visible) {
+    border-color: var(--color-accent-text);
     color: var(--color-accent-text);
-    background-color: var(--color-accent-soft);
+}
+
+.item-toolbar .item-archive[aria-pressed="true"] {
+    border-color: var(--color-accent-text);
+    background-color: var(--color-accent-text);
+    color: var(--color-on-accent);
 }
 
 .item-grid {
@@ -39,80 +51,15 @@
     overflow: hidden;
 }
 
-.item-list__identity, .item-actions, .item-loading {
+.item-actions, .item-loading {
     display: flex;
-    gap: 10px;
     align-items: center;
-}
-
-.item-list__identity {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.item-table {
-    container: item-table / inline-size;
-}
-
-@container item-table (max-width: 740px) {
-    .item-table :is(table, tbody) {
-        display: block;
-    }
-
-    .item-table :is(colgroup, thead) {
-        display: none;
-    }
-
-    .item-table tbody .ant-table-row {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        align-items: center;
-        gap: 6px;
-        border-bottom: 1px solid #343d39;
-        padding: 10px 12px;
-    }
-
-    .item-table .ant-table-tbody .ant-table-row > .ant-table-cell {
-        border: 0;
-        padding: 0;
-        background: transparent;
-    }
-
-    .item-table .ant-table-row:hover {
-        background-color: #252f29;
-    }
-
-    .item-table .ant-table-cell:first-child {
-        grid-column: 1 / -1;
-    }
-
-    .item-table .ant-table-cell:nth-child(3) {
-        text-align: right;
-        color: var(--color-text-muted);
-    }
-
-    .item-table .item-actions {
-        justify-content: end;
-        gap: 0;
-    }
-}
-
-.item-thumb {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    padding: 3px;
-}
-
-.item-actions {
     justify-content: center;
     gap: 4px;
 }
 
 .item-loading, .item-empty {
     padding: 36px 16px;
-    justify-content: center;
     color: var(--color-text-muted);
 }
 
@@ -210,29 +157,50 @@
         position: static;
         max-height: none;
     }
+}
+
+@container items (max-width: 800px) {
+    .item-toolbar.admin-toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 
     .item-toolbar > .ant-input-affix-wrapper {
-        flex-basis: 100%;
+        grid-column: 1 / -1;
     }
 
-    .item-toolbar > :is(.ant-btn, .ant-select) {
-        flex: 1 1 42%;
+    .item-toolbar > .ant-select {
+        width: 100%;
     }
 
-    .item-toolbar > .ant-btn {
-        padding-inline: 8px;
+    .item-toolbar input[type="search"] {
+        font-size: 16px;
     }
 
-    .item-toolbar__view .ant-segmented {
-        margin-left: 0;
+    .item-toolbar > .ant-btn-primary {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        margin-left: 48px;
+        min-width: 0;
+    }
+
+    .item-toolbar .item-archive {
+        grid-column: 1;
+        grid-row: 3;
+    }
+}
+
+@container items (max-width: 340px) {
+    .item-toolbar > .ant-select {
+        grid-column: 1 / -1;
+    }
+
+    .item-toolbar > .ant-btn-primary, .item-toolbar .item-archive {
+        grid-row: 4;
     }
 }
 
 @media (max-width: 420px) {
-    .item-toolbar > .ant-btn {
-        flex-basis: 100%;
-    }
-
     .item-editor__pair {
         grid-template-columns: minmax(0, 1fr);
         gap: 0;
@@ -241,12 +209,6 @@
     .item-effects__row {
         grid-template-columns: minmax(110px, 1fr) minmax(68px, 1fr) auto;
         gap: 4px;
-    }
-}
-
-@media (max-width: 360px) {
-    .item-toolbar > .ant-select {
-        flex-basis: 100%;
     }
 }
 

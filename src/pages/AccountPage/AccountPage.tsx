@@ -8,10 +8,10 @@ import passage from "@/assets/account/mazeart.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
-import RegistrationRequests from "./RegistrationRequests";
 import { useRegistrationRequests } from "./useRegistrationRequests";
 import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
+import "./RegistrationRequests.css";
 
 const AdminLayout = lazy(() => import("../Admin/AdminLayout"));
 
@@ -83,9 +83,9 @@ function useNavigation() {
 
 export default function AccountPage({ page, user, onLogout, checking, onCheck }: Props) {
     const guest = user.role === "GUEST";
-    const section = user.role === "ADMIN" ? page.adminSection ?? (page.icon === "bag" ? "items" : undefined) : undefined;
-    const showRequests = user.role === "ADMIN" && page.icon === "student" && section !== "users";
-    const requests = useRegistrationRequests(user, showRequests);
+    const students = user.role === "ADMIN" && page.icon === "student";
+    const items = user.role === "ADMIN" && page.icon === "bag";
+    const requests = useRegistrationRequests(user, students);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
@@ -113,20 +113,16 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     user={user}
                     checking={checking}
                     onLogout={onLogout}
-                    inAdmin={!!page.adminSection}
                     covered={overlayOpen}
                     onPin={closeOverlay}
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            <main className={showRequests || section ? "account__requests" : "account__stage"} inert={overlayOpen}>
-                {section ? (
+            <main className={students || items ? "account__requests" : "account__stage"} inert={overlayOpen}>
+                {students || items ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
-                        <AdminLayout key={user.id} user={user} section={section} requests={requests}
-                            showNavigation={!!page.adminSection} />
+                        <AdminLayout key={user.id} user={user} requests={students ? requests : undefined} />
                     </Suspense>
-                ) : showRequests ? (
-                    <RegistrationRequests key={user.id} adminId={user.id} requests={requests} />
                 ) : (
                     <>
                         <div className="maze-deck">

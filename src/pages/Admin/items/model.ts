@@ -1,16 +1,16 @@
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
 
-export type Item = GameItem & { id: number; is_active: boolean; is_archived: boolean; updated_at: string };
+export type Item = GameItem & { id: number; is_archived: boolean; updated_at: string };
 export type Editor = { mode: "create" } | { mode: "copy" | "edit"; item: Item };
-export type Draft = Omit<GameItem, "image"> & { is_active: boolean };
+export type Draft = Omit<GameItem, "image">;
 export type Filters = {
     page: number;
     size: number;
     search: string;
     category?: Category;
     rarity?: Rarity;
-    active?: "true" | "false" | "archived";
+    archived?: boolean;
 };
 export const initialFilters: Filters = { page: 1, size: 12, search: "" };
 export const codePattern = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -20,17 +20,17 @@ export function listParams(filter: Filters) {
     if (filter.search.trim()) params.set("search", filter.search.trim());
     if (filter.category) params.set("category", filter.category);
     if (filter.rarity) params.set("rarity", filter.rarity);
-    if (filter.active === "archived") params.set("is_archived", "true");
-    else if (filter.active) params.set("is_active", filter.active);
+    if (filter.archived) params.set("is_archived", "true");
     return params;
 }
 
 export function readItem(item: Item): Item {
+    if (item && ["EPIC", "LEGENDARY"].includes(item.rarity)) item = { ...item, rarity: "RARE" };
     if (!item || !Number.isSafeInteger(item.id) || item.id < 1 || typeof item.name !== "string"
         || !item.name.trim() || typeof item.description !== "string"
         || !Object.keys(text.categories).includes(item.category) || !Object.keys(text.rarities).includes(item.rarity)
         || !Number.isSafeInteger(item.max_stack) || item.max_stack < 1
-        || [item.is_archived, item.is_active, item.is_usable, item.is_equippable].some(flag => typeof flag !== "boolean")
+        || [item.is_archived, item.is_usable, item.is_equippable].some(flag => typeof flag !== "boolean")
         || typeof item.equipment_slot !== "string" || (item.image !== null && typeof item.image !== "string")
         || !Array.isArray(item.effects) || item.effects.some(effect =>
             !effect || typeof effect.code !== "string" || !Number.isFinite(effect.value))) {
@@ -49,14 +49,14 @@ export function initialDraft(editor: Editor): Draft {
     if (editor.mode === "create") {
         return {
             name: "", description: "", category: "WEAPON", rarity: "COMMON",
-            ...categoryDefaults("WEAPON"), is_active: true, max_stack: 1, effects: [],
+            ...categoryDefaults("WEAPON"), max_stack: 1, effects: [],
         };
     }
 
-    const { name, description, category, rarity, is_active, is_usable, is_equippable, equipment_slot, max_stack, effects } = editor.item;
+    const { name, description, category, rarity, is_usable, is_equippable, equipment_slot, max_stack, effects } = editor.item;
     return {
         name: editor.mode === "copy" ? (text.copyName + name).slice(0, 150) : name,
-        description, category, rarity, is_active, is_usable, is_equippable, equipment_slot, max_stack,
+        description, category, rarity, is_usable, is_equippable, equipment_slot, max_stack,
         effects: effects.map(effect => ({ ...effect })),
     };
 }
@@ -67,7 +67,6 @@ export function normalizeDraft(values: Draft): Draft {
         description: values.description.trim(),
         category: values.category,
         rarity: values.rarity,
-        is_active: values.is_active,
         is_usable: values.is_usable,
         is_equippable: values.is_equippable,
         equipment_slot: values.is_equippable ? values.equipment_slot.trim() : "",
@@ -80,10 +79,12 @@ export type SavedTemplate = { id: number; draft: Draft };
 
 export function templateRequest(editor: Editor, draft: Draft, saved?: SavedTemplate) {
     if (saved && JSON.stringify(saved.draft) === JSON.stringify(draft)) return null;
-    const id = saved?.id ?? (editor.mode === "edit" ? editor.item.id : undefined);
-    return id
-        ? { method: "PATCH" as const, path: `items/${id}/`, body: draft }
-        : { method: "POST" as const, path: "items/", body: draft };
+    const original = editor.mode === "edit" ? editor.item : undefined;
+    const id = saved?.id ?? original?.id;
+    if (!id) return { method: "POST" as const, path: "items/", body: draft };
+    const body: Partial<Draft> = { ...draft };
+    if (draft.rarity === (saved?.draft ?? original)?.rarity) delete body.rarity;
+    return { method: "PATCH" as const, path: `items/${id}/`, body };
 }
 
 export function imageRequest(editor: Editor, file: File | null | undefined, source?: Blob) {

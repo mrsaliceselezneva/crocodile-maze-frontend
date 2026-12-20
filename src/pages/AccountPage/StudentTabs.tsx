@@ -5,16 +5,15 @@ import type { RegistrationFilter } from "@/api/auth";
 import { account } from "@/i18n";
 
 type Status = RegistrationFilter["status"];
-const allTabs = [
+const tabs = [
     { status: "APPROVED", Icon: TeamOutlined },
     { status: "PENDING", Icon: UserAddOutlined },
     { status: "REJECTED", Icon: StopOutlined },
 ] as const;
 
-type Props = { value: Status; onChange: (value: Status) => void; requestsOnly?: boolean };
+type Props = { value: Status; onChange: (value: Status) => void };
 
-export default function StudentTabs({ value, onChange, requestsOnly }: Props) {
-    const tabs = requestsOnly ? allTabs.slice(1) : allTabs;
+export default function StudentTabs({ value, onChange }: Props) {
     const [hint, setHint] = useState<Status>();
 
     function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {

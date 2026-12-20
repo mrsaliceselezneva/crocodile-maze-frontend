@@ -97,19 +97,6 @@
     }
 }
 
-.account-menu__admin {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    font-weight: 650;
-    text-decoration: none;
-}
-
-.account-menu__admin .anticon {
-    font-size: 19px;
-}
-
 .account-menu__motion {
     margin-bottom: 14px;
 }

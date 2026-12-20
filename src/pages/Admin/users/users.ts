@@ -31,7 +31,8 @@ export function userParams({ search, role, status, order, descending, page, size
         page_size: String(size),
         ordering: descending ? `-${column}` : column,
     });
-    if (search) params.set("search", search.replace(/^@+/, ""));
+    const term = search.trim().replace(/^@+/, "");
+    if (term) params.set("search", term);
     if (role) params.set("role", role);
     if (status) params.set("is_active", String(status === "ACTIVE"));
     return params;

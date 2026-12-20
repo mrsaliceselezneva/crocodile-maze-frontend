@@ -1,123 +1,61 @@
 .admin-users {
     container: users / inline-size;
+}
+
+.users-filters, .users-order, .users-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.users-filters > .ant-select {
+    width: 172px;
+}
+
+.users-order .ant-select {
+    width: 138px;
+}
+
+.users-order {
+    gap: 6px;
+}
+
+.users-filters .ant-btn-primary {
+    margin-left: auto;
+}
+
+.users-filters :is(.ant-btn, .ant-select) {
+    height: 42px;
     min-width: 0;
 }
 
-.admin-users .users-search {
-    min-width: 180px;
-    flex: 1;
-}
-
-.users-filters .ant-select {
-    width: 166px;
-}
-
-.users-state {
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-    align-items: center;
-    color: var(--color-text-muted);
-    padding: 48px 12px;
-}
-
-.users-table {
-    table-layout: fixed;
-    width: 100%;
-    border-spacing: 0;
-    font-size: 14px;
-    overflow-wrap: anywhere;
-}
-
-.users-table :is(td, th) {
-    padding: 10px 12px;
-    text-align: left;
-}
-
-.users-table thead {
-    color: var(--color-text-muted);
-    background-color: #ffffff04;
-}
-
-.users-table thead th {
-    padding-block: 4px;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.users-table thead button {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 34px;
+.users-reset {
+    justify-self: start;
+    height: auto;
     padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-    font: inherit;
 }
 
-.users-table thead button:hover,
-.users-table [aria-sort]:not([aria-sort="none"]) {
-    color: var(--color-accent-text);
+.requests .users-table tr > :last-child {
+    width: 116px;
 }
 
-.users-table tbody :is(td, th), .users-pagination {
-    border-top: 1px solid #ffffff12;
+.users-table tr > :nth-child(3) {
+    width: 178px;
 }
 
-.users-table tbody tr:hover {
-    background-color: #b9d68f08;
+.users-table tr > :nth-child(4) {
+    width: 190px;
 }
 
-.users-table .users-cell--id {
-    width: 66px;
-    padding-left: 18px;
-    color: var(--color-text-muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.users-table .users-cell--first_name {
-    position: relative;
-    width: 20%;
-}
-
-.users-table tbody .users-cell--first_name {
-    padding-left: 60px;
-}
-
-.users-table .dice-avatar, .user-dialog .dice-avatar {
-    width: 38px;
-    height: 38px;
-    border-radius: 34%;
-}
-
-.users-table .dice-avatar {
-    position: absolute;
-    top: 50%;
-    left: 12px;
-    transform: translateY(-50%);
-}
-
-.users-cell--username small {
+.users-table .requests__handle small {
     display: block;
     color: var(--color-text-muted);
 }
 
-.users-cell--role { width: 152px; }
-.users-cell--status { width: 174px; }
-
-.users-table .users-cell--actions {
-    width: 106px;
-    text-align: right;
-    padding-right: 18px;
-}
-
 .users-actions {
-    display: flex;
+    gap: 0;
     justify-content: flex-end;
-    color: var(--color-text-muted);
+    color: var(--secondary);
 }
 
 .users-actions .ant-btn {
@@ -129,24 +67,14 @@
 }
 
 .users-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 4px 10px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 18px;
-    border-radius: 20px;
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 8px;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 650;
     color: var(--color-accent-text);
-    background: var(--color-accent-soft);
-}
-
-.users-status::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
+    background: #b9d68f14;
 }
 
 .users-status[data-status="PENDING"] {
@@ -154,25 +82,9 @@
     background: #e9c47d18;
 }
 
-.users-status[data-status="BLOCKED"],
-.users-status[data-status="REJECTED"] {
-    color: #ff9a81;
+.users-status:is([data-status="BLOCKED"], [data-status="REJECTED"]) {
+    color: #ffa08a;
     background: #e45b3d1a;
-}
-
-.users-pagination {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 18px;
-    font-size: 13px;
-    color: var(--color-text-muted);
-}
-
-.users-mobile-sort, .users-mobile-name {
-    display: none;
 }
 
 .user-dialog {
@@ -218,122 +130,87 @@
     color: var(--color-accent-text);
 }
 
-@container users (max-width: 840px) {
-    .users-filters.admin-toolbar {
+@container users (max-width: 860px) {
+    .users-filters {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .users-filters .ant-select {
+    .users-filters > .ant-select, .users-order .ant-select {
         width: 100%;
-        min-width: 0;
     }
 
-    .users-filters .users-search {
-        grid-column: 1 / -1;
-        min-width: 0;
-    }
-
-    .users-mobile-sort {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 12px 14px;
-    }
-
-    .users-mobile-sort .ant-select {
-        flex: 1;
-    }
-
-    .users-table thead, .users-table .users-cell--id, .users-table .users-cell--last_name {
-        display: none;
+    .users-order .ant-btn {
+        flex: none;
     }
 
     .users-table, .users-table tbody {
         display: block;
     }
 
-    .users-table tbody tr {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-        position: relative;
-        border-top: 1px solid #ffffff12;
-        padding: 14px;
+    .users-table thead {
+        display: none;
     }
 
-    .users-table tbody :is(td, th) {
+    .users-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        position: relative;
+        padding: 14px 16px;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .users-table tbody tr + tr {
+        border-top: 1px solid var(--rim);
+    }
+
+    .requests .users-table tbody tr > :is(td, th) {
         width: auto;
         padding: 0;
         border: 0;
+        font-size: 14px;
     }
 
-    .users-table tbody .users-cell--first_name {
-        width: 100%;
-        padding-inline: 48px 84px;
-        position: static;
+    .users-table .requests__student {
+        position: relative;
+        padding-left: calc(var(--avatar) + 12px);
     }
 
-    .users-table .dice-avatar {
-        top: 14px;
-        left: 14px;
-        transform: none;
+    .users-table tbody th, .users-table tbody .requests__handle {
+        grid-column: 1 / -1;
+        margin-right: 72px;
     }
 
-    .users-mobile-name {
-        display: inline;
+    .users-table .requests__student .dice-avatar {
+        position: absolute;
+        top: 0;
+        left: 0;
     }
 
-    .users-table tbody .users-cell--username {
-        width: 100%;
-        padding: 0 84px 6px 48px;
+    .users-table tbody .requests__handle {
+        margin-left: calc(var(--avatar) + 12px);
+        margin-bottom: 10px;
     }
 
-    .users-cell--username small {
-        display: inline;
-        margin-left: 8px;
-    }
-
-    .users-table tbody .users-cell--actions {
+    .users-table tbody tr > :last-child {
         position: absolute;
         top: 14px;
         right: 8px;
     }
 
-    .users-table .users-cell--role {
-        margin-right: auto;
-        font-size: 13px;
-    }
-
-    .users-pagination {
-        padding-inline: 14px;
+    .users-table tbody tr > :nth-child(4) {
+        text-align: right;
     }
 }
 
-@container users (max-width: 590px) {
-    .users-filters.admin-toolbar {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .users-filters .ant-btn-primary {
+@container users (max-width: 470px) {
+    .users-filters .ant-btn-primary, .users-order {
         grid-column: 1 / -1;
-        grid-row: 3;
-        margin-left: 48px;
-        min-width: 0;
-        padding-inline: 8px;
+        width: 100%;
     }
 
-    .users-filters .ant-btn-default {
-        grid-column: 1;
-        grid-row: 3;
-    }
-
-    .users-filters input {
-        font-size: 16px;
-    }
-
-    .users-pagination {
-        justify-content: center;
+    .requests__pages {
+        gap: 10px;
     }
 }

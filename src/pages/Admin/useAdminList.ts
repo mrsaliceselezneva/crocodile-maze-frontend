@@ -1,27 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminRequest, type AdminPage } from "@/api/admin";
+import type { Filters as ItemFilter } from "./items/model";
+import type { UserFilter } from "./users/users";
+import { listUrl } from "./listFilters";
+import { useSearchDelay } from "./useSearchDelay";
 
-type Filters = { page: number; size: number; search: string };
-
-export function useAdminList<F extends Filters, Row>(
-    userId: number, resource: "users" | "items", initial: F,
-    params: (filter: F) => URLSearchParams, readRow: (row: Row) => Row,
+export function useAdminList<F extends UserFilter | ItemFilter, Row>(
+    userId: number, resource: "users" | "items", readFilter: (params: URLSearchParams) => F,
+    params: (filter: F) => URLSearchParams, readRow: (row: Row) => Row, enabled = true,
 ) {
     const client = useQueryClient();
     const top = useRef<HTMLElement>(null);
-    const [filter, setFilter] = useState(initial);
-    const [search, setSearch] = useState("");
-    const term = search.trim();
-    const searching = filter.search !== term;
-
-    useEffect(() => {
-        if (!searching) return;
-        const timer = window.setTimeout(() => {
-            setFilter(current => ({ ...current, search: term, page: 1 }));
-        }, term ? 250 : 0);
-        return () => window.clearTimeout(timer);
-    }, [term, searching]);
+    const [url, setUrl] = useSearchParams();
+    const filter = useMemo(() => readFilter(url), [readFilter, url]);
+    const search = filter.search;
+    const searching = useSearchDelay(enabled ? search.trim() : "");
 
     const key = [`admin-${resource}`, userId];
     const query = useQuery({
@@ -30,7 +25,7 @@ export function useAdminList<F extends Filters, Row>(
             const page = await adminRequest<AdminPage<Row>>(client, userId, resource, { query: params(filter), signal });
             return { count: page.count, results: page.results.map(readRow) };
         },
-        enabled: !searching,
+        enabled: enabled && !searching,
         retry: false,
         gcTime: 0,
         networkMode: "always",
@@ -38,22 +33,25 @@ export function useAdminList<F extends Filters, Row>(
 
     const count = query.data?.count;
     useEffect(() => {
-        if (count === undefined) return;
+        if (!enabled || count === undefined) return;
         const last = Math.max(1, Math.ceil(count / filter.size));
-        if (filter.page > last) setFilter(current => ({ ...current, page: last }));
-    }, [count, filter.page, filter.size]);
+        if (filter.page > last) setUrl(listUrl({ ...filter, page: last }), { replace: true });
+    }, [enabled, count, filter, setUrl]);
 
     function update(changes: Partial<F>) {
-        setFilter(current => ({ ...current, ...changes, page: 1 }));
+        setUrl(listUrl({ ...filter, ...changes, page: 1 }));
+    }
+
+    function setSearch(search: string) {
+        setUrl(listUrl({ ...filter, search, page: 1 }), { replace: true });
     }
 
     function reset() {
-        setSearch("");
-        setFilter(initial);
+        setUrl({});
     }
 
     function changePage(page: number, size: number) {
-        setFilter(current => ({ ...current, page: current.size === size ? page : 1, size }));
+        setUrl(listUrl({ ...filter, page: filter.size === size ? page : 1, size }));
         top.current?.scrollIntoView({ block: "start" });
     }
 

@@ -1,28 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { account } from "../src/i18n/index.ts";
-import { allowedPages, destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
+import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 
-test("после входа разделы админки доступны только администратору", () => {
-    for (const path of ["/admin", "/admin/users", "/admin/requests/", "/admin/items?search=key"]) {
-        assert.equal(destination(path), path);
-        assert.equal(destination(path, allowedPages("ADMIN")), path);
-        assert.equal(destination(path, allowedPages("STUDENT")), "/");
-        assert.equal(destination(path, allowedPages("GUEST")), "/profile");
-    }
-    assert.equal(destination("/admin/unknown", allowedPages("ADMIN")), "/");
-});
-
-test("предметы остаются в игровой колоде без перехода на административный маршрут", () => {
-    const deck = pagesFor("ADMIN").filter(page => page.icon);
-    assert.deepEqual(deck.map(page => page.path),
+test("управление остаётся внутри игровых разделов и доступно только администратору", () => {
+    const pages = pagesFor("ADMIN");
+    assert.deepEqual(pages.filter(page => page.icon).map(page => page.path),
         ["/", "/game", "/students", "/teachers", "/groups", "/items", "/monsters"]);
-    const pages = allowedPages("ADMIN");
-    const items = pages.find(page => page.path === "/items");
-    assert.equal(items.icon, "bag");
-    assert.equal(items.adminSection, undefined);
-    assert.equal(destination("/items", pages), "/items");
-    assert.equal(pages.find(page => page.path === "/admin/items").icon, items.icon);
+    for (const path of ["/students?role=GUEST&page=2", "/students?tab=pending", "/items?rarity=RARE"]) {
+        assert.equal(destination(path), path);
+        assert.equal(destination(path, pages), path);
+        assert.equal(destination(path, pagesFor("STUDENT")), "/");
+        assert.equal(destination(path, pagesFor("GUEST")), "/profile");
+    }
+    assert.ok(pages.every(page => !page.path.startsWith("/admin")));
 });
 
 test("гостю доступны только профиль и статус заявки", () => {

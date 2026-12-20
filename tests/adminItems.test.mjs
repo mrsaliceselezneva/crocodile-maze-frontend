@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { items } from "../src/i18n/index.ts";
 import {
     categoryDefaults, codePattern, imageRequest, initialDraft, listParams, normalizeDraft, readItem, templateRequest,
 } from "../src/pages/Admin/items/model.ts";
 
 const item = {
     ...initialDraft({ mode: "create" }),
-    id: 8, name: "Страж", image: "/api/admin/items/8/image/", is_active: true, is_archived: false,
+    id: 8, name: "Страж", image: "/api/admin/items/8/image/", is_archived: false,
     effects: [{ code: "cold_damage", value: 2.5 }, { code: "speed", value: -1 }],
 };
 
@@ -31,7 +32,7 @@ test("дублирование не меняет оригинал и перен�
     assert.equal(path, "items/");
     assert.equal(item.effects[0].value, 2.5);
     assert.notEqual(body.name, item.name);
-    assert.ok(!("id" in body || "image" in body || "is_archived" in body));
+    assert.ok(!("id" in body || "image" in body || "is_archived" in body || "is_active" in body));
     assert.equal(imageRequest(editor, null), null);
     assert.throws(() => imageRequest(editor, undefined));
     const blob = new Blob(["art"], { type: "image/png" });
@@ -62,25 +63,40 @@ test("при редактировании различаются замена, �
     assert.deepEqual([...request.body.keys()], ["image"]);
 });
 
-test("архив отделён от неактивных предметов и фильтры передаются без потерь", () => {
+test("архив открывается отдельно, фильтра активности нет", () => {
     const params = listParams({
-        page: 2, size: 12, search: " огонь & лёд ", active: "false", category: "KEY", rarity: "UNCOMMON",
+        page: 2, size: 12, search: " огонь & лёд ", category: "KEY", rarity: "UNCOMMON",
     });
     assert.deepEqual(Object.fromEntries(params), {
-        search: "огонь & лёд", page: "2", page_size: "12", is_active: "false",
+        search: "огонь & лёд", page: "2", page_size: "12",
         category: "KEY", rarity: "UNCOMMON", ordering: "-id",
     });
-    const archive = listParams({ page: 1, size: 12, search: "", active: "archived" });
+    const archive = listParams({ page: 1, size: 12, search: "", archived: true });
     assert.equal(archive.has("is_active"), false);
     assert.equal(archive.get("is_archived"), "true");
+});
+
+test("доступны три редкости, правка имени старого предмета не меняет его свойства на сервере", () => {
+    assert.deepEqual(Object.keys(items.rarities), ["COMMON", "UNCOMMON", "RARE"]);
+    for (const rarity of ["EPIC", "LEGENDARY"]) {
+        const editor = { mode: "edit", item: readItem({ ...item, rarity, is_active: false }) };
+        const draft = { ...initialDraft(editor), name: "Страж башни" };
+        assert.equal(draft.rarity, "RARE");
+        const { body } = templateRequest(editor, draft);
+        assert.equal(body.name, draft.name);
+        assert.ok(!("rarity" in body || "is_active" in body));
+        const changed = templateRequest(editor, { ...draft, rarity: "COMMON" });
+        assert.equal(changed.body.rarity, "COMMON");
+    }
 });
 
 test("проверка ответов каталога и произвольных кодов по правилам API", () => {
     for (const code of ["main_hand", "damage-2", "x".repeat(64)]) assert.ok(codePattern.test(code));
     for (const code of ["", "код", "a b", "x".repeat(65)]) assert.ok(!codePattern.test(code));
-    for (const rarity of ["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"]) {
+    for (const rarity of ["COMMON", "UNCOMMON", "RARE"]) {
         assert.equal(readItem({ ...item, rarity }).rarity, rarity);
     }
     assert.throws(() => readItem({ ...item, effects: [{}] }));
     assert.throws(() => readItem({ ...item, is_archived: 1 }));
+    assert.throws(() => readItem({ ...item, rarity: "UNKNOWN" }));
 });

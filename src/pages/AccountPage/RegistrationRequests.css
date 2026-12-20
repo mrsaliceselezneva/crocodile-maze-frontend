@@ -181,7 +181,7 @@
     font-size: 14px;
 }
 
-.requests__registered, .requests__rejected {
+.requests__rejected {
     display: inline-block;
     white-space: nowrap;
     padding: 5px 12px;
@@ -190,11 +190,6 @@
     background: #e45b3d1a;
     font-weight: 650;
     font-size: 14px;
-}
-
-.requests__registered {
-    color: var(--color-accent-text);
-    background: #b9d68f14;
 }
 
 .requests__notice {

@@ -22,6 +22,17 @@ export const appTheme: ThemeConfig = {
         controlHeightLG: 48,
     },
     components: {
+        Select: {
+            colorPrimary: color("accent-text"),
+            colorPrimaryHover: color("accent"),
+            activeBorderColor: color("accent-text"),
+            hoverBorderColor: color("accent"),
+            activeOutlineColor: color("accent-soft"),
+            optionSelectedBg: color("accent-soft"),
+            optionSelectedColor: color("accent-text"),
+            controlItemBgActiveHover: color("accent-soft"),
+            optionActiveBg: color("surface-raised"),
+        },
         Input: {
             activeBorderColor: color("accent-text"),
             hoverBorderColor: color("accent"),

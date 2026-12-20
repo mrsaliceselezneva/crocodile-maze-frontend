@@ -1,39 +1,47 @@
 import { useState } from "react";
-import { Alert, App, Button, Empty, Input, Pagination, Segmented, Select, Spin } from "antd";
-import { AppstoreOutlined, PlusOutlined, SearchOutlined, TableOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Empty, Input, Pagination, Select, Spin, Tooltip } from "antd";
+import { InboxOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminRequest } from "@/api/admin";
 import type { User } from "@/api/auth";
 import { common, items as text } from "@/i18n";
+import { readItemFilter } from "../listFilters";
 import { optionsFor } from "../options";
 import { useAdminList } from "../useAdminList";
 import ItemEditor from "./ItemEditor";
 import ItemList from "./ItemList";
-import { initialFilters, listParams, readItem, type Editor, type Item } from "./model";
+import { listParams, readItem, type Editor, type Item } from "./model";
 import "./ItemsPage.css";
-
-type View = "grid" | "table";
 
 export default function ItemsPage({ user }: { user: User }) {
     const client = useQueryClient();
     const { message: notices } = App.useApp();
-    const [view, setView] = useState<View>("grid");
     const [editor, setEditor] = useState<Editor>();
     const { top, key, query, filter, search, setSearch, searching, update, reset, changePage } =
-        useAdminList(user.id, "items", initialFilters, listParams, readItem);
+        useAdminList(user.id, "items", readItemFilter, listParams, readItem);
     const data = query.data;
-    const filtered = !!(filter.search || filter.category || filter.rarity || filter.active);
+    const filtered = !!(filter.search || filter.category || filter.rarity);
+    const empty = filtered ? text.notFound : filter.archived ? text.archiveEmpty : text.empty;
 
-    const changeStatus = useMutation({
+    const changeArchive = useMutation({
         retry: false,
         networkMode: "always",
-        mutationFn: (item: Item) => adminRequest<void>(client, user.id,
-            `items/${item.id}/${item.is_archived ? "restore" : "archive"}/`, { method: "POST" }),
+        mutationFn: async (item: Item) => {
+            const path = `items/${item.id}/`;
+            await adminRequest(client, user.id, path + (item.is_archived ? "restore" : "archive"), { method: "POST" });
+            if (item.is_archived && "is_active" in item) {
+                try {
+                    await adminRequest(client, user.id, path, { method: "PATCH", body: { is_active: true } });
+                } catch {
+                    throw new Error(text.restorePartial);
+                }
+            }
+        },
         onSuccess: (_, item) => {
             void notices.success(item.is_archived ? text.restoreDone : text.archiveDone);
-            return client.invalidateQueries({ queryKey: key });
         },
         onError: error => { void notices.error(error.message); },
+        onSettled: () => client.invalidateQueries({ queryKey: key }),
     });
 
     function onSaved() {
@@ -54,27 +62,16 @@ export default function ItemsPage({ user }: { user: User }) {
                 <Select aria-label={text.fields.rarity} placeholder={text.allRarities}
                     allowClear value={filter.rarity} options={optionsFor(text.rarities)}
                     onChange={rarity => update({ rarity })} />
-                <Select aria-label={text.fields.status} placeholder={text.allStates}
-                    allowClear value={filter.active} onChange={active => update({ active })}
-                    options={[
-                        { value: "true", label: text.active },
-                        { value: "false", label: text.inactive },
-                        { value: "archived", label: text.archived },
-                    ]} />
-                <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} disabled={changeStatus.isPending}
+                <Tooltip title={filter.archived ? text.closeArchive : text.archiveTitle}>
+                    <Button className="item-archive" aria-label={text.archiveTitle} aria-pressed={!!filter.archived}
+                        icon={<InboxOutlined aria-hidden="true" />} onClick={() => update({ archived: !filter.archived })} />
+                </Tooltip>
+                <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} disabled={changeArchive.isPending}
                     onClick={() => setEditor({ mode: "create" })}>{text.create}</Button>
             </div>
-            <div className="item-toolbar__view">
-                <span aria-live="polite">{text.total} · {data?.count ?? "—"}</span>
+            <div className="item-summary">
+                <span aria-live="polite">{filter.archived ? text.archiveTitle : text.total} · {data?.count ?? "—"}</span>
                 {filtered && <Button type="link" size="small" onClick={reset}>{text.reset}</Button>}
-                <Segmented<View>
-                    value={view}
-                    onChange={setView}
-                    options={[
-                        { value: "grid", icon: <AppstoreOutlined aria-hidden="true" />, title: text.grid, label: text.grid },
-                        { value: "table", icon: <TableOutlined aria-hidden="true" />, title: text.table, label: text.table },
-                    ]}
-                />
             </div>
             {query.error && !searching && (
                 <Alert type="error" showIcon title={query.error.message}
@@ -87,14 +84,13 @@ export default function ItemsPage({ user }: { user: User }) {
                 <ItemList
                     userId={user.id}
                     items={data.results}
-                    grid={view === "grid"}
                     onEdit={setEditor}
-                    onStatus={item => changeStatus.mutate(item)}
-                    busy={changeStatus.isPending}
+                    onArchive={item => changeArchive.mutate(item)}
+                    busy={changeArchive.isPending}
                 />
             ) : (
                 <div className="admin-panel item-empty">
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={filtered ? text.notFound : text.empty} />
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
                 </div>
             ))}
             {data && !searching && data.count > filter.size && (

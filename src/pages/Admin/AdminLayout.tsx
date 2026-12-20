@@ -1,30 +1,19 @@
 import { lazy, Suspense } from "react";
-import { InboxOutlined, ProductOutlined, TeamOutlined } from "@ant-design/icons";
-import { App, ConfigProvider, Spin, Tooltip } from "antd";
-import { NavLink } from "react-router";
+import { App, ConfigProvider, Spin } from "antd";
 import type { User } from "@/api/auth";
-import { admin, common } from "@/i18n";
-import { adminRoutes } from "../AccountPage/routes";
-import RegistrationRequests from "../AccountPage/RegistrationRequests";
+import { common } from "@/i18n";
 import type { useRegistrationRequests } from "../AccountPage/useRegistrationRequests";
 import "./AdminLayout.css";
 
 const UsersPage = lazy(() => import("./users/UsersPage"));
 const ItemsPage = lazy(() => import("./items/ItemsPage"));
-const links = [
-    { ...adminRoutes.users, Icon: TeamOutlined },
-    { ...adminRoutes.requests, Icon: InboxOutlined },
-    { ...adminRoutes.items, Icon: ProductOutlined },
-];
 
 type Props = {
     user: User;
-    section: keyof typeof adminRoutes;
-    requests: ReturnType<typeof useRegistrationRequests>;
-    showNavigation: boolean;
+    requests?: ReturnType<typeof useRegistrationRequests>;
 };
 
-export default function AdminLayout({ user, section, requests, showNavigation }: Props) {
+export default function AdminLayout({ user, requests }: Props) {
     return (
         <ConfigProvider theme={{
             token: {
@@ -34,29 +23,12 @@ export default function AdminLayout({ user, section, requests, showNavigation }:
                 colorBorderSecondary: "#343d39", colorFillAlter: "#222925",
             },
             components: {
-                Table: { headerBg: "#242c28", rowHoverBg: "#252f29", headerColor: "#bec7be" },
                 Pagination: { itemActiveBg: "#293422" },
             },
         }}>
             <App className="admin-content">
-                {showNavigation && (
-                    <nav className="requests__tabs admin-links" aria-label={admin.navigation}>
-                        {links.map(({ path, Icon, title }) => (
-                            <Tooltip key={path} title={title}>
-                                <NavLink to={path} aria-label={title}>
-                                    <Icon />
-                                    {path === adminRoutes.requests.path && !!requests.pendingCount && (
-                                        <span className="request-count" title={admin.pending}>{requests.pendingCount}</span>
-                                    )}
-                                </NavLink>
-                            </Tooltip>
-                        ))}
-                    </nav>
-                )}
                 <Suspense fallback={<div className="admin-loading" role="status"><Spin /> {common.loading}</div>}>
-                    {section === "users" && <UsersPage user={user} />}
-                    {section === "requests" && <RegistrationRequests requestsOnly adminId={user.id} requests={requests} />}
-                    {section === "items" && <ItemsPage user={user} />}
+                    {requests ? <UsersPage user={user} requests={requests} /> : <ItemsPage user={user} />}
                 </Suspense>
             </App>
         </ConfigProvider>

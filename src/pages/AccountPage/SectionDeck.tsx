@@ -1,6 +1,6 @@
 import type { CSSProperties, Ref } from "react";
 import { HomeOutlined } from "@ant-design/icons";
-import { Link } from "react-router";
+import { NavLink } from "react-router";
 import { account } from "@/i18n";
 import type { AccountPageInfo } from "./routes";
 import "./icons.css";
@@ -17,7 +17,7 @@ type Props = {
 };
 
 export default function SectionDeck({ links, current, expanded, toggleRef, onToggle, onSelect, pendingCount }: Props) {
-    const front = links.find(link => link.icon === current.icon) ?? links[0];
+    const front = current.icon ? current : links[0];
     const label = expanded ? account.menu.collapse : account.menu.expand;
     const badge = pendingCount > 0
         ? <span className="request-count" title={account.requests.title}>{pendingCount}</span>
@@ -40,11 +40,10 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
             </button>
             <div id="sections" inert={!expanded}>
                 {links.map(({ path, title, icon }, index) => (
-                    <Link
+                    <NavLink
                         key={path}
                         to={path}
-                        className={path === front.path && current.icon ? "section-link active" : "section-link"}
-                        aria-current={path === front.path && current.icon ? "page" : undefined}
+                        className="section-link"
                         style={{ "--index": index } as CSSProperties}
                         data-front={path === front.path || undefined}
                         onClick={onSelect}
@@ -54,7 +53,7 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
                             : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                         <span className="section-link__title">{title}</span>
                         {expanded && icon === "student" && badge}
-                    </Link>
+                    </NavLink>
                 ))}
             </div>
         </nav>

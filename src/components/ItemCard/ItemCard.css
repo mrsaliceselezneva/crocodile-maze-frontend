@@ -1,27 +1,16 @@
-.item-card, .item-thumb {
+.item-card[data-rarity="UNCOMMON"] {
+    --rarity: var(--color-accent-text);
+}
+
+.item-card[data-rarity="RARE"] {
+    --rarity: #eab958;
+}
+
+.item-card {
     --rarity: #9da4ac;
     overflow: hidden;
     border: 1.5px solid var(--rarity);
     background-color: var(--color-surface);
-}
-
-.item-card[data-rarity="UNCOMMON"], .item-thumb[data-rarity="UNCOMMON"] {
-    --rarity: var(--color-accent-text);
-}
-
-.item-card[data-rarity="RARE"], .item-thumb[data-rarity="RARE"] {
-    --rarity: #eab958;
-}
-
-.item-card[data-rarity="EPIC"], .item-thumb[data-rarity="EPIC"] {
-    --rarity: #c89bde;
-}
-
-.item-card[data-rarity="LEGENDARY"], .item-thumb[data-rarity="LEGENDARY"] {
-    --rarity: #fb8e56;
-}
-
-.item-card {
     display: flex;
     flex-direction: column;
     min-width: 0;
