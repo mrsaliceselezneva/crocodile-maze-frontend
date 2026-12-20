@@ -1,7 +1,16 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { adminRequest } from "../../../api/admin.ts";
-import { mazes as text } from "../../../i18n/index.ts";
-import { readSummary, type MazeSummary } from "./model.ts";
+import { mazes as text, monsters } from "../../../i18n/index.ts";
+import { readMonster, type Monster } from "../monsters/model.ts";
+import { monsterForCell, readSummary, type Encounter, type MazeSummary } from "./model.ts";
+
+export async function inspectMonster(client: QueryClient, userId: number, cell: Encounter, signal?: AbortSignal) {
+    if (!cell.monster_id) return null;
+    // Сохранённая карта может ссылаться на архивный шаблон, которого уже нет в списке редактора.
+    const monster = readMonster(await adminRequest<Monster>(client, userId, "monsters/" + cell.monster_id, { signal }));
+    if (!monsterForCell(cell, [monster])) throw new Error(monsters.invalidResponse);
+    return monster;
+}
 
 export type MazeChange = { action: "copy" | "remove"; row: MazeSummary };
 

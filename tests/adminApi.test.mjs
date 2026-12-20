@@ -5,7 +5,7 @@ import { AdminApiError, adminImage, adminRequest } from "../src/api/admin.ts";
 import { AccessDeniedError, SessionExpiredError } from "../src/api/auth.ts";
 import { sessionQuery } from "../src/auth/session.ts";
 import { admin, auth, mazes } from "../src/i18n/index.ts";
-import { changeMaze } from "../src/pages/Admin/mazes/requests.ts";
+import { changeMaze, inspectMonster } from "../src/pages/Admin/mazes/requests.ts";
 
 const user = { id: 8, role: "ADMIN", username: "admin" };
 
@@ -24,6 +24,27 @@ const draft = {
     id: 21, code: "MZ-0021", revision: 1, status: "DRAFT", width: 3, height: 2,
     path_length: null, camps: 0, chests: 0, merchants: 0, monsters: [], mimics: [],
 };
+
+test("просмотр клетки только читает нужный шаблон, включая архивного монстра и награду мимика", async t => {
+    const guard = {
+        id: 8, name: "Страж", description: "", image: null, is_active: false, is_archived: true, updated_at: "2026-12-20",
+        kind: "MONSTER", intelligence: "STATIC", health: 9, defense: 0, coins: 3,
+        attacks: [{ effect: "DAMAGE", value: 4, speed: 2, description: "Укус" }],
+        drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 0,
+    };
+    const mimic = { ...guard, id: 9, name: "Мимик", kind: "MIMIC", is_active: true, is_archived: false,
+        drop_item_id: 14, drop_item_name: "Ключ", drop_item_available: true, drop_chance: 35 };
+    const { client, calls } = api(t, ...[guard, mimic, guard, mimic].map(row => Response.json(row)));
+    const view = (type, monster_id) => inspectMonster(client, user.id, { type, monster_id, index: 3 });
+    assert.equal(await view("CHEST"), null);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(await view("MONSTER", 8), guard);
+    assert.deepEqual(await view("CHEST", 9), mimic);
+    await assert.rejects(view("CHEST", 8), /данные монстра/);
+    await assert.rejects(view("CHEST", 10), /данные монстра/);
+    assert.deepEqual(calls.map(c => c.url), [8, 9, 8, 10].map(id => `/api/admin/monsters/${id}/`));
+    assert.ok(calls.every(c => c.method === "GET" && !c.body));
+});
 
 test("копирование из списка передаёт версию исходника и получает отдельный черновик", async t => {
     const statuses = ["DRAFT", "READY", "IN_USE"];

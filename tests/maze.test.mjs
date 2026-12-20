@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mazes } from "../src/i18n/index.ts";
 import {
-    bindChests, coordinates, edgeAt, emptyMaze, mazeActions, monsterForCell, readGrid, readMaze, readyError, saveRequest,
+    bindChests, coordinates, edgeAt, emptyMaze, isEncounter, mazeActions, monsterForCell, readGrid, readMaze, readyError, saveRequest,
     setCell, toggleWall,
 } from "../src/pages/Admin/mazes/model.ts";
 import {
@@ -228,6 +228,23 @@ test("карта прокручивается со скоростью, зави�
     assert.ok(speed(1, 200).x < speed(14, 200).x && speed(14, 200).x < 0);
     assert.ok(speed(590, 390).x > 0 && speed(590, 390).y > 0);
     assert.ok(speed(300, 2).y < 0);
+});
+
+test("при просмотре клик у границы выбирает объект, переход через границу отменяет выбор", () => {
+    const grid = setCell(setCell(emptyMaze(3, 2), 0, "MONSTER", 8), 1, "CHEST", 9);
+    const view = viewport(grid, { width: 120, height: 80 }, { x: 0, y: 0, scale: 40 });
+    const at = x => hitTest(grid, view, { x, y: 60 }, false);
+    assert.deepEqual(at(39), { index: 0, edge: null });
+    assert.deepEqual(at(41), { index: 1, edge: null });
+    assert.equal(sameTarget(at(32), at(34)), true);
+    assert.equal(sameTarget(at(39), at(41)), false);
+    assert.equal(at(-1), null);
+    assert.ok(grid.objects.every(isEncounter));
+    assert.ok(isEncounter({ index: 2, type: "CHEST" }));
+    for (const type of ["START", "FINISH", "MERCHANT", "CAMP"]) {
+        assert.equal(isEncounter({ index: 2, type }), false);
+    }
+    assert.equal(isEncounter(undefined), false);
 });
 
 test("нажатие мимо грани и отпускание на ней не считаются щелчком по стене", () => {

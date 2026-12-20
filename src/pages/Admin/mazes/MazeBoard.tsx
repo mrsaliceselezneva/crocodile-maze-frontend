@@ -1,13 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import Icon, { type IconName } from "@/components/Controls/Icon";
 import { mazes as text } from "@/i18n";
+import { Inspection } from "./BoardPanel";
 import { drawField, drawMini } from "./draw";
 import { baseScale, maxScale, screenRow, viewport, zoomAt, type View, type WindowRect } from "./geometry";
-import { coordinates, edgeAt, setCell, toggleWall, type Direction, type MazeGrid } from "./model";
+import { coordinates, edgeAt, isEncounter, setCell, toggleWall, type Direction, type MazeGrid } from "./model";
 import { useBoardNavigation } from "./useBoardNavigation";
 import "./MazeBoard.css";
 
 type Props = {
+    userId: number;
     grid: MazeGrid;
     selected: number;
     onSelect: (index: number) => void;
@@ -59,12 +61,13 @@ function MiniMap({ grid, view, move }: { grid: MazeGrid; view: WindowRect; move:
     );
 }
 
-export default function MazeBoard({ grid, selected, onSelect, onChange, children, tools }: Props) {
+export default function MazeBoard({ userId, grid, selected, onSelect, onChange, children, tools }: Props) {
     const field = useRef<HTMLCanvasElement>(null);
     const board = useRef<HTMLElement>(null);
     const [pan, setPan] = useState(false);
     const [full, setFull] = useState(false);
     const [panel, setPanel] = useState(false);
+    const [inspecting, setInspecting] = useState(false);
     const [size, setSize] = useState({ width: 400, height: 300 });
     const [camera, move] = useState<View>(() => ({
         x: selected % grid.width + .5, y: screenRow(selected, grid) + .5, scale: 0,
@@ -77,18 +80,29 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
     const objects = useMemo(() => new Map(grid.objects.map(obj => [obj.index, obj])), [grid.objects]);
     const cell = objects.get(selected);
     const editable = !!onChange;
+    const inspected = !editable && inspecting && isEncounter(cell) ? cell : undefined;
+
     function selectCell(index: number) {
         onSelect(index);
-        if (full && editable && objects.get(index)?.monster_id) setPanel(true);
+        const encounter = isEncounter(objects.get(index));
+        if (!editable) setInspecting(encounter);
+        if (full && encounter) setPanel(true);
+    }
+
+    function closeInspection() {
+        setInspecting(false);
+        if (full) setPanel(false);
+        field.current?.focus({ preventScroll: true });
     }
 
     const { hover, setHover, handlers } = useBoardNavigation({
-        field, grid, area, gutter, view, move,
-        onPick: onChange && !pan ? hit => {
-            if (hit.edge) onChange(toggleWall(grid, hit.edge));
+        field, grid, area, gutter, view, move, editWalls: editable,
+        onPick: pan ? undefined : hit => {
+            if (hit.edge && onChange) onChange(toggleWall(grid, hit.edge));
             else selectCell(hit.index);
-        } : undefined,
+        },
     });
+    const highlight = editable || (hover && !hover.edge && isEncounter(objects.get(hover.index))) ? hover : null;
     const zoom = (factor: number) => {
         setHover(null);
         move(zoomAt(view, view.scale * factor, { x: 0, y: 0 }));
@@ -104,7 +118,7 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
     }, []);
 
     useLayoutEffect(() => {
-        drawField(field.current!, grid, objects, view, editable ? selected : null, hover, gutter);
+        drawField(field.current!, grid, objects, view, editable || inspected ? selected : null, highlight, gutter);
     });
 
     useLayoutEffect(() => {
@@ -125,6 +139,11 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
     }, [full]);
 
     function keyDown(event: KeyboardEvent<HTMLCanvasElement>) {
+        if (!editable && event.key === "Enter" && isEncounter(cell)) {
+            event.preventDefault();
+            selectCell(selected);
+            return;
+        }
         if (event.key === "Delete" || event.key === "Backspace") {
             event.preventDefault();
             onChange?.(setCell(grid, selected, "EMPTY"));
@@ -148,7 +167,13 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
     }
 
     return (
-        <section className={"maze-board" + (full ? " maze-board--full" : "")} ref={board}>
+        <section className={"maze-board" + (full ? " maze-board--full" : "")} ref={board}
+            onKeyDown={event => {
+                if (event.key === "Escape" && inspected && (!full || panel)) {
+                    event.preventDefault();
+                    closeInspection();
+                }
+            }}>
             <div className="admin-panel board-main">
                 <div className="board-tools">
                     {!full && <><span className="board-size" title={text.fieldSize}>
@@ -174,13 +199,14 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
                     <canvas className="board-field" tabIndex={0} ref={field}
                         aria-label={text.field + " · " + coordinates(selected, grid.width) + " · " + text.types[cell?.type ?? "EMPTY"]}
                         aria-description={editable ? text.keyboard : undefined}
-                        style={{ cursor: !editable || pan ? "grab" : hover?.edge ? "crosshair" : "pointer" }}
+                        style={{ cursor: pan || (!editable && !highlight) ? "grab" : highlight?.edge ? "crosshair" : "pointer" }}
                         {...handlers} onKeyDown={keyDown} />
                 </div>
             </div>
             {(!full || panel) && (
                 <aside className="admin-panel board-side">
-                    {children}
+                    {inspected ? <Inspection key={selected} userId={userId} cell={inspected}
+                        width={grid.width} close={closeInspection} /> : children}
                     <MiniMap grid={grid} view={view} move={move} />
                 </aside>
             )}

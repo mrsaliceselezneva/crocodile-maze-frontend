@@ -25,13 +25,15 @@ export function viewport(grid: Size, area: Size, view: View) {
 
 export type WindowRect = ReturnType<typeof viewport>;
 
-export function hitTest(grid: MazeGrid, view: WindowRect, point: Point): Hit | null {
+export function hitTest(grid: MazeGrid, view: WindowRect, point: Point, editWalls = true): Hit | null {
     const x = view.left + point.x / view.scale;
     const y = view.top + point.y / view.scale;
     const col = Math.floor(x);
     const row = Math.floor(y);
     if (col < 0 || col >= grid.width || row < 0 || row >= grid.height) return null;
     const index = (grid.height - 1 - row) * grid.width + col;
+    // В просмотре вся клетка принадлежит объекту, включая область у границы.
+    if (!editWalls) return { index, edge: null };
     const dx = x - col - .5;
     const dy = y - row - .5;
     const side: Direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "Right" : "Left") : (dy > 0 ? "Down" : "Up");

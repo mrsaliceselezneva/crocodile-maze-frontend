@@ -11,6 +11,7 @@ type Options = {
     view: WindowRect;
     area: Size;
     gutter: number;
+    editWalls: boolean;
     move: (view: View) => void;
     onPick?: (hit: Hit) => void;
 };
@@ -21,7 +22,7 @@ const dragThreshold = 3;
 const afterScroll = 240;
 const edgeDelay = 200;
 
-export function useBoardNavigation({ field, grid, view, area, gutter, move, onPick }: Options) {
+export function useBoardNavigation({ field, grid, view, area, gutter, editWalls, move, onPick }: Options) {
     const [hover, setHover] = useState<Hit | null>(null);
     const drag = useRef<Drag | null>(null);
     const blockedUntil = useRef(0);
@@ -122,7 +123,7 @@ export function useBoardNavigation({ field, grid, view, area, gutter, move, onPi
         const rect = event.currentTarget.getBoundingClientRect();
         const point = { x: event.clientX - rect.left - gutter, y: event.clientY - rect.top - gutter };
         if (point.x < 0 || point.y < 0 || point.x >= area.width || point.y >= area.height) return null;
-        return hitTest(grid, current.current, point);
+        return hitTest(grid, current.current, point, editWalls);
     }
 
     function pointerDown(event: BoardPointer) {

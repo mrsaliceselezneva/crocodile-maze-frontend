@@ -17,6 +17,12 @@ export type MazeObject = { index: number } & (
     { type: "CHEST"; monster_id?: number } |
     { type: Exclude<CellType, "EMPTY" | "MONSTER" | "CHEST">; monster_id?: never }
 );
+export type Encounter = Extract<MazeObject, { type: "MONSTER" | "CHEST" }>;
+
+export function isEncounter(cell: MazeObject | undefined): cell is Encounter {
+    return cell?.type === "MONSTER" || cell?.type === "CHEST";
+}
+
 export type MazeGrid = {
     width: number;
     height: number;

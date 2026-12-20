@@ -1,14 +1,17 @@
 import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
-import { account, common, mazes as text } from "@/i18n";
+import { account, common, mazes as text, monsters as monsterText } from "@/i18n";
 import MazeMonsterCard from "./MazeMonsterCard";
 import NoMimics from "./NoMimics";
 import {
-    bindChests, coordinates, cellIcons, monsterForCell, setCell, unboundChest, type CellType, type MazeGrid, type SavedMaze,
+    bindChests, coordinates, cellIcons, isEncounter, monsterForCell, setCell, unboundChest, type CellType, type Encounter,
+    type MazeGrid, type SavedMaze,
 } from "./model";
 import { cellColors } from "./palette";
+import { inspectMonster } from "./requests";
 import { useMazeMonsters } from "./useMazeMonsters";
 import "./BoardPanel.css";
 
@@ -62,7 +65,7 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
             </div>
             {monsters.error ? <p className="maze-error" role="alert">{monsters.error.message}
                 <button className="maze-button" type="button" onClick={() => void monsters.refetch()}>{common.retry}</button>
-            </p> : monsters.isPending ? null : cell?.type === "CHEST" || cell?.type === "MONSTER" ? (
+            </p> : monsters.isPending ? null : isEncounter(cell) ? (
                 <div className="board-encounter" aria-live="polite">
                     {cell.type === "CHEST" ? <div className="board-mimic">
                         {cell.monster_id && !monster && <p className="maze-error" role="alert">{text.missingMimic}</p>}
@@ -112,6 +115,40 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
                 </Dialog>
             )}
         </>
+    );
+}
+
+export function Inspection({ cell, width, userId, close }: {
+    cell: Encounter; width: number; userId: number; close: () => void;
+}) {
+    const client = useQueryClient();
+    const query = useQuery({
+        queryKey: ["admin-monsters", userId, "inspection", cell.type, cell.monster_id],
+        queryFn: ({ signal }) => inspectMonster(client, userId, cell, signal),
+        enabled: !!cell.monster_id,
+        staleTime: 30_000,
+        retry: false,
+        networkMode: "always",
+    });
+    const monster = query.data;
+    return (
+        <div className="board-inspection" aria-live="polite">
+            <div className="board-inspection__header">
+                <h2>{text.types[cell.type]}<span>{coordinates(cell.index, width)}</span></h2>
+                <button type="button" className="maze-button maze-button--icon maze-button--quiet"
+                    aria-label={common.close} title={common.close} onClick={close}><Icon name="close" /></button>
+            </div>
+            {!cell.monster_id ? <p>{text.withoutMimic}</p>
+                : query.error ? <p className="maze-error" role="alert">{query.error.message}{" "}
+                    <button className="maze-button" type="button" disabled={query.isFetching}
+                        onClick={() => void query.refetch()}>{common.retry}</button>
+                </p> : !monster ? <p role="status">{common.loading}</p> : <>
+                    <h3><CellIcon type={cell.type} />{monster.name}</h3>
+                    <MazeMonsterCard key={monster.id} userId={userId} monster={monster} />
+                    {!monster.is_active && <p>{monsterText.inactive}</p>}
+                    {monster.description && <p>{monster.description}</p>}
+                </>}
+        </div>
     );
 }
 

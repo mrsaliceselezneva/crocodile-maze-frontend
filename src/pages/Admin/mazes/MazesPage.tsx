@@ -118,7 +118,7 @@ function Editor({ initial, editing, header, userId, dirty, back, saved }: Props 
             </div>
             {error && <p className="maze-error maze-board-error" role="alert">{error}</p>}
             <div inert={save.isPending} aria-busy={save.isPending}>
-                <MazeBoard grid={grid} selected={selected} onSelect={select} onChange={locked ? undefined : change}
+                <MazeBoard userId={userId} grid={grid} selected={selected} onSelect={select} onChange={locked ? undefined : change}
                     tools={!locked && <>
                         <Tool name="restore" label={text.undo} action={undo} disabled={!past.length} />
                         <Tool name="redo" label={text.redo} action={redo} disabled={!future.length} />
