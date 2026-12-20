@@ -94,7 +94,6 @@
 .maze-list tbody tr:is(:hover, :focus-within) { background: #242d26; }
 .maze-list tbody :is(th, td) { border-top: 1px solid #39423d; height: 84px; }
 .maze-list td > span:not(.maze-badge) svg { color: var(--color-accent-text); font-size: 23px; }
-.maze-list small { display: block; font-size: 13px; margin: 3px 0 0 8px; }
 
 .maze-list tbody tr[aria-busy="true"] { cursor: progress; }
 .maze-copy-link { color: var(--color-accent-text); text-underline-offset: 3px; white-space: nowrap; }
@@ -153,5 +152,4 @@
     .maze-list td > span { gap: 4px; }
     .maze-list td > span:not(.maze-badge) svg { font-size: 18px; }
     .maze-list .maze-badge { font-size: 12px; padding-inline: 5px; }
-    .maze-list small { font-size: 11px; margin-left: 4px; }
 }

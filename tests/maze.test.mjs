@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mazes } from "../src/i18n/index.ts";
 import {
-    coordinates, edgeAt, emptyMaze, readGrid, readMaze, readyError, saveRequest, setCell, toggleWall,
+    coordinates, edgeAt, emptyMaze, mazeActions, readGrid, readMaze, readyError, saveRequest, setCell, toggleWall,
 } from "../src/pages/Admin/mazes/model.ts";
 import {
     edgeVelocity, hitTest, maxScale, panBy, sameTarget, screenRow, viewport, wheelPixels, zoomAt,
@@ -29,6 +29,13 @@ test("ручное создание позволяет сохранить неп
     });
 });
 
+test("у используемой карты в меню остаются только просмотр и копирование", () => {
+    assert.deepEqual(mazeActions.IN_USE, ["view", "copy"]);
+    for (const status of ["DRAFT", "READY"]) {
+        assert.deepEqual(mazeActions[status], ["view", "edit", "copy", "remove"]);
+    }
+});
+
 test("готовая карта сохраняется под тем же кодом, а используемая защищена от изменений", () => {
     const grid = setCell(setCell(emptyMaze(3, 2), 0, "START"), 5, "FINISH");
     const original = readMaze({ ...grid, ...draft, status: "READY", path_length: 3 });
@@ -37,7 +44,7 @@ test("готовая карта сохраняется под тем же код
         assert.deepEqual(saveRequest(changed, status, original), {
             method: "PUT", path: "mazes/8", body: { ...changed, revision: 3, status },
         });
-        assert.throws(() => saveRequest(changed, status, { ...original, status: "IN_USE" }), /Только просмотр/);
+        assert.throws(() => saveRequest(changed, status, { ...original, status: "IN_USE" }), { message: mazes.readOnly });
     }
 });
 

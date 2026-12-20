@@ -8,9 +8,9 @@ import Pagination from "@/components/Controls/Pagination";
 import { useToast } from "@/components/Controls/useToast";
 import { common, mazes as text } from "@/i18n";
 import { defaultPageSize, pageCount, readPageSize } from "@/pagination";
-import MazeActions, { type MazeAction } from "./MazeActions";
+import MazeActions from "./MazeActions";
 import { changeMaze, type MazeChange } from "./requests";
-import { readSummary, type MazeStatus, type MazeSummary } from "./model";
+import { readSummary, type MazeAction, type MazeStatus, type MazeSummary } from "./model";
 import "./MazeList.css";
 
 type Props = { userId: number; onOpen: (id: number | "new", edit?: boolean) => void };
@@ -40,10 +40,7 @@ function MazeRow({ row, busy, onOpen, onAction }: RowProps) {
             <td><span title={text.monsters}><Icon name="beast" />{monsters}</span></td>
             <td><span title={text.chests}><Icon name="treasure" />{row.chests}</span></td>
             <td><span title={text.camps}><Icon name="camp" />{row.camps}</span></td>
-            <td>
-                <MazeBadge status={row.status} />
-                {row.status === "IN_USE" && <small>{text.readOnly}</small>}
-            </td>
+            <td><MazeBadge status={row.status} /></td>
             <td><MazeActions row={row} busy={busy} onAction={onAction} /></td>
         </tr>
     );

@@ -2,12 +2,10 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import Icon from "@/components/Controls/Icon";
 import { usePopover } from "@/components/Controls/usePopover";
 import { mazes as text } from "@/i18n";
-import type { MazeSummary } from "./model";
+import { mazeActions, type MazeAction, type MazeSummary } from "./model";
 import "./MazeActions.css";
 
 const icons = { view: "eye", edit: "edit", copy: "copy", remove: "trash" } as const;
-export type MazeAction = keyof typeof icons;
-const actions = Object.keys(icons) as MazeAction[];
 
 type Props = {
     row: MazeSummary;
@@ -15,8 +13,9 @@ type Props = {
     onAction: (action: MazeAction) => void;
 };
 
-function ActionMenu({ row, busy, onAction }: Props) {
+export default function MazeActions({ row, busy, onAction }: Props) {
     const { id, open, setOpen, popup, trigger } = usePopover("right");
+    const actions = mazeActions[row.status];
     const focusLast = useRef(false);
     useLayoutEffect(() => {
         if (!open) return;
@@ -52,7 +51,7 @@ function ActionMenu({ row, busy, onAction }: Props) {
     }
 
     return (
-        <>
+        <div className="maze-list__actions" onClick={event => event.stopPropagation()}>
             <button type="button" className="maze-button maze-button--icon" ref={trigger} disabled={busy}
                 title={text.actions} aria-label={text.actions + " · " + row.code} aria-haspopup="menu"
                 aria-controls={open ? id : undefined} aria-expanded={open} onClick={() => setOpen(!open)}
@@ -75,19 +74,6 @@ function ActionMenu({ row, busy, onAction }: Props) {
                     ))}
                 </div>
             )}
-        </>
-    );
-}
-
-export default function MazeActions({ row, busy, onAction }: Props) {
-    return (
-        <div className="maze-list__actions" onClick={event => event.stopPropagation()}>
-            {row.status === "IN_USE" ? (
-                <button className="maze-button maze-button--icon" type="button" disabled={busy}
-                    title={text.view} aria-label={text.view + " " + row.code} onClick={() => onAction("view")}>
-                    <Icon name="eye" />
-                </button>
-            ) : <ActionMenu row={row} busy={busy} onAction={onAction} />}
         </div>
     );
 }

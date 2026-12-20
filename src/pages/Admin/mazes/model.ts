@@ -1,6 +1,14 @@
 import { mazes as text } from "../../../i18n/index.ts";
 
 export type MazeStatus = keyof typeof text.status;
+const editableActions = ["view", "edit", "copy", "remove"] as const;
+export const mazeActions = {
+    DRAFT: editableActions,
+    READY: editableActions,
+    IN_USE: ["view", "copy"],
+} as const satisfies Record<MazeStatus, readonly string[]>;
+export type MazeAction = typeof mazeActions[MazeStatus][number];
+
 export type CellType = keyof typeof text.types;
 export type MazeObject = { index: number } & (
     { type: "MONSTER"; monster_id: number } |

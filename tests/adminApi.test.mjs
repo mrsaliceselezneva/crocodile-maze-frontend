@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { AdminApiError, adminImage, adminRequest } from "../src/api/admin.ts";
 import { AccessDeniedError, SessionExpiredError } from "../src/api/auth.ts";
 import { sessionQuery } from "../src/auth/session.ts";
-import { admin, auth } from "../src/i18n/index.ts";
+import { admin, auth, mazes } from "../src/i18n/index.ts";
 import { changeMaze } from "../src/pages/Admin/mazes/requests.ts";
 
 const user = { id: 8, role: "ADMIN", username: "admin" };
@@ -26,14 +26,15 @@ const draft = {
 };
 
 test("копирование из списка передаёт версию исходника и получает отдельный черновик", async t => {
-    const { client, calls } = api(t, Response.json(draft, { status: 201 }), Response.json(draft, { status: 201 }));
-    for (const status of ["DRAFT", "READY"]) {
+    const statuses = ["DRAFT", "READY", "IN_USE"];
+    const { client, calls } = api(t, ...statuses.map(() => Response.json(draft, { status: 201 })));
+    for (const status of statuses) {
         const row = { ...draft, id: 7, code: "MZ-0007", revision: 3, status, path_length: 2 };
         assert.deepEqual(await changeMaze(client, 8, { row, action: "copy" }), draft);
         assert.equal(row.status, status);
         assert.equal(row.revision, 3);
     }
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, statuses.length);
     for (const call of calls) {
         assert.equal(call.method, "POST");
         assert.equal(call.url, "/api/admin/mazes/7/copy/");
@@ -54,11 +55,10 @@ test("удаление проверяет версию из подтвержде
     ]);
 });
 
-test("используемые лабиринты защищены от действий списка, исходник не выдаётся за копию", async t => {
+test("используемый лабиринт нельзя удалить, исходник не выдаётся за копию", async t => {
     const { client, calls } = api(t, Response.json(draft));
-    for (const action of ["copy", "remove"]) {
-        await assert.rejects(changeMaze(client, 8, { action, row: { ...draft, status: "IN_USE" } }), /Только просмотр/);
-    }
+    const row = { ...draft, status: "IN_USE", path_length: 2 };
+    await assert.rejects(changeMaze(client, 8, { action: "remove", row }), { message: mazes.readOnly });
     assert.equal(calls.length, 0);
     await assert.rejects(changeMaze(client, 8, { row: draft, action: "copy" }), /некорректный лабиринт/);
 });
