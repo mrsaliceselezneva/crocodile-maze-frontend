@@ -1,28 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useItemPicture } from "@/components/ItemCard/useItemPicture";
+import { useQueryClient } from "@tanstack/react-query";
 import { adminImage } from "@/api/admin";
 import type { CatalogResource, StoredTemplate } from "./requests";
 
 export function useStoredImage(resource: CatalogResource, userId: number, item?: StoredTemplate) {
     const client = useQueryClient();
-    const [url, setUrl] = useState<string | null>(null);
-    const query = useQuery({
-        queryKey: [`admin-${resource}-image`, userId, item?.id, item?.updated_at],
-        enabled: !!item?.image,
-        queryFn: ({ signal }) => adminImage(client, userId, `${resource}/${item?.id}/image`, signal),
-        networkMode: "always",
-        staleTime: Infinity,
-        gcTime: 15_000,
-        retry: false,
-    });
-    useEffect(() => {
-        if (!query.data) return;
-        const preview = URL.createObjectURL(query.data);
-        setUrl(preview);
-        return () => URL.revokeObjectURL(preview);
-    }, [query.data]);
-
-    return { ...query, url: query.data ? url : null };
+    return useItemPicture([`admin-${resource}-image`, userId, item?.id, item?.updated_at], !!item?.image,
+        signal => adminImage(client, userId, `${resource}/${item?.id}/image`, signal));
 }
 
 export function useCatalogImage(resource: CatalogResource, userId: number, item?: StoredTemplate) {

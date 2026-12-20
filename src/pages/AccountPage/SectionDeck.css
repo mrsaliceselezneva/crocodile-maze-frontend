@@ -1,5 +1,5 @@
 .account__nav {
-    --rows: 6;
+    --rows: 7;
     --step: calc(var(--side) + 10px);
     --arrow: 40px;
     --folded: var(--side);
@@ -195,7 +195,7 @@
     font: 800 11px/16px "Maze Sans", var(--sans);
 }
 
-@media (max-height: 590px) {
+@media (max-height: 620px) {
     .account--overlay .account__nav { --rows: 4; }
 }
 

@@ -6,7 +6,7 @@ import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 test("управление остаётся внутри игровых разделов и доступно только администратору", () => {
     const pages = pagesFor("ADMIN");
     assert.deepEqual(pages.filter(page => page.icon).map(page => page.path),
-        ["/", "/game", "/users", "/groups", "/items", "/monsters"]);
+        ["/", "/game", "/users", "/groups", "/items", "/monsters", "/backpack"]);
     assert.equal(pages.find(page => page.path === "/users").title, "Пользователи");
     for (const path of ["/users?role=TEACHER&page=2", "/users?tab=pending", "/items?rarity=RARE"]) {
         assert.equal(destination(path), path);
@@ -72,10 +72,10 @@ test("у администратора и ученика свои разделы 
     const student = pagesFor("STUDENT");
     const menu = pages => pages.filter(page => page.icon).map(page => page.title);
     const titles = account.sections;
-    assert.deepEqual(menu(admin), [titles.home, titles.mazes, titles.users, titles.groups, titles.items, titles.monsters]);
+    assert.deepEqual(menu(admin), [titles.home, titles.mazes, titles.users, titles.groups, titles.items, titles.monsters, titles.backpack]);
     assert.deepEqual(menu(student), [titles.home, titles.maze, titles.backpack]);
     assert.equal(destination("/backpack", student), "/backpack");
-    assert.equal(destination("/backpack", admin), "/");
+    assert.equal(destination("/backpack", admin), "/backpack");
     for (const path of ["/users", "/groups", "/items", "/monsters"]) {
         assert.equal(destination(path), path);
         assert.equal(destination(path, admin), path);

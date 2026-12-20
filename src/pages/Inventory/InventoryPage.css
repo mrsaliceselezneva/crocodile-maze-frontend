@@ -1,0 +1,313 @@
+.account__inventory {
+    padding-left: max(54px, var(--side) + 32px);
+    padding-right: 54px;
+    min-width: 0;
+    align-self: start;
+    container: backpack / inline-size;
+}
+
+.account--overlay .account__inventory { padding-inline: 0; }
+
+.inventory {
+    display: grid;
+    gap: clamp(18px, 2.7vh, 32px);
+    max-width: 848px;
+    margin: clamp(0px, 10vh - 76px, 32px) auto 0;
+    font: 14px/1.35 "Maze Sans", var(--sans);
+    --note: #c4c9bf;
+    --stat: #c3d8a1;
+    --gap: 12px;
+}
+
+.inventory__status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+}
+
+.inventory .maze-error, .inventory header, .gear-details, .gear-pocket__caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.inventory section { min-width: 0; }
+.inventory header { margin-bottom: 8px; }
+.inventory h2 { font: 650 24px/1.25 var(--serif); }
+.inventory small { color: var(--note); font-size: 13px; }
+.inventory header small { font-size: 14px; text-align: right; }
+.inventory b { color: var(--stat); font-weight: 700; }
+.inventory header b { flex: none; font-variant-numeric: tabular-nums; }
+
+.gear-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+}
+
+.gear-slot {
+    position: relative;
+    min-width: 0;
+    min-height: 94px;
+    display: grid;
+    border-radius: 18px;
+    border: 1px solid #494b4e;
+    background: linear-gradient(150deg, #2b2d30 0%, #202125 70%, #1c1e22);
+    box-shadow: inset 0 1px 1px #ffffff0b, 0 5px 0 #090b0e60, 0 6px 12px #08080b69;
+}
+
+.gear-slot[data-wide] { grid-column: span 2; }
+.gear-slot[data-target] { outline: 1px solid var(--color-accent-text); }
+.gear-slot[data-target="over"] {
+    outline-width: 2px;
+    background: var(--color-accent-soft);
+    outline-offset: 3px;
+}
+
+.gear-piece {
+    --edge: #4a5049;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 8px;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: grab;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.gear-piece[data-rarity="UNCOMMON"] { --edge: #809969; }
+.gear-piece[data-rarity="RARE"] { --edge: #d3a758; }
+.gear-piece > * { pointer-events: none; }
+.gear-piece:disabled { cursor: progress; }
+.gear-piece:active { cursor: grabbing; }
+.gear-piece:focus-visible { z-index: 1; }
+.gear-empty, .gear-pocket__contents > span {
+    place-items: center;
+    color: #a4a8a2;
+    font-weight: 600;
+}
+
+.gear-empty {
+    background: #1d2025a8;
+    border: 1px dashed #52575b;
+    box-shadow: none;
+}
+
+.gear-art {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 78px;
+    height: 78px;
+    padding: 6px;
+    background: radial-gradient(ellipse at 50% 50%, #30352d, #292d26);
+    border-radius: 12px;
+    border: 1px solid var(--edge);
+}
+
+.gear-art .item-art {
+    min-height: 0;
+    min-width: 0;
+    filter: drop-shadow(0 3px 2px #0006);
+}
+
+.gear-description {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    flex: 1;
+}
+
+.gear-description small { font-weight: 650; }
+.gear-description strong, .gear-description b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.gear-description strong { font: 650 21px/1.25 var(--serif); }
+.gear-marks, .gear-marks > span { display: inline-flex; align-items: center; flex: none; }
+.gear-marks { gap: 4px; }
+.gear-marks > span:last-child {
+    border: 1px solid #545245;
+    background-color: #1d1e1bcd;
+    border-radius: 7px;
+    padding: 1px 2px;
+}
+
+.gear-marks svg { display: block; width: 16px; height: 16px; }
+.gear-slot:not(.gear-pocket) .gear-marks { position: absolute; top: 12px; right: 12px; }
+.gear-slot:not(.gear-pocket) .gear-description small { padding-right: 78px; }
+.gear-slot[data-wide][data-slot$="_hand"] .gear-art { width: 158px; }
+
+.gear-pocket { padding: 11px 15px 9px; gap: 7px; }
+.gear-pocket__caption {
+    padding-bottom: 6px;
+    border-bottom: 1px solid #454847;
+    color: var(--note);
+    font-weight: 650;
+}
+
+.gear-pocket__contents { display: flex; align-items: center; gap: 6px; min-height: 62px; }
+.gear-pocket__contents > span { margin: auto; }
+.gear-pocket .gear-piece { flex: 1; flex-direction: row-reverse; gap: 10px; padding: 0; border-radius: 10px; }
+.gear-pocket .gear-piece[data-compact] { flex: none; }
+.gear-pocket .gear-art { width: 62px; height: 62px; background: #302f28; }
+.gear-pocket .gear-piece:only-child .gear-art { width: 34%; }
+.gear-pocket strong { font-size: 18px; }
+.gear-pocket .gear-details { justify-content: flex-start; gap: 12px; }
+.gear-pocket .gear-piece:not(:only-child):not(:has(+ [data-compact])) .gear-marks { display: none; }
+.gear-pocket .gear-piece:not(:only-child):not(:has(+ [data-compact])) .gear-description strong { font-size: 15px; }
+
+.gear-row:has([data-slot^="bag_"]) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.gear-slot[data-slot^="bag_"] {
+    min-height: 146px;
+    border-radius: 15px;
+}
+
+.gear-row [data-slot^="bag_"] .gear-piece {
+    padding: 4px 4px 7px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+
+.gear-row [data-slot^="bag_"] .gear-art {
+    width: 100%;
+    height: 86px;
+    padding: 4px;
+    border-radius: 11px;
+}
+
+[data-slot^="bag_"] .gear-description { justify-items: center; text-align: center; gap: 2px; }
+[data-slot^="bag_"] .gear-description strong { max-width: 100%; font-size: 16px; }
+[data-slot^="bag_"] .gear-details { justify-content: center; max-width: 100%; font-size: 13px; }
+.gear-row [data-slot^="bag_"] .gear-marks {
+    inset: 8px auto auto 8px;
+    background: #22261fda;
+    padding: 2px;
+    border-radius: 7px;
+}
+
+.gear-row [data-slot^="bag_"]:not([data-wide]) .gear-art {
+    padding: 14px 0 2px 10px;
+}
+.gear-row [data-slot^="bag_"] .gear-marks > span:last-child { padding: 0 2px; }
+.gear-row [data-slot^="bag_"] .gear-marks svg { width: 14px; height: 14px; }
+
+.move-dialog { --dialog-width: 408px; }
+.move-dialog .item-card__art { height: 104px; }
+.move-dialog .item-card__art .item-art { height: 90px; }
+.move-dialog .item-card__content { padding: 10px 14px; }
+.move-dialog .maze-dialog__footer:empty { padding: 0 0 12px; }
+.move-dialog .maze-dialog__footer .maze-button { flex: 1; }
+.move-options, .move-cells { display: grid; gap: 8px; }
+.move-options { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+.move-options .maze-button { display: grid; padding: 8px 5px; gap: 3px; white-space: normal; }
+.move-options .maze-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.move-options small { color: #c4c9bf; font-weight: 400; overflow-wrap: anywhere; }
+.move-dialog__heading { margin: 14px 0 6px; font-weight: 600; }
+.move-cells { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.move-cells .maze-button { padding-inline: 0; gap: 2px; font-size: 13px; }
+
+@media (max-height: 500px) and (min-width: 640px) {
+    .move-dialog { --dialog-width: 700px; }
+    .move-dialog .maze-dialog__body {
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        align-content: start;
+        column-gap: 16px;
+    }
+    .move-dialog .item-card { grid-row: 1 / span 4; }
+    .move-dialog .item-card__art { height: 72px; }
+    .move-dialog .item-card__art .item-art { height: 66px; }
+    .move-options { margin-top: 0; align-self: start; }
+}
+
+@media (hover: hover) {
+    .gear-piece:enabled:hover { background: #cfe5b108; }
+    .gear-piece:enabled:hover .gear-art { border-color: var(--color-accent-text); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .gear-art, .gear-piece { transition: background-color .15s, border-color .15s; }
+    .gear-piece:enabled:hover .item-art { transform: translateY(-2px); }
+    .gear-piece .item-art { transition: transform .18s; }
+}
+
+@container backpack (max-width: 774px) {
+    .gear-row [data-slot^="bag_"] strong { font-size: 14px; white-space: normal; text-align: center; }
+    .gear-row [data-slot^="bag_"] .gear-piece { align-content: start; }
+    .gear-piece { gap: 10px; }
+    .gear-description strong { font-size: 18px; }
+    .gear-pocket { padding-inline: 10px; }
+    .gear-pocket .gear-art { width: 50px; height: 56px; padding: 3px; }
+    .gear-pocket strong { font-size: 16px; }
+    .gear-pocket .gear-details { gap: 4px; }
+    .gear-pocket .gear-marks svg { width: 13px; height: 13px; }
+    .gear-marks { gap: 2px; }
+}
+
+@container backpack (max-width: 624px) {
+    .inventory { gap: 20px; --gap: 8px; margin-top: 0; }
+    .inventory h2 { font-size: 21px; }
+    .inventory header small { max-width: 60%; font-size: 12px; }
+    .inventory header b { font-size: 13px; }
+    .inventory .inventory__hint { display: none; }
+    .gear-row:has(.gear-pocket) { grid-template-columns: minmax(0, 1fr); }
+    .gear-pocket { gap: 5px; padding: 8px 12px; }
+    .gear-pocket__contents { min-height: 50px; }
+    .gear-pocket .gear-art { width: 50px; height: 50px; }
+    .gear-row:not(:has(.gear-pocket)) .gear-piece { flex-direction: column; padding: 5px; gap: 5px; }
+    .gear-row:not(:has(.gear-pocket)) .gear-art { height: 80px; width: 100%; padding: 4px; }
+    .gear-row .gear-slot[data-wide][data-slot$="_hand"] .gear-art { width: 100%; }
+    .gear-row [data-slot^="bag_"] .gear-art { padding-block-start: 10px; }
+    .gear-row .gear-slot:not(.gear-pocket) .gear-marks { inset: 8px auto auto 8px; gap: 2px; }
+    .gear-row .gear-slot:not(.gear-pocket) .gear-marks svg { width: 13px; height: 13px; }
+    .gear-slot:not(.gear-pocket) .gear-description small { padding: 0; }
+    .gear-row:not(:has(.gear-pocket)) .gear-description { width: 100%; text-align: center; gap: 1px; }
+    .gear-row:not(:has(.gear-pocket)) .gear-details { justify-content: center; font-size: 12px; }
+    .gear-row:not(:has(.gear-pocket)) strong {
+        font-size: 15px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+    .gear-row:has([data-slot^="bag_"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .gear-row:has([data-slot="bag_3"][data-wide]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gear-row [data-slot^="bag_"] { min-height: 120px; }
+    .gear-row [data-slot^="bag_"] .gear-art { height: 74px; }
+    .gear-slot { min-height: 78px; border-radius: 14px; }
+}
+
+@container backpack (max-width: 414px) {
+    .gear-row:has([data-slot^="bag_"]):not(:has(:is([data-slot="bag_2"], [data-slot="bag_4"])[data-wide])) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container backpack (max-width: 332px) {
+    .gear-pocket { padding-inline: 8px; }
+    .gear-pocket .gear-piece { gap: 6px; }
+    .gear-details { font-size: 12px; }
+    .gear-row [data-slot^="bag_"] strong { font-size: 13px; }
+    .gear-row:not(:has(.gear-pocket)) strong { font-size: 14px; }
+    .gear-pocket strong { font-size: 15px; }
+}
