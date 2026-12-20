@@ -4,7 +4,7 @@ import Select from "@/components/Controls/Select";
 import { Hourglass } from "@/components/ItemCard/ItemMarks";
 import Intelligence from "@/components/MonsterCard/Intelligence";
 import {
-    behaviorFields, behaviorOf, intelligenceLevels, type Attack, type GameMonster,
+    actionChances, behaviorFields, behaviorOf, canRoam, chanceLabel, intelligenceLevels, type Attack, type GameMonster,
 } from "@/components/MonsterCard/monster";
 import { items, monsters as text } from "@/i18n";
 import { optionsFor } from "../options";
@@ -54,19 +54,20 @@ function input(name: string, error?: string) {
     };
 }
 
-type NumericProps = FieldProps & { value: number; onChange: (value: number) => void };
+type NumericProps = FieldProps & { value: number; max?: number; onChange: (value: number) => void };
 
-function NumberField({ name, label, error, value, onChange }: NumericProps) {
+function NumberField({ name, label, error, value, max = 2147483647, onChange }: NumericProps) {
     return (
         <Field name={name} label={label} error={error}>
             <input {...input(name, error)} type="number" inputMode="numeric" min={name === "defense" ? 0 : 1}
-                max={name === "drop_chance" ? 100 : 2147483647} step={1} required
+                max={max} step={1} required
                 value={Number.isFinite(value) ? value : ""} onChange={event => onChange(event.target.valueAsNumber)} />
         </Field>
     );
 }
 
 function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props, "values" | "errors" | "disabled" | "onChange">) {
+    const chances = actionChances(attacks);
     function update(index: number, patch: Partial<Attack>) {
         onChange({ attacks: attacks.map((action, i) => index === i ? { ...action, ...patch } : action) });
     }
@@ -80,6 +81,7 @@ function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props
                     <Icon name="plus" />{items.create}
                 </button>
             </div>
+            <p className="monster-hint">{text.weightDescription}</p>
             {errors.attacks && <p className="maze-error" role="alert">{errors.attacks}</p>}
             {attacks.map((action, i) => {
                 const key = `attacks_${i}_`;
@@ -95,9 +97,14 @@ function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props
                             <Select id={`monster_${key}speed`} label={fields.speed} options={speeds} value={action.speed}
                                 disabled={disabled} onChange={speed => update(i, { speed })} />
                         </Field>
+                        <NumberField name={key + "weight"} label={fields.weight} value={action.weight} max={100}
+                            error={errors[key + "weight"]} onChange={weight => update(i, { weight })} />
+                        <output className="monster-chance" htmlFor={`monster_${key}weight`}>
+                            {fields.chance} <b>{chanceLabel(chances[i])}</b>
+                        </output>
                         <Field name={key + "description"} label={fields.actionDescription} error={errors[key + "description"]}>
                             <input {...input(key + "description", errors[key + "description"])} value={action.description}
-                                placeholder={items.fields.description} maxLength={150}
+                                placeholder={fields.actionDescription} maxLength={150}
                                 onChange={event => update(i, { description: event.target.value })} />
                         </Field>
                         <button className="maze-button maze-button--quiet maze-button--icon" type="button"
@@ -116,9 +123,11 @@ function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props
 export default function MonsterFields(props: Props) {
     const { userId, values, errors, disabled, imageField, onChange } = props;
     const [selecting, setSelecting] = useState(false);
+    const behavior = behaviorOf(values);
+    const roaming = canRoam(behavior);
 
-    function number(name: "health" | "coins" | "defense" | "drop_chance") {
-        return <NumberField name={name} label={fields[name]} value={values[name]} error={errors[name]}
+    function number(name: "health" | "coins" | "defense" | "radius" | "drop_chance", max?: number) {
+        return <NumberField name={name} label={fields[name]} value={values[name]} error={errors[name]} max={max}
             onChange={value => onChange({ [name]: value })} />;
     }
 
@@ -130,15 +139,18 @@ export default function MonsterFields(props: Props) {
                         onChange={event => onChange({ name: event.target.value })} />
                 </Field>
                 <Field name="intelligence" label={fields.intelligence} error={errors.intelligence || errors.kind}>
-                    <Select id="monster_intelligence" label={fields.intelligence} value={behaviorOf(values)}
-                        options={behaviors} disabled={disabled} onChange={value => onChange(behaviorFields(value))} />
+                    <Select id="monster_intelligence" label={fields.intelligence} value={behavior}
+                        options={behaviors} disabled={disabled}
+                        onChange={value => onChange(behaviorFields(value, roaming ? values.radius : undefined))} />
                 </Field>
             </div>
             <div className="monster-stats">
                 {number("health")}
                 {number("defense")}
                 {number("coins")}
+                {roaming && number("radius", 20)}
             </div>
+            {roaming && <p className="monster-hint">{text.radiusDescription} {text.behavior[behavior]}</p>}
             {values.kind === "MIMIC" && (
                 <div className="monster-drop">
                     <Field name="drop_item_id" label={fields.drop_item_id} error={errors.drop_item_id}>
@@ -150,7 +162,7 @@ export default function MonsterFields(props: Props) {
                             <Icon name={values.drop_item_id ? "edit" : "plus"} />
                         </button>
                     </Field>
-                    {number("drop_chance")}
+                    {number("drop_chance", 100)}
                     <p className="monster-hint">{values.drop_item_id && !values.drop_item_available
                         ? text.unavailable : text.mimicHint}</p>
                     {selecting && (

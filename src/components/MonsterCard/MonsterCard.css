@@ -31,6 +31,7 @@
     padding-block: 4px;
 }
 .monster-card li small { flex: 1 0 100%; font-size: 12px; color: var(--color-text-muted); }
+.monster-card__chance { margin-left: auto; color: #f3cd85; font-variant-numeric: tabular-nums; }
 .monster-time svg { width: 15px; height: 15px; flex: none; }
 .monster-card__loot {
     display: flex;

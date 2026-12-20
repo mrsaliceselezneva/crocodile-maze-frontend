@@ -5,6 +5,7 @@ import Icon from "@/components/Controls/Icon";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import MonsterArt from "@/components/MonsterCard/MonsterArt";
+import { behaviorOf, canRoam, chanceLabel } from "@/components/MonsterCard/monster";
 import { items, mazes, monsters } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
@@ -36,8 +37,9 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
     enemy: Encounter; battle: Battle; userId: number; assignment: number; position: number;
 }) {
     const api = gameApi(useQueryClient(), userId);
-    const image = useItemPicture(["enemy-image", userId, assignment, position], enemy.has_image,
+    const image = useItemPicture(["enemy-image", userId, assignment, position, enemy.name, enemy.intelligence], enemy.has_image,
         signal => api.enemyImage(assignment, signal));
+    const behavior = behaviorOf(enemy);
     const next = enemy.attacks[battle.attack_index];
     return <section className="game-enemy game-panel">
         <div className="game-enemy__heading">
@@ -45,11 +47,18 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
                 <MonsterArt kind={enemy.kind} intelligence={enemy.intelligence} image={enemy.has_image ? image.url : null} />
             </div>
             <div>
-                <span className="game-note">{text.fight} · {enemy.kind === "MIMIC" ? mazes.mimic : mazes.types.MONSTER}</span>
+                <span className="game-note">{text.fight} · {behavior === "MIMIC" ? mazes.mimic : monsters.intelligence[behavior]}
+                    {canRoam(behavior) && <> · {monsters.fields.radius} {enemy.radius}</>}
+                </span>
                 <h2>{enemy.name}</h2>
                 <Vitals hp={battle.health} max={enemy.health} defense={battle.defense} />
             </div>
         </div>
+        <p className="game-note">{monsters.behavior[behavior]}
+            {behavior === "SMART" && battle.learned && <strong className="game-learned" role="status">
+                <Icon name="brain" /> {text.learned}
+            </strong>}
+        </p>
         {next && <div className="game-intent">
             <div>
                 <span>{text.nextAction}</span>
@@ -60,6 +69,14 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
                 <span>{text.replyIn}</span>
                 <strong>{battle.remaining} <Speed speed={battle.remaining} /></strong>
             </div>
+        </div>}
+        {enemy.attacks.length > 0 && <div className="game-chances">
+            <p className="game-note">{text.nextChances}</p>
+            <ul>
+                {enemy.attacks.map((action, i) => <li key={i} title={action.description}>
+                    <Speed speed={action.speed} /> {monsters.effects[action.effect]} {action.value} <b>{chanceLabel(battle.chances[i])}</b>
+                </li>)}
+            </ul>
         </div>}
         <details>
             <summary>{text.enemyDetails}</summary>

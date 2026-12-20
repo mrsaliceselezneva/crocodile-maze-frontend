@@ -28,8 +28,8 @@ const draft = {
 test("просмотр клетки только читает нужный шаблон, включая архивного монстра и награду мимика", async t => {
     const guard = {
         id: 8, name: "Страж", description: "", image: null, is_active: false, is_archived: true, updated_at: "2026-12-20",
-        kind: "MONSTER", intelligence: "STATIC", health: 9, defense: 0, coins: 3,
-        attacks: [{ effect: "DAMAGE", value: 4, speed: 2, description: "Укус" }],
+        kind: "MONSTER", intelligence: "STATIC", radius: 0, health: 9, defense: 0, coins: 3,
+        attacks: [{ effect: "DAMAGE", value: 4, speed: 2, weight: 1, description: "Укус" }],
         drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 0,
     };
     const mimic = { ...guard, id: 9, name: "Мимик", kind: "MIMIC", is_active: true, is_archived: false,

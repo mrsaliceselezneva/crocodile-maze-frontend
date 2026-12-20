@@ -25,7 +25,8 @@ export type Assignment = {
 };
 
 export type Encounter = Pick<GameMonster,
-    "name" | "kind" | "intelligence" | "health" | "defense" | "coins" | "attacks" | "drop_item_name" | "drop_item_available"
+    "name" | "kind" | "intelligence" | "radius" | "health" | "defense" | "coins" | "attacks"
+    | "drop_item_name" | "drop_item_available"
 > & {
     drop_chance: number | null;
     has_image: boolean;
@@ -41,7 +42,14 @@ export type Hero = {
     potions: Option[];
     pending: { id: number; name: string }[];
 };
-export type Battle = { health: number; defense: number; remaining: number; attack_index: number };
+export type Battle = {
+    health: number;
+    defense: number;
+    remaining: number;
+    attack_index: number;
+    chances: number[];
+    learned: boolean;
+};
 export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot: Slot | ""; has_image: boolean };
 export type Shop = { buy: Offer[]; sell: Offer[] };
 export type Action = { action: "OPEN" } | { action: "ATTACK" | "USE" | "BUY" | "SELL" | "CLAIM"; item_id: number };

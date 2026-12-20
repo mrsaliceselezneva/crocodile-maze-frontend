@@ -6,23 +6,28 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { createServer } from "vite";
 
-test("экран ученика различает сундук, бой, результат, торговца и закрытую карту", async t => {
+async function components(t) {
     // Собираем компоненты в памяти с теми же путями и CSS, что и у приложения. Сеть не нужна.
     const vite = await createServer({
         server: { middlewareMode: true, hmr: false, ws: false, watch: null },
         cacheDir: "node_modules/.vite-game-test", optimizeDeps: { noDiscovery: true, include: [] },
     });
     t.after(() => vite.close());
-    const Game = (await vite.ssrLoadModule("/src/pages/Game/GamePage.tsx")).default;
+    return async path => (await vite.ssrLoadModule(path)).default;
+}
+
+test("экран ученика различает сундук, бой, результат, торговца и закрытую карту", async t => {
+    const component = await components(t);
+    const Game = await component("/src/pages/Game/GamePage.tsx");
     const potion = { id: 100, name: "Зелье", speed: 1, value: 2, description: "Настой" };
     const hero = {
         max_health: 10, health: 10, defense: 2, coins: 3, pending: [],
         potions: [potion, { ...potion, id: 101 }], weapons: [{ ...potion, id: 0, name: "Удар рукой" }],
     };
     const battle = {
-        encounter: { health: 20, kind: "MIMIC", name: "Клык", coins: 7, intelligence: "STATIC", has_image: true,
-            attacks: [{ effect: "DAMAGE", value: 2, speed: 1 }] },
-        battle: { health: 17, defense: 1, remaining: 1, attack_index: 0 },
+        encounter: { health: 20, kind: "MIMIC", name: "Клык", coins: 7, intelligence: "STATIC", radius: 0, has_image: true,
+            attacks: [{ effect: "DAMAGE", value: 2, speed: 1, weight: 1 }] },
+        battle: { health: 17, defense: 1, remaining: 1, attack_index: 0, chances: [100], learned: false },
     };
     function render(state) {
         const run = {
@@ -48,6 +53,20 @@ test("экран ученика различает сундук, бой, рез�
     assert.match(combat, /Клык/);
     assert.match(combat, /Удар рукой/);
     assert.doesNotMatch(combat, /passage__arrows|Открыть сундук|Шаги закончились|data-action="USE" disabled/);
+    assert.doesNotMatch(combat, /Радиус|сохраняет опыт/);
+    const hunt = {
+        encounter: { ...battle.encounter, kind: "MONSTER", intelligence: "SMART", radius: 8,
+            attacks: [...battle.encounter.attacks, { effect: "POISON", value: 3, speed: 2, weight: 1 }] },
+        battle: { ...battle.battle, attack_index: 1, chances: [62.5, 37.5], learned: true },
+    };
+    const smart = render(hunt);
+    assert.match(smart, /Умный · Радиус 8/);
+    assert.match(smart, /сохраняет опыт/);
+    assert.match(smart, /Уже выбрано<\/span><strong>Отравление · 3/);
+    assert.match(smart, /62,5%/);
+    assert.match(smart, /37,5%/);
+    assert.doesNotMatch(smart, /50%/);
+    assert.doesNotMatch(render({ ...hunt, battle: { ...hunt.battle, learned: false } }), /сохраняет опыт/);
     const victory = render({
         cell: "EMPTY", event: "VICTORY", log: ["Получено 7 мон."],
         hero: { ...hero, pending: [{ id: 7, name: "Перстень" }] },
@@ -61,4 +80,29 @@ test("экран ученика различает сундук, бой, рез�
     assert.match(death, /Возвращение на старт/);
     assert.match(render({ cell: "MERCHANT", shop: { buy: [], sell: [] } }), /Торговать/);
     assert.doesNotMatch(render({ ...battle, closed: true }), /Атаковать|Выпить|Торговать|Открыть сундук|Забрать/);
+});
+
+test("редактор и обе карточки показывают радиус у патрулей и шансы каждого действия", async t => {
+    const component = await components(t);
+    const Fields = await component("/src/pages/Admin/monsters/MonsterFields.tsx");
+    const Card = await component("/src/components/MonsterCard/MonsterCard.tsx");
+    const { initialDraft } = await import("../src/pages/Admin/monsters/model.ts");
+    const { behaviorFields } = await import("../src/components/MonsterCard/monster.ts");
+    const defaults = initialDraft({ mode: "create" });
+    for (const behavior of ["MOBILE", "SMART", "STATIC", "MIMIC"]) {
+        const roaming = behavior === "MOBILE" || behavior === "SMART";
+        const values = { ...defaults, ...behaviorFields(behavior, 11),
+            attacks: [defaults.attacks[0], { ...defaults.attacks[0], effect: "DEFENSE", weight: 3 }] };
+        const editor = renderToStaticMarkup(h(Fields, { values, errors: {}, userId: 1, disabled: false }));
+        assert.equal(editor.includes('id="monster_radius"'), roaming);
+        assert.match(editor, /id="monster_attacks_1_weight"[^>]+max="100"/);
+        assert.match(editor, /<b>25%<\/b>/);
+        assert.match(editor, /<b>75%<\/b>/);
+        for (const compact of [false, true]) {
+            const card = renderToStaticMarkup(h(Card, { monster: values, image: null, compact }));
+            assert.equal(card.includes("Радиус 11"), roaming);
+            assert.match(card, />25%<\/span>/);
+            assert.match(card, />75%<\/span>/);
+        }
+    }
 });

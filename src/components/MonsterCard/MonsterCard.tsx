@@ -4,7 +4,7 @@ import { Hourglass } from "@/components/ItemCard/ItemMarks";
 import { items, monsters as text } from "@/i18n";
 import Intelligence from "./Intelligence";
 import MonsterArt from "./MonsterArt";
-import { behaviorOf, type GameMonster } from "./monster";
+import { actionChances, behaviorOf, canRoam, chanceLabel, type GameMonster } from "./monster";
 import "../ItemCard/ItemCard.css";
 import "./MonsterCard.css";
 
@@ -15,6 +15,8 @@ type Props = { monster: GameMonster; image: string | null; footer?: ReactNode; c
 export default function MonsterCard({ monster, image, footer, compact }: Props) {
     const { name, description, kind, intelligence, health, coins, defense, attacks } = monster;
     const mimic = kind === "MIMIC";
+    const behavior = behaviorOf(monster);
+    const chances = actionChances(attacks);
     return (
         <article className={"item-card monster-card" + (compact ? " monster-card--compact" : "")}
             data-kind={kind} aria-label={compact ? name : undefined}>
@@ -23,7 +25,12 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
             </div>
             <div className="item-card__content">
                 <div className="item-card__meta">
-                    <span><Intelligence value={behaviorOf(monster)} />{mimic ? text.kinds.MIMIC : text.intelligence[intelligence]}</span>
+                    <span title={text.behavior[behavior]}>
+                        <Intelligence value={behavior} />{mimic ? text.kinds.MIMIC : text.intelligence[intelligence]}
+                    </span>
+                    {canRoam(behavior) && <span title={text.radiusDescription}>
+                        {text.fields.radius} {stat(monster.radius)}
+                    </span>}
                     {mimic && <span>{text.intelligence.STATIC}</span>}
                 </div>
                 {!compact && <h3>{name.trim() || text.untitled}</h3>}
@@ -44,6 +51,9 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                                 <span>{text.effects[effect]} <b>{stat(value)}</b></span>
                                 <span className="monster-time" role="img" aria-label={hint} title={hint}>
                                     <Hourglass />{speed === 2 && <Hourglass />}
+                                </span>
+                                <span className="monster-card__chance" title={text.fields.weight + " " + stat(attacks[index].weight)}>
+                                    {chanceLabel(chances[index])}
                                 </span>
                                 {description && <small>{description}</small>}
                             </li>

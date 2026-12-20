@@ -61,6 +61,18 @@
 .game-enemy__art .item-art { display: block; width: 100%; aspect-ratio: 1; }
 .game-enemy__heading h2 { margin: 3px 0 8px; }
 .game-enemy .game-vitals { --health: #ff917a; }
+.game-learned { display: flex; align-items: start; gap: 7px; color: #dec2ff; margin-top: 5px; }
+.game-learned svg { flex: none; font-size: 19px; }
+.game-chances ul { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0; padding: 0; }
+.game-chances li {
+    border: 1px solid #554b3b;
+    background: #191917;
+    border-radius: 8px;
+    padding: 4px 7px;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+}
+.game-chances b { color: #f7d697; margin-left: 4px; }
 .game-intent {
     display: flex;
     gap: 10px;

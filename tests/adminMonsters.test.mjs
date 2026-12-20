@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { behaviorFields, behaviorOf, intelligenceLevels } from "../src/components/MonsterCard/monster.ts";
+import {
+    actionChances, behaviorFields, behaviorOf, chanceLabel, intelligenceLevels,
+} from "../src/components/MonsterCard/monster.ts";
 import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 import { listUrl, readMonsterFilter } from "../src/pages/Admin/listFilters.ts";
 import {
     initialDraft, listParams, newAction, normalizeDraft, readMonster, validateDraft,
 } from "../src/pages/Admin/monsters/model.ts";
 
-const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2 };
-const block = { description: "", effect: "DEFENSE", value: 2, speed: 1 };
+const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2, weight: 3 };
+const block = { description: "", effect: "DEFENSE", value: 2, speed: 1, weight: 1 };
 const mimic = {
     id: 8, name: "Сундук", description: "Хранит ключ", image: null, is_active: true, is_archived: false,
-    updated_at: "2026-12-20T12:00:00Z", kind: "MIMIC", intelligence: "STATIC", health: 9, defense: 0,
+    updated_at: "2026-12-20T12:00:00Z", kind: "MIMIC", intelligence: "STATIC", radius: 0, health: 9, defense: 0,
     coins: 7, attacks: [hit, block], drop_item_id: 14, drop_item_name: "Ключ", drop_item_available: true, drop_chance: 35,
 };
 
@@ -22,6 +24,8 @@ test("новому монстру достаточно дать имя, у не�
     assert.deepEqual(validateDraft(draft), {});
     assert.equal(draft.name, "Страж");
     assert.equal(draft.kind, "MONSTER");
+    assert.equal(draft.radius, 3);
+    assert.equal(draft.attacks[0].weight, 1);
     assert.ok(draft.coins > 0 && draft.health > 0);
     assert.ok(draft.attacks.some(action => action.effect === "DAMAGE" && action.value > 0 && action.speed > 0));
     assert.equal(draft.drop_item_id, null);
@@ -44,10 +48,10 @@ test("интеллект имеет три уровня, мимик выбира
     assert.deepEqual(intelligenceLevels, { STATIC: 0, MOBILE: 1, SMART: 2 });
     for (const intelligence of ["STATIC", "MOBILE", "SMART"]) {
         const fields = behaviorFields(intelligence);
-        assert.deepEqual(fields, { kind: "MONSTER", intelligence });
+        assert.deepEqual(fields, { kind: "MONSTER", intelligence, radius: intelligence === "STATIC" ? 0 : 3 });
         assert.equal(behaviorOf(fields), intelligence);
     }
-    assert.deepEqual(behaviorFields("MIMIC"), { kind: "MIMIC", intelligence: "STATIC" });
+    assert.deepEqual(behaviorFields("MIMIC"), { kind: "MIMIC", intelligence: "STATIC", radius: 0 });
     assert.equal(behaviorOf(mimic), "MIMIC");
     for (const intelligence of ["MOBILE", "SMART"]) {
         const stale = { ...mimic, intelligence };
@@ -58,7 +62,7 @@ test("интеллект имеет три уровня, мимик выбира
 });
 
 test("действие не требует названия, краткое описание необязательно и ограничено 150 символами", () => {
-    assert.deepEqual(newAction([]), { effect: "DAMAGE", description: "", value: 1, speed: 1 });
+    assert.deepEqual(newAction([]), { effect: "DAMAGE", description: "", value: 1, speed: 1, weight: 1 });
     const description = "Я".repeat(150);
     const draft = normalizeDraft({ ...mimic, attacks: [
         { ...hit, description: "   " }, { ...block, description: "  " + description + "  " },
@@ -183,5 +187,53 @@ test("раздел монстров в меню и прямая ссылка н�
         const pages = pagesFor(role);
         assert.equal(pages.some(page => page.path === "/monsters"), role === "ADMIN");
         assert.equal(destination(path, pages), role === "ADMIN" ? path : pages[0].path);
+    }
+});
+
+test("подвижному и умному нужен радиус 1–20, мимик и статичный остаются на месте", () => {
+    const monster = normalizeDraft({ ...initialDraft({ mode: "create" }), name: "Страж" });
+    for (const behavior of ["MOBILE", "SMART"]) {
+        for (const radius of [1, 8, 20]) {
+            const draft = { ...monster, ...behaviorFields(behavior, radius) };
+            assert.equal(normalizeDraft(draft).radius, radius);
+            assert.deepEqual(validateDraft(draft), {});
+        }
+        for (const radius of [0, -1, 21, 1.5, NaN, "1", true, null, undefined]) {
+            assert.ok(validateDraft({ ...monster, ...behaviorFields(behavior), radius }).radius);
+        }
+    }
+    for (const behavior of ["STATIC", "MIMIC"]) {
+        assert.equal(behaviorFields(behavior, 11).radius, 0);
+        const draft = { ...mimic, ...behaviorFields(behavior), radius: 11 };
+        assert.equal(normalizeDraft(draft).radius, 0);
+        assert.ok(validateDraft(draft).radius);
+    }
+    const original = readMonster({ ...mimic, ...monster, ...behaviorFields("SMART", 20),
+        drop_item_name: null, drop_item_available: false });
+    assert.equal(initialDraft({ mode: "copy", monster: original }).radius, 20);
+});
+
+test("шансы зависят от отношения весов и пересчитываются при добавлении действия", () => {
+    assert.deepEqual(actionChances([]), []);
+    assert.deepEqual(actionChances([hit]), [100]);
+    assert.deepEqual(actionChances([hit, block]), [75, 25]);
+    assert.deepEqual(actionChances([{ weight: 75 }, { weight: 25 }]), [75, 25]);
+    assert.deepEqual(actionChances([hit, block, newAction([hit, block])]), [60, 20, 20]);
+    assert.deepEqual(actionChances([block, block, block]).map(chanceLabel), ["33,33%", "33,33%", "33,33%"]);
+    assert.equal(chanceLabel(0), "0%");
+    assert.equal(chanceLabel(NaN), "—");
+    assert.equal(chanceLabel(0.001), "<0,01%");
+});
+
+test("некорректный вес подсвечивает своё действие, в запрос уходят только целые веса", () => {
+    const attacks = [{ ...hit, chance: 80 }, { ...block, weight: 100 }];
+    const draft = normalizeDraft({ ...mimic, attacks });
+    assert.deepEqual(draft.attacks, [hit, { ...block, weight: 100 }]);
+    assert.deepEqual(validateDraft(draft), {});
+    for (const weight of [0, 101, -5, 1.1, NaN, true, null, undefined, "1"]) {
+        const invalid = [hit, { ...block, weight }];
+        assert.ok(validateDraft({ ...draft, attacks: invalid }).attacks_1_weight);
+        assert.deepEqual(actionChances(invalid), []);
+        assert.throws(() => readMonster({ ...mimic, attacks: invalid }));
     }
 });

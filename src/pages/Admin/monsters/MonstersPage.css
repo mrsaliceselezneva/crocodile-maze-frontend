@@ -55,7 +55,8 @@
     gap: 8px;
 }
 .monster-identity { grid-template-columns: minmax(0, 1fr) 186px; }
-.monster-stats { grid-template-columns: repeat(3, minmax(0, 100px)); gap: 12px; }
+.monster-stats { grid-template-columns: repeat(4, minmax(0, 100px)); gap: 12px; }
+.monster-stats + .monster-hint { margin-top: -5px; }
 .monster-fields .monster-intelligence {
     min-width: 36px;
     justify-content: center;
@@ -80,31 +81,49 @@
 .monster-drop .monster-hint { grid-column: 1 / -1; margin: 0; }
 .monster-actions { padding-top: 4px; }
 .monster-action {
-    grid-template-columns: minmax(142px, 1fr) 68px 84px minmax(0, 1fr) 32px;
+    grid-template-columns: minmax(142px, 1fr) 68px 84px 66px 32px;
+    grid-template-areas: "effect value speed weight trash" "description description description chance chance";
     gap: 6px;
-    margin-top: 6px;
+    margin-top: 9px;
 }
-.monster-action .maze-button { width: 32px; padding: 0; margin-top: 24px; }
+.monster-action .maze-field:nth-of-type(1) { grid-area: effect; }
+.monster-action .maze-field:nth-of-type(2) { grid-area: value; }
+.monster-action .maze-field:nth-of-type(3) { grid-area: speed; }
+.monster-action .maze-field:nth-of-type(4) { grid-area: weight; }
+.monster-action .maze-field:nth-of-type(5) { grid-area: description; }
+.monster-action .maze-field:nth-of-type(5) label { position: absolute; clip-path: inset(50%); }
+.monster-action .maze-button { grid-area: trash; width: 32px; padding: 0; margin-top: 24px; }
+.monster-chance {
+    grid-area: chance;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    align-self: center;
+    gap: 0 5px;
+    font-size: 13px;
+    color: #c4c9bf;
+    font-variant-numeric: tabular-nums;
+}
+.monster-chance b { color: #f3cd85; font-size: 14px; }
 .monster-action :is(.maze-select > button, .maze-input) { gap: 2px; padding-inline: 7px; }
 .monster-action .maze-select > button > svg { font-size: 15px; }
 .monster-action .maze-select > button > span { display: block; text-align: left; }
 .monster-action .monster-time { margin-right: 4px; }
 .monster-action .maze-field label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.monster-action + .monster-action label { position: absolute; clip-path: inset(50%); }
-.monster-action + .monster-action .maze-button { margin-top: 0; }
+.monster-action + .monster-action { padding-top: 8px; border-top: 1px solid #414940; }
 .monster-action .maze-input::placeholder { color: #919b90; }
-@container monster-fields (max-width: 458px) {
-    .monster-action { grid-template-columns: minmax(0, 1fr) 86px 32px; }
-    .monster-action > :nth-child(4) { grid-row: 2; grid-column: 1; }
-    .monster-action > :nth-child(3) { grid-row: 2; grid-column: 2; }
-    .monster-action > :nth-child(4) label { position: absolute; clip-path: inset(50%); }
-    .monster-action > :nth-child(3) label { position: absolute; clip-path: inset(50%); }
-    .monster-action + .monster-action { padding-top: 8px; border-top: 1px solid #414940; }
-    .monster-action .maze-button { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+@container monster-fields (max-width: 425px) {
+    .monster-action {
+        grid-template-columns: 84px minmax(54px, 1fr) minmax(60px, 1fr) 32px;
+        grid-template-areas: "effect effect value trash" "speed weight chance chance"
+            "description description description description";
+    }
+    .monster-chance { align-self: end; padding-block: 8px; }
 }
 @container monster-fields (max-width: 354px) {
     .monster-identity { grid-template-columns: minmax(0, 1fr); }
-    .monster-stats { gap: 6px; }
+    .monster-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .monster-drop { padding: 8px; grid-template-columns: minmax(0, 1fr) 72px; }
     .monster-drop .maze-button { gap: 4px; padding-inline: 6px; }
     .monster-drop .maze-button svg:first-child { display: none; }
