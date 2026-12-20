@@ -65,6 +65,10 @@ export default function UsersPage({ user, requests }: Props) {
                 <div className="users-toolbar">
                     {users && (
                         <div className="users-filters" role="group" aria-label={text.toolbar}>
+                            <button type="button" className="maze-button maze-button--primary users-create"
+                                onClick={() => open({ action: "create" })}>
+                                <Icon name="plus" />{text.add}
+                            </button>
                             <Select label={text.columns.role} value={filter.role} options={roles}
                                 onChange={role => update({ role })} />
                             {canReset && (
@@ -76,11 +80,6 @@ export default function UsersPage({ user, requests }: Props) {
                     <Pagination page={page} pages={pages} total={users ? data?.count : requests.count}
                         onPage={changePage} size={users ? filter.size : undefined}
                         onSize={size => list.changePage(1, size)} />
-                    {users && (
-                        <button type="button" className="maze-button maze-button--primary users-create" onClick={() => open({ action: "create" })}>
-                            <Icon name="plus" />{text.action.create}
-                        </button>
-                    )}
                 </div>
                 {query.error && !searching && (
                     <p className="requests__error maze-error" role="alert">

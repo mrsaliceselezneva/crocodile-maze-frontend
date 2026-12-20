@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { Button, Spin } from "antd";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { common, errors } from "@/i18n";
 import { useSession } from "@/auth/useSession";
@@ -13,7 +12,7 @@ const LoginPage = lazy(() => import("@/pages/LoginPage/LoginPage"));
 function Loading() {
     return (
         <CardScene>
-            <div className="session-message" role="status"><Spin /> {common.loading}</div>
+            <div className="session-message" role="status"><span className="auth-spinner" aria-hidden="true" /> {common.loading}</div>
         </CardScene>
     );
 }
@@ -47,9 +46,9 @@ function SessionRoutes() {
                 <div className="session-message">
                     <h1>{errors.sessionCheck}</h1>
                     <p role="alert">{session.error.message}</p>
-                    <Button type="primary" onClick={() => session.refetch()}>
+                    <button type="button" className="auth-button" onClick={() => session.refetch()}>
                         {common.retry}
-                    </Button>
+                    </button>
                 </div>
             </CardScene>
         );

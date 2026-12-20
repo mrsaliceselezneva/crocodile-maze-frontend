@@ -60,3 +60,45 @@ a:hover {
 .session-message p {
     color: var(--color-text-muted);
 }
+
+.auth-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 15px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--color-on-primary);
+    background-color: var(--color-primary);
+    box-shadow: 0 2px 0 rgb(247 71 17 / 25%);
+    font: 650 14px var(--sans);
+    cursor: pointer;
+    transition: background-color .2s;
+}
+
+.auth-button:enabled:hover { background-color: var(--color-primary-hover); }
+.auth-button:enabled:active { background-color: var(--color-primary-active); }
+.auth-button:disabled { opacity: .7; cursor: wait; }
+
+.auth-spinner {
+    width: 1em;
+    height: 1em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+
+.session-message .auth-spinner {
+    font-size: 20px;
+    color: var(--color-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .auth-spinner { animation: auth-spin .8s linear infinite; }
+}
+
+@keyframes auth-spin {
+    to { transform: rotate(360deg); }
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { auth, dictionaries } from "../src/i18n/index.ts";
-import { passwordHint, passwordRules, textRules, validatePassword, validateText, passwordTooShort, textTooLong } from "../src/auth/validation.ts";
+import { passwordHint, passwordTooShort, textTooLong, validateAuthField, validatePassword, validateText } from "../src/auth/validation.ts";
 
 function messageKeys(group, prefix = "") {
     return Object.entries(group).flatMap(([key, value]) => {
@@ -21,19 +21,19 @@ test("все языки содержат одинаковые ключи и па
 });
 
 test("подсказки и ошибки используют лимиты из правил формы", () => {
-    const minRule = passwordRules.find(rule => rule.min);
-    const maxRule = textRules(auth.validation.usernameRequired).find(rule => rule.max);
+    assert.equal(validatePassword("a".repeat(7)), passwordTooShort);
+    assert.equal(validatePassword("a".repeat(8)), undefined);
     for (const [message, limit] of [
-        [passwordHint, minRule.min],
-        [minRule.message, minRule.min],
-        [maxRule.message, maxRule.max],
+        [passwordHint, 8],
+        [passwordTooShort, 8],
+        [textTooLong, 150],
     ]) {
         assert.ok(message.includes(String(limit)));
         assert.doesNotMatch(message, /\{\w+\}/);
     }
 });
 
-test("диалог пользователя сохраняет ограничения и переводы ошибок полей", () => {
+test("формы авторизации и диалог пользователя сохраняют ограничения и переводы ошибок полей", () => {
     const { validation } = auth;
     assert.equal(validateText("  ", validation.firstNameRequired), validation.firstNameRequired);
     assert.equal(validateText(" " + "x".repeat(150), validation.firstNameRequired), undefined);
@@ -43,4 +43,17 @@ test("диалог пользователя сохраняет ограниче�
     assert.equal(validatePassword("abc defg"), validation.passwordCharacters);
     assert.equal(validatePassword("12345678"), validation.passwordNumeric);
     assert.equal(validatePassword("a9!@#$%_-"), undefined);
+});
+
+test("правила нового пароля действуют только при регистрации", () => {
+    const { validation } = auth;
+    for (const form of ["register", "login"]) {
+        assert.equal(validateAuthField("username", "   ", form), validation.usernameRequired);
+        assert.equal(validateAuthField("password", "", form), validation.passwordRequired);
+        assert.equal(validateAuthField("password", "old", form), form === "login" ? undefined : passwordTooShort);
+    }
+    assert.equal(validateAuthField("first_name", "  ", "register"), validation.firstNameRequired);
+    assert.equal(validateAuthField("last_name", "  ", "register"), validation.lastNameRequired);
+    assert.equal(validateAuthField("password", "12345678", "login"), undefined);
+    assert.equal(validateAuthField("password", "12345678", "register"), validation.passwordNumeric);
 });

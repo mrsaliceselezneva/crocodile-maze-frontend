@@ -36,27 +36,6 @@
     padding-right: 46px;
 }
 
-.user-dialog__eye {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: 42px;
-    padding: 0;
-    border: 0;
-    border-radius: 9px;
-    cursor: pointer;
-    background: url("@/assets/auth/pupil.svg") center no-repeat, url("@/assets/auth/eye.svg") center no-repeat;
-}
-
-.user-dialog__eye[data-visible="true"]::after {
-    content: "";
-    display: block;
-    margin: auto;
-    width: 26px;
-    height: 2px;
-    background: #adb8ab;
-    transform: rotate(-40deg);
-}
-
 .user-dialog small:not(.maze-error) {
     color: var(--color-text-muted);
     font-size: 13px;

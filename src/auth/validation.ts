@@ -1,3 +1,4 @@
+import type { RegistrationFields } from "../api/auth.ts";
 import { auth } from "../i18n/index.ts";
 
 const minPasswordLength = 8;
@@ -8,17 +9,6 @@ export const passwordHint = auth.passwordHint.replace("{min}", String(minPasswor
 export const passwordTooShort = validation.passwordTooShort.replace("{min}", String(minPasswordLength));
 export const textTooLong = validation.textTooLong.replace("{max}", String(maxTextLength));
 
-export const textRules = (message: string) => [
-    { required: true, whitespace: true, message },
-    { max: maxTextLength, message: textTooLong, transform: (value: string) => value?.trim() },
-];
-
-export const passwordRules = [
-    { min: minPasswordLength, message: passwordTooShort },
-    { pattern: /^[A-Za-z0-9!@#$%_-]+$/, message: validation.passwordCharacters },
-    { pattern: /[^0-9]/, message: validation.passwordNumeric },
-];
-
 export function validateText(value: string, requiredMessage: string) {
     const trimmed = value.trim();
     if (!trimmed) return requiredMessage;
@@ -27,5 +17,19 @@ export function validateText(value: string, requiredMessage: string) {
 
 export function validatePassword(value: string) {
     if (!value) return validation.passwordRequired;
-    return passwordRules.find(rule => rule.pattern ? !rule.pattern.test(value) : value.length < rule.min)?.message;
+    if (value.length < minPasswordLength) return passwordTooShort;
+    if (!/^[A-Za-z0-9!@#$%_-]+$/.test(value)) return validation.passwordCharacters;
+    if (/^\d+$/.test(value)) return validation.passwordNumeric;
+}
+
+const required = {
+    first_name: validation.firstNameRequired,
+    last_name: validation.lastNameRequired,
+    username: validation.usernameRequired,
+};
+
+export function validateAuthField(name: keyof RegistrationFields, value: string, form: "login" | "register") {
+    if (name !== "password") return validateText(value, required[name]);
+    if (form === "register") return validatePassword(value);
+    return value ? undefined : validation.passwordRequired;
 }

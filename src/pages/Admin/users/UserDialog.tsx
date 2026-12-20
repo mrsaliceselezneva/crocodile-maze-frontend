@@ -4,6 +4,7 @@ import { AdminApiError, adminRequest } from "@/api/admin";
 import { acceptRejectedRegistration, type RegistrationFields } from "@/api/auth";
 import { sessionQuery, withAdminAccess } from "@/auth/session";
 import { passwordHint, validatePassword, validateText } from "@/auth/validation";
+import PasswordToggle from "@/components/Controls/PasswordToggle";
 import Dialog from "@/components/Controls/Dialog";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, auth, errors, adminUsers as text } from "@/i18n";
@@ -146,12 +147,8 @@ export default function UserDialog({ adminId, dialog: { action, row }, onClose, 
                         }}
                     />
                     {secret && (
-                        <button
-                            type="button" className="user-dialog__eye" disabled={save.isPending}
-                            aria-label={visible === name ? text.hidePassword : text.showPassword}
-                            aria-controls={id} data-visible={visible === name}
-                            onClick={() => setVisible(visible === name ? undefined : name)}
-                        />
+                        <PasswordToggle inputId={id} visible={visible === name} disabled={save.isPending}
+                            onToggle={() => setVisible(visible === name ? undefined : name)} />
                     )}
                 </div>
                 {(issues[name] || hint) && (
