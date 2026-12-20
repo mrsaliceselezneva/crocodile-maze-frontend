@@ -13,6 +13,7 @@ import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
 import "./RegistrationRequests.css";
 
+const InventoryPage = lazy(() => import("../Inventory/InventoryPage"));
 const AdminLayout = lazy(() => import("../Admin/AdminLayout"));
 
 type Props = {
@@ -84,7 +85,8 @@ function useNavigation() {
 export default function AccountPage({ page, user, onLogout, checking, onCheck }: Props) {
     const guest = user.role === "GUEST";
     const users = user.role === "ADMIN" && page.icon === "users";
-    const items = user.role === "ADMIN" && page.icon === "bag";
+    const items = user.role === "ADMIN" && page.icon === "catalog";
+    const backpack = page.path === "/backpack";
     const requests = useRegistrationRequests(user, users);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
@@ -118,8 +120,12 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            <main className={users || items ? "account__requests" : "account__stage"} inert={overlayOpen}>
-                {users || items ? (
+            <main className={backpack ? "account__inventory" : users || items ? "account__requests" : "account__stage"} inert={overlayOpen}>
+                {backpack ? (
+                    <Suspense fallback={<p role="status">{common.loading}</p>}>
+                        <InventoryPage key={user.id} userId={user.id} />
+                    </Suspense>
+                ) : users || items ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         <AdminLayout key={user.id} user={user} requests={users ? requests : undefined} />
                     </Suspense>

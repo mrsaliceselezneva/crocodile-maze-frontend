@@ -48,8 +48,8 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
                         data-front={path === front.path || undefined}
                         onClick={onSelect}
                     >
-                        {icon === "home"
-                            ? <span className="account-icon account-icon--home"><Icon name="home" /></span>
+                        {icon === "home" || icon === "catalog"
+                            ? <span className="account-icon account-icon--line"><Icon name={icon === "home" ? icon : "archive"} /></span>
                             : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                         <span className="section-link__title">{title}</span>
                         {expanded && icon === "users" && badge}

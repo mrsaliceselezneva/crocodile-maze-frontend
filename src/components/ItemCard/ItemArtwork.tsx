@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { GameItem } from "./item";
+import StarterArt from "./StarterArt";
 import "./ItemCard.css";
 
-type Props = { item: Pick<GameItem, "category" | "image" | "size"> };
+type Props = { item: Pick<GameItem, "category" | "image" | "size" | "illustration"> };
 
 function Illustration({ category, size }: Props["item"]) {
     switch (category === "WEAPON" && size === "SMALL" ? "DAGGER" : category) {
@@ -93,6 +94,7 @@ function Illustration({ category, size }: Props["item"]) {
 
 export default function ItemArtwork({ item }: Props) {
     const [failed, setFailed] = useState<string | null>(null);
+    if (item.illustration && !item.image) return <StarterArt name={item.illustration} />;
     if (item.image && failed !== item.image) {
         return <img className="item-art" src={item.image} alt="" loading="lazy" onError={() => setFailed(item.image)} />;
     }

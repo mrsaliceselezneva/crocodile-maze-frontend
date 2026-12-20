@@ -34,13 +34,16 @@ type MarkProps = {
     double: boolean;
 };
 
-function Mark({ kind, label, double }: MarkProps) {
+export function Symbols({ kind, double }: Pick<MarkProps, "kind" | "double">) {
     const Icon = kind === "size" ? Pocket : Hourglass;
+    return <><Icon />{double && <Icon />}</>;
+}
+
+function Mark({ kind, label, double }: MarkProps) {
     return (
         <button type="button" className={`item-card__${kind}`} aria-label={label}
             onClick={event => event.currentTarget.focus({ preventScroll: true })}>
-            <Icon />
-            {double && <Icon />}
+            <Symbols kind={kind} double={double} />
         </button>
     );
 }

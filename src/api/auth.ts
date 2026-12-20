@@ -42,13 +42,13 @@ export class FieldErrors extends Error {
     }
 }
 
-type RequestOptions = RequestInit & { allowMissing?: boolean; query?: URLSearchParams; scope?: "auth" | "admin" };
+type RequestOptions = RequestInit & { allowMissing?: boolean; query?: URLSearchParams; scope?: "auth" | "admin" | "inventory" };
 
 async function request(path: string, { allowMissing, signal, query, scope = "auth", ...options }: RequestOptions = {}) {
     const timeout = AbortSignal.timeout(15000);
     let response: Response;
     try {
-        response = await fetch(`/api/${scope}/${path}/${query ? `?${query}` : ""}`, {
+        response = await fetch(`/api/${scope}/${path ? path + "/" : ""}${query ? `?${query}` : ""}`, {
             cache: "no-store",
             signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
             ...options,

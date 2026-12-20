@@ -10,9 +10,30 @@ export type GameItem = {
     category: Category | "";
     rarity: Rarity;
     image: string | null;
+    illustration?: string | null;
     size: keyof typeof text.sizes;
     action_type: keyof typeof text.actionTypes;
     damage: number | null;
     defense: number | null;
     effects: ItemEffect[];
 };
+
+export const codePattern = /^[a-zA-Z0-9_-]{1,64}$/;
+const maxNumber = 2_147_483_647;
+
+export function validStat(value: number | null) {
+    return value !== null && Number.isInteger(value) && value >= 1 && value <= maxNumber;
+}
+
+export function validateItemFields(item: GameItem) {
+    if (!item || typeof item.name !== "string"
+        || !item.name.trim() || typeof item.description !== "string"
+        || !Object.keys(text.sizes).includes(item.size) || !Object.keys(text.actionTypes).includes(item.action_type)
+        || (item.category === "WEAPON" ? !validStat(item.damage) : item.damage !== null)
+        || (item.category === "ARMOR" ? !validStat(item.defense) : item.defense !== null)
+        || (item.image !== null && typeof item.image !== "string")
+        || !Array.isArray(item.effects) || item.effects.some(effect =>
+            !effect || typeof effect.code !== "string" || !codePattern.test(effect.code) || !Number.isFinite(effect.value))) {
+        throw new Error(text.invalidResponse);
+    }
+}

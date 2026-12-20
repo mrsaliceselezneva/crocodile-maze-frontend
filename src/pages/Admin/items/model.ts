@@ -1,3 +1,4 @@
+import { codePattern, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
 
@@ -13,7 +14,6 @@ export type Filters = {
     archived?: boolean;
 };
 export const initialFilters: Filters = { page: 1, size: 12, search: "" };
-export const codePattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export function listParams(filter: Filters) {
     const params = new URLSearchParams({ page: String(filter.page), page_size: String(filter.size), ordering: "-id" });
@@ -24,22 +24,9 @@ export function listParams(filter: Filters) {
     return params;
 }
 
-const maxNumber = 2_147_483_647;
-
-function validStat(value: number | null) {
-    return value !== null && Number.isInteger(value) && value >= 1 && value <= maxNumber;
-}
-
 export function readItem(item: Item): Item {
-    if (!item || !Number.isSafeInteger(item.id) || item.id < 1 || typeof item.name !== "string"
-        || !item.name.trim() || typeof item.description !== "string"
-        || typeof item.is_archived !== "boolean"
-        || !Object.keys(text.sizes).includes(item.size) || !Object.keys(text.actionTypes).includes(item.action_type)
-        || (item.category === "WEAPON" ? !validStat(item.damage) : item.damage !== null)
-        || (item.category === "ARMOR" ? !validStat(item.defense) : item.defense !== null)
-        || (item.image !== null && typeof item.image !== "string")
-        || !Array.isArray(item.effects) || item.effects.some(effect =>
-            !effect || typeof effect.code !== "string" || !codePattern.test(effect.code) || !Number.isFinite(effect.value))) {
+    validateItemFields(item);
+    if (!Number.isSafeInteger(item.id) || item.id < 1 || typeof item.is_archived !== "boolean") {
         throw new Error(text.invalidResponse);
     }
     const legacy = ["KEY", "OTHER"].includes(item.category);

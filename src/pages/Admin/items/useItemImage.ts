@@ -1,28 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useItemPicture } from "@/components/ItemCard/useItemPicture";
+import { useQueryClient } from "@tanstack/react-query";
 import { adminImage } from "@/api/admin";
 import type { Item } from "./model";
 
 export function useStoredImage(userId: number, item?: Item) {
     const client = useQueryClient();
-    const [url, setUrl] = useState<string | null>(null);
-    const query = useQuery({
-        queryKey: ["admin-item-image", userId, item?.id, item?.updated_at],
-        enabled: !!item?.image,
-        queryFn: ({ signal }) => adminImage(client, userId, `items/${item?.id}/image`, signal),
-        networkMode: "always",
-        staleTime: Infinity,
-        gcTime: 15_000,
-        retry: false,
-    });
-    useEffect(() => {
-        if (!query.data) return;
-        const preview = URL.createObjectURL(query.data);
-        setUrl(preview);
-        return () => URL.revokeObjectURL(preview);
-    }, [query.data]);
-
-    return { ...query, url: query.data ? url : null };
+    return useItemPicture(["admin-item-image", userId, item?.id, item?.updated_at], !!item?.image,
+        signal => adminImage(client, userId, `items/${item?.id}/image`, signal));
 }
 
 export function useItemImage(userId: number, item?: Item) {

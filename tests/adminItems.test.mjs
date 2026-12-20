@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { codePattern } from "../src/components/ItemCard/item.ts";
 import { items } from "../src/i18n/index.ts";
 import {
-    categoryDefaults, codePattern, imageRequest, initialDraft, listParams, normalizeDraft, readItem, templateRequest, validateDraft,
+    categoryDefaults, imageRequest, initialDraft, listParams, normalizeDraft, readItem, templateRequest, validateDraft,
 } from "../src/pages/Admin/items/model.ts";
 
 const item = {
