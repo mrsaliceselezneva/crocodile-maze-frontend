@@ -43,9 +43,9 @@ export function readItemFilter(params: URLSearchParams): ItemFilter {
 export function readMonsterFilter(params: URLSearchParams): MonsterFilter {
     const sort = params.get("sort") ?? "";
     return {
-        ...readPage(params, 300),
-        kind: choice(monsters.kinds, params.get("kind")),
-        intelligence: choice(monsters.intelligence, params.get("intelligence")),
+        ...readPage(params, 300, initialFilters.size),
+        kind: params.get("kind") === "MIMIC" ? "MIMIC" : undefined,
+        intelligence: params.get("kind") === "MIMIC" ? undefined : choice(monsters.intelligence, params.get("intelligence")),
         archived: params.get("archived") === "1",
         sort: choice(monsters.columns, sort.replace(/^-/, "")),
         descending: sort.startsWith("-"),
@@ -71,6 +71,7 @@ export function listUrl(filter: ItemFilter | MonsterFilter | UserFilter | Regist
         params.set("sort", filter.order);
         params.set("order", filter.descending ? "desc" : "asc");
     } else if ("sort" in filter) {
+        defaultSize = initialFilters.size;
         if (filter.kind) params.set("kind", filter.kind);
         if (filter.intelligence) params.set("intelligence", filter.intelligence);
         if (filter.archived) params.set("archived", "1");

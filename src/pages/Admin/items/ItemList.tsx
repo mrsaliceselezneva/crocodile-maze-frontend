@@ -25,9 +25,5 @@ function CatalogCard(props: CardProps) {
 }
 
 export default function ItemList({ items, ...actions }: Props) {
-    return (
-        <div className="item-grid">
-            {items.map(item => <CatalogCard key={item.id} item={item} {...actions} />)}
-        </div>
-    );
+    return items.map(item => <CatalogCard key={item.id} item={item} {...actions} />);
 }

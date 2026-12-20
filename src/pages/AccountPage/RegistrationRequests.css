@@ -21,7 +21,7 @@
 
 .requests__tools {
     display: grid;
-    grid-template-columns: 1fr clamp(245px, 34%, 440px) auto;
+    grid-template-columns: 1fr minmax(0, 224px) auto;
     align-items: center;
     gap: 12px;
 }
@@ -178,7 +178,12 @@
 
 @media (max-width: 540px) {
     .requests__tools {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) 46px;
+    }
+
+    .requests__tools .maze-search {
+        justify-self: end;
+        width: min(100%, 224px);
     }
 
     .requests__tabs {

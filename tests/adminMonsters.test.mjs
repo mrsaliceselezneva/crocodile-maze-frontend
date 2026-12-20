@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { behaviorFields, behaviorOf, intelligenceLevels } from "../src/components/MonsterCard/monster.ts";
 import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 import { listUrl, readMonsterFilter } from "../src/pages/Admin/listFilters.ts";
 import {
-    initialDraft, listParams, normalizeDraft, readMonster, validateDraft,
+    initialDraft, listParams, newAction, normalizeDraft, readMonster, validateDraft,
 } from "../src/pages/Admin/monsters/model.ts";
 
-const hit = { name: "Укус", effect: "DAMAGE", value: 4, speed: 2 };
-const block = { name: "Блок", effect: "DEFENSE", value: 2, speed: 5 };
+const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2 };
+const block = { description: "", effect: "DEFENSE", value: 2, speed: 1 };
 const mimic = {
     id: 8, name: "Сундук", description: "Хранит ключ", image: null, is_active: true, is_archived: false,
     updated_at: "2026-12-20T12:00:00Z", kind: "MIMIC", intelligence: "STATIC", health: 9, defense: 0,
@@ -39,18 +40,60 @@ test("здоровье и монеты положительные, базова�
     assert.ok(errors.health && errors.coins);
 });
 
-test("нужна хотя бы одна атака с уроном, ошибки отмечаются у конкретного действия", () => {
-    const draft = normalizeDraft(mimic);
-    for (const attacks of [[], [block]]) assert.ok(validateDraft({ ...draft, attacks }).attacks);
-    for (const field of ["value", "speed"]) {
-        for (const value of [0, -1, 1.5, NaN, 2_147_483_648]) {
-            const attacks = [block, { ...hit, [field]: value }];
-            assert.ok(validateDraft({ ...draft, attacks })["attacks_1_" + field]);
-        }
+test("интеллект имеет три уровня, мимик выбирается отдельно от статичного монстра", () => {
+    assert.deepEqual(intelligenceLevels, { STATIC: 0, MOBILE: 1, SMART: 2 });
+    for (const intelligence of ["STATIC", "MOBILE", "SMART"]) {
+        const fields = behaviorFields(intelligence);
+        assert.deepEqual(fields, { kind: "MONSTER", intelligence });
+        assert.equal(behaviorOf(fields), intelligence);
     }
-    const attacks = [hit, { ...block, name: "   ", effect: "UNKNOWN" }];
-    const errors = validateDraft(normalizeDraft({ ...mimic, attacks }));
-    assert.ok(errors.attacks_1_name && errors.attacks_1_effect);
+    assert.deepEqual(behaviorFields("MIMIC"), { kind: "MIMIC", intelligence: "STATIC" });
+    assert.equal(behaviorOf(mimic), "MIMIC");
+    for (const intelligence of ["MOBILE", "SMART"]) {
+        const stale = { ...mimic, intelligence };
+        assert.equal(normalizeDraft(stale).intelligence, "STATIC");
+        assert.ok(validateDraft(stale).intelligence);
+        assert.throws(() => readMonster(stale));
+    }
+});
+
+test("действие не требует названия, краткое описание необязательно и ограничено 150 символами", () => {
+    assert.deepEqual(newAction([]), { effect: "DAMAGE", description: "", value: 1, speed: 1 });
+    const description = "Я".repeat(150);
+    const draft = normalizeDraft({ ...mimic, attacks: [
+        { ...hit, description: "   " }, { ...block, description: "  " + description + "  " },
+    ] });
+    assert.deepEqual(draft.attacks, [{ ...hit, description: "" }, { ...block, description }]);
+    assert.deepEqual(validateDraft(draft), {});
+    assert.ok(validateDraft({ ...draft, attacks: [hit, { ...block, description: description + "!" }] })
+        .attacks_1_description);
+});
+
+test("урон, холод, огонь и яд подходят для атаки, лечение и защита только дополняют её", () => {
+    const draft = normalizeDraft(mimic);
+    const heal = { ...block, effect: "HEAL" };
+    for (const attacks of [[], [block], [heal], [block, heal]]) assert.ok(validateDraft({ ...draft, attacks }).attacks);
+    for (const effect of ["DAMAGE", "COLD_DAMAGE", "POISON", "FIRE"]) {
+        const attack = { ...hit, effect };
+        assert.deepEqual(validateDraft({ ...draft, attacks: [attack] }), {});
+        assert.deepEqual(validateDraft({ ...draft, attacks: [block, heal, attack] }), {});
+    }
+});
+
+test("скорость действия принимает только числа 1 и 2, ошибки отмечаются у конкретного действия", () => {
+    const draft = normalizeDraft(mimic);
+    for (const speed of [1, 2]) {
+        assert.deepEqual(validateDraft({ ...draft, attacks: [{ ...hit, speed }] }), {});
+    }
+    for (const speed of [0, -1, 1.5, 3, NaN, "1", "2", true, null, undefined]) {
+        const attacks = [block, { ...hit, speed }];
+        assert.ok(validateDraft({ ...draft, attacks }).attacks_1_speed);
+        assert.throws(() => readMonster({ ...mimic, attacks }));
+    }
+    for (const value of [0, -1, 1.5, NaN, 2_147_483_648]) {
+        assert.ok(validateDraft({ ...draft, attacks: [block, { ...hit, value }] }).attacks_1_value);
+    }
+    assert.ok(validateDraft({ ...draft, attacks: [hit, { ...block, effect: "UNKNOWN" }] }).attacks_1_effect);
 });
 
 test("мимику нужен предмет и целый шанс от 1 до 100 процентов", () => {
@@ -64,7 +107,7 @@ test("мимику нужен предмет и целый шанс от 1 до 
 
 test("при превращении мимика в обычного монстра сбрасывается только добыча", () => {
     const values = initialDraft({ mode: "edit", monster: readMonster(mimic) });
-    const draft = normalizeDraft({ ...values, kind: "MONSTER" });
+    const draft = normalizeDraft({ ...values, ...behaviorFields("STATIC") });
     assert.deepEqual(draft, { ...normalizeDraft(mimic), kind: "MONSTER", drop_item_id: null, drop_chance: 0 });
     assert.deepEqual(validateDraft(draft), {});
 });
@@ -92,21 +135,34 @@ test("недоступный предмет остаётся в старой с�
 test("каталог отклоняет неполные ответы и предмет у обычного монстра", () => {
     for (const patch of [
         { id: 0 }, { kind: "MONSTER" }, { intelligence: "UNKNOWN" }, { drop_item_name: null },
-        { attacks: [null] }, { attacks: [{ ...hit, speed: 0 }] }, { coins: 0 }, { is_archived: 1 },
+        { attacks: [null] }, { attacks: [{ ...hit, description: null }] }, { coins: 0 }, { is_archived: 1 },
     ]) assert.throws(() => readMonster({ ...mimic, ...patch }));
 });
 
-test("ссылка на архив монстров сохраняет тип, интеллект, поиск, страницу и сортировку", () => {
+test("ссылка на архив мимиков игнорирует старый интеллект и сохраняет поиск, страницу и сортировку", () => {
     const filter = {
-        archived: true, kind: "MIMIC", intelligence: "SMART", search: "  Сундук & лёд  ",
+        archived: true, kind: "MIMIC", intelligence: undefined, search: "  Сундук & лёд  ",
         page: 3, size: 25, sort: "health", descending: true,
     };
-    const restored = readMonsterFilter(new URLSearchParams(listUrl(filter).toString()));
+    const url = listUrl(filter);
+    url.set("intelligence", "SMART");
+    const restored = readMonsterFilter(url);
     assert.deepEqual(restored, filter);
+    assert.equal(listUrl(restored).has("intelligence"), false);
+    assert.equal(listParams({ ...filter, intelligence: "STATIC" }).has("intelligence"), false);
     assert.deepEqual(Object.fromEntries(listParams(restored)), {
-        is_archived: "true", kind: "MIMIC", intelligence: "SMART", search: "Сундук & лёд",
+        is_archived: "true", kind: "MIMIC", search: "Сундук & лёд",
         page: "3", page_size: "25", ordering: "-health",
     });
+});
+
+test("фильтр интеллекта запрашивает обычных монстров и исключает мимиков даже для STATIC", () => {
+    for (const intelligence of ["STATIC", "MOBILE", "SMART"]) {
+        const filter = readMonsterFilter(new URLSearchParams({ intelligence }));
+        assert.deepEqual(readMonsterFilter(listUrl(filter)), filter);
+        assert.equal(listParams(filter).get("intelligence"), intelligence);
+        assert.equal(listParams(filter).get("kind"), "MONSTER");
+    }
 });
 
 test("сортировка монстров работает в обе стороны, неизвестные фильтры не попадают в API", () => {
@@ -117,7 +173,7 @@ test("сортировка монстров работает в обе стор�
     }
     const invalid = new URLSearchParams("kind=constructor&intelligence=OTHER&sort=__proto__&archived=false&page=0&size=500");
     assert.deepEqual(Object.fromEntries(listParams(readMonsterFilter(invalid))), {
-        page: "1", page_size: "10", ordering: "-id",
+        page: "1", page_size: "12", ordering: "-id",
     });
 });
 

@@ -24,7 +24,7 @@
     },
     "requests": {
         "title": "Заявки на регистрацию",
-        "search": "Имя или ник на Codeforces",
+        "search": "Имя или ник",
         "refresh": "Обновить список",
         "tabs": {
             "APPROVED": "Пользователи",

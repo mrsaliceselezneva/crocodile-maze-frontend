@@ -8,7 +8,8 @@
 
 .item-create { flex: none; }
 .item-toolbar > .maze-select { width: 166px; }
-.item-toolbar > .maze-search { flex: 1 1 134px; max-width: 360px; }
+.item-toolbar > .maze-select > button { padding-inline: 9px; gap: 5px; }
+.item-toolbar > .maze-search { flex: 1 1 125px; max-width: 200px; }
 .item-navigation { display: contents; }
 
 .item-tools {
@@ -61,14 +62,19 @@
 .item-empty { text-align: center; }
 .admin-items .maze-error { margin-block: 12px; }
 
-@container items (max-width: 1010px) {
-    .item-toolbar > .maze-search {
-        order: -2;
-        flex-basis: calc(100% - 96px);
-        max-width: none;
+@container items (max-width: 1000px) {
+    .item-navigation {
+        display: flex;
+        align-items: center;
+        flex: 1 0 100%;
+        gap: 8px;
     }
+}
 
-    .item-tools { order: -1; }
+@container items (min-width: 501px) and (max-width: 638px) {
+    .item-toolbar > .maze-select { width: 154px; }
+    .item-navigation { flex: 1 0 auto; }
+    .item-navigation .requests__pages { gap: 4px; }
 }
 
 @container items (max-width: 500px) {
@@ -80,33 +86,22 @@
     .item-toolbar > .maze-select { width: 100%; }
 
     .item-toolbar > .maze-search {
-        order: 0;
+        justify-self: end;
+        width: 100%;
         grid-row: 1;
         grid-column: 2;
     }
 
     .item-navigation {
         grid-column: 1 / -1;
-        display: flex;
-        align-items: center;
-        gap: 8px;
+        flex-wrap: wrap;
     }
 }
 
 @container items (max-width: 400px) {
-    .item-navigation { display: contents; }
-    .item-tools {
-        grid-column: 2;
-        grid-row: 1;
-        justify-content: flex-end;
-    }
-
-    .item-toolbar > .maze-search {
-        grid-column: 1 / -1;
-        grid-row: 3;
-    }
-
-    .item-toolbar .requests__pages { grid-column: 1 / -1; }
+    .item-navigation { gap: 4px; }
+    .item-navigation .maze-page { min-width: 32px; }
+    .item-toolbar > .maze-search { padding-inline: 8px; gap: 6px; }
     .item-create { padding-inline: 8px; gap: 4px; }
     .item-toolbar > .maze-select > button { padding-inline: 6px; gap: 2px; font-size: 13px; }
     .item-toolbar > .maze-select svg { font-size: 14px; }

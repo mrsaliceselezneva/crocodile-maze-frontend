@@ -1,13 +1,12 @@
 import Icon from "@/components/Controls/Icon";
-import { monsters } from "@/i18n";
-import type { GameMonster } from "./monster";
+import { intelligenceLevels, type Behavior } from "./monster";
 
-export default function Intelligence({ value, accessible = false }: { value: GameMonster["intelligence"]; accessible?: boolean }) {
+export default function Intelligence({ value }: { value: Behavior }) {
+    if (value === "MIMIC") return <Icon name="chest" />;
     return (
-        <span className="monster-intelligence" role="img" aria-hidden={!accessible} aria-label={monsters.intelligence[value]}
-            title={monsters.intelligence[value]}>
-            <Icon name={value === "MOBILE" ? "minus" : "brain"} />
-            {value === "SMART" && <Icon name="brain" />}
+        <span className="monster-intelligence" aria-hidden="true">
+            <Icon name={intelligenceLevels[value] ? "brain" : "minus"} />
+            {intelligenceLevels[value] === 2 && <Icon name="brain" />}
         </span>
     );
 }

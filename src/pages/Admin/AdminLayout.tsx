@@ -11,18 +11,17 @@ const ItemsPage = lazy(() => import("./items/ItemsPage"));
 
 type Props = {
     user: User;
-    monsterHeading?: HTMLDivElement | null;
+    monsters: boolean;
     requests?: ReturnType<typeof useRegistrationRequests>;
 };
 
-export default function AdminLayout({ user, requests, monsterHeading }: Props) {
+export default function AdminLayout({ user, requests, monsters }: Props) {
     return (
         <ToastProvider>
             <div className="admin-content">
                 <Suspense fallback={<div className="admin-loading" role="status">{common.loading}</div>}>
                     {requests ? <UsersPage user={user} requests={requests} />
-                        : monsterHeading === undefined ? <ItemsPage user={user} />
-                        : monsterHeading && <MonstersPage user={user} heading={monsterHeading} />}
+                        : monsters ? <MonstersPage user={user} /> : <ItemsPage user={user} />}
                 </Suspense>
             </div>
         </ToastProvider>

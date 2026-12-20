@@ -15,7 +15,7 @@ function Pocket() {
     );
 }
 
-function Hourglass() {
+export function Hourglass() {
     return (
         <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path fill="#314849" stroke="#c5e0dc" strokeWidth="1.5"

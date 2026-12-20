@@ -18,10 +18,10 @@ export default function CatalogActions({ item, onEdit, onAction, busy, monster =
     const question = confirming === "remove" ? text.confirmRemove
         : confirming === "restore" ? text.confirmRestore : text.confirmArchive;
     return (
-        <div className={monster ? "monster-buttons" : "item-actions"}>
-            <button type="button" className={monster ? "maze-button monster-edit" : "maze-button maze-button--quiet maze-button--icon"}
+        <div className="item-actions">
+            <button type="button" className="maze-button maze-button--quiet maze-button--icon"
                 disabled={busy || item.is_archived} aria-label={`${text.edit} ${item.name}`} title={text.edit}
-                onClick={() => onEdit("edit")}><Icon name="edit" />{monster && <span>{text.edit}</span>}</button>
+                onClick={() => onEdit("edit")}><Icon name="edit" /></button>
             <button type="button" className="maze-button maze-button--quiet maze-button--icon"
                 disabled={busy} aria-label={`${text.copy} ${item.name}`} title={text.copy}
                 onClick={() => onEdit("copy")}><Icon name="copy" /></button>

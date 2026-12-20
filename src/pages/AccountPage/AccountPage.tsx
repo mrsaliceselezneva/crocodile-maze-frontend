@@ -86,7 +86,6 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const users = user.role === "ADMIN" && page.icon === "users";
     const items = user.role === "ADMIN" && page.icon === "bag";
     const monsters = user.role === "ADMIN" && page.icon === "monster";
-    const [heading, setHeading] = useState<HTMLDivElement | null>(null);
     const management = users || items || monsters;
     const requests = useRegistrationRequests(user, users);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
@@ -110,7 +109,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         pendingCount={count}
                     />
                 )}
-                {monsters ? <div ref={setHeading} className="monster-heading" inert={overlayOpen} /> : <h1>{page.title}</h1>}
+                <h1>{page.title}</h1>
                 <AccountMenu
                     key={user.id}
                     user={user}
@@ -125,7 +124,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 {management ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         <AdminLayout key={user.id} user={user} requests={users ? requests : undefined}
-                            monsterHeading={monsters ? heading : undefined} />
+                            monsters={monsters} />
                     </Suspense>
                 ) : (
                     <>

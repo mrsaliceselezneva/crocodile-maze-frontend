@@ -1,4 +1,4 @@
-import type { GameMonster } from "../../../components/MonsterCard/monster.ts";
+import { behaviorFields, behaviorOf, type Attack, type GameMonster } from "../../../components/MonsterCard/monster.ts";
 import { items, monsters as text } from "../../../i18n/index.ts";
 
 export type Monster = GameMonster & {
@@ -21,12 +21,21 @@ export type Filters = {
     descending: boolean;
 };
 
+export function newAction(attacks: Attack[]): Attack {
+    const effects = Object.keys(text.effects) as Attack["effect"][];
+    const effect = effects.find(code => !attacks.some(action => action.effect === code)) ?? "DAMAGE";
+    return { effect, description: "", value: 1, speed: 1 };
+}
+
 export function listParams(filter: Filters) {
     const ordering = filter.sort ? (filter.descending ? "-" : "") + filter.sort : "-id";
     const params = new URLSearchParams({ page: String(filter.page), page_size: String(filter.size), ordering });
     if (filter.search.trim()) params.set("search", filter.search.trim());
-    if (filter.kind) params.set("kind", filter.kind);
-    if (filter.intelligence) params.set("intelligence", filter.intelligence);
+    if (filter.kind === "MIMIC") params.set("kind", "MIMIC");
+    else if (filter.intelligence) {
+        params.set("kind", "MONSTER");
+        params.set("intelligence", filter.intelligence);
+    }
     if (filter.archived) params.set("is_archived", "true");
     return params;
 }
@@ -35,7 +44,7 @@ export function initialDraft(editor: Editor): GameMonster {
     if (editor.mode === "create") {
         return {
             name: "", description: "", kind: "MONSTER", intelligence: "MOBILE", health: 6, defense: 0, coins: 12,
-            attacks: [{ name: text.attack, effect: "DAMAGE", value: 3, speed: 1 }],
+            attacks: [{ ...newAction([]), value: 3 }],
             drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 50,
         };
     }
@@ -53,11 +62,11 @@ export function initialDraft(editor: Editor): GameMonster {
 }
 
 export function normalizeDraft(values: GameMonster): Draft {
-    const { name, description, kind, intelligence, health, defense, coins, attacks, drop_item_id, drop_chance } = values;
+    const { name, description, kind, health, defense, coins, attacks, drop_item_id, drop_chance } = values;
     return {
-        name: name.trim(), description: description.trim(), kind, intelligence, health, defense, coins,
+        name: name.trim(), description: description.trim(), ...behaviorFields(behaviorOf(values)), health, defense, coins,
         attacks: attacks.map(action => ({
-            name: action.name.trim(), effect: action.effect, value: action.value, speed: action.speed,
+            description: action.description.trim(), effect: action.effect, value: action.value, speed: action.speed,
         })),
         drop_item_id: kind === "MIMIC" ? drop_item_id : null,
         drop_chance: kind === "MIMIC" ? drop_chance : 0,
@@ -76,19 +85,18 @@ export function validateDraft(draft: Draft) {
     const errors: Record<string, string> = {};
     if (!draft.name) errors.name = items.required;
     else if (draft.name.length > 150) errors.name = items.maxName;
-    if (!Object.keys(text.kinds).includes(draft.kind)) errors.kind = items.required;
-    if (!Object.keys(text.intelligence).includes(draft.intelligence)) errors.intelligence = items.required;
+    if (!Object.keys(text.kinds).includes(draft.kind) || !Object.keys(text.intelligence).includes(draft.intelligence)
+        || (draft.kind === "MIMIC" && draft.intelligence !== "STATIC")) errors.intelligence = items.required;
     if (!validStat(draft.health)) errors.health = items.statRange;
     if (!validStat(draft.defense, 0)) errors.defense = text.defenseHint;
     if (!validStat(draft.coins)) errors.coins = items.statRange;
-    if (!draft.attacks.some(action => action.effect === "DAMAGE")) errors.attacks = text.missingAttack;
-    draft.attacks.forEach(({ name, value, speed, effect }, index) => {
+    if (!draft.attacks.some(action => ["DAMAGE", "COLD_DAMAGE", "POISON", "FIRE"].includes(action.effect))) errors.attacks = text.missingAttack;
+    draft.attacks.forEach(({ description, value, speed, effect }, index) => {
         const key = `attacks_${index}_`;
-        if (!name) errors[key + "name"] = items.required;
-        else if (name.length > 150) errors[key + "name"] = items.maxName;
+        if (description.length > 150) errors[key + "description"] = items.maxName;
         if (!Object.keys(text.effects).includes(effect)) errors[key + "effect"] = items.required;
         if (!validStat(value)) errors[key + "value"] = items.statRange;
-        if (!validStat(speed)) errors[key + "speed"] = items.statRange;
+        if (speed !== 1 && speed !== 2) errors[key + "speed"] = text.speedHint;
     });
     if (draft.kind === "MIMIC") {
         if (!validId(draft.drop_item_id)) errors.drop_item_id = text.missingItem;
@@ -106,7 +114,7 @@ export function readMonster(row: Monster): Monster {
         || (row.kind === "MIMIC" ? typeof row.drop_item_name !== "string" || !row.drop_item_name.trim()
             : row.drop_item_id !== null || row.drop_item_name !== null || row.drop_chance !== 0)
         || !Array.isArray(row.attacks) || row.attacks.some(action =>
-            !action || typeof action.name !== "string" || !action.name.trim())
+            !action || typeof action.description !== "string")
         || Object.keys(validateDraft(row)).length) {
         throw new Error(text.invalidResponse);
     }
