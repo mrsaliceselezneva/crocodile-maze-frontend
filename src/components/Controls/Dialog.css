@@ -1,0 +1,66 @@
+html:has(.maze-dialog[open]) {
+    overflow: hidden;
+}
+
+.maze-dialog {
+    --dialog-pad: clamp(14px, 4vw, 22px);
+    width: var(--dialog-width, 460px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid #495346;
+    border-radius: 20px;
+    background: #232927;
+    color: var(--color-text);
+    box-shadow: 0 16px 64px #0009;
+    font: 14px/1.5 "Maze Sans", var(--sans);
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+}
+
+.maze-dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.maze-dialog::backdrop {
+    background: #090c0bd1;
+}
+
+.maze-dialog__header, .maze-dialog__footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px var(--dialog-pad);
+}
+
+.maze-dialog__header {
+    justify-content: space-between;
+    padding-right: 10px;
+    padding-bottom: 4px;
+}
+
+.maze-dialog__header h2 {
+    font: 650 18px/1.35 "Maze Sans", var(--sans);
+}
+
+.maze-dialog__body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 8px var(--dialog-pad);
+}
+
+.maze-dialog__footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-bottom: var(--dialog-pad);
+}
+
+.maze-dialog__footer button {
+    white-space: normal;
+    min-height: 40px;
+    height: auto;
+}

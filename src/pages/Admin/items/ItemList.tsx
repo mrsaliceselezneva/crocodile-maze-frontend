@@ -1,5 +1,6 @@
-import { Button, Popconfirm } from "antd";
-import { CopyOutlined, EditOutlined, InboxOutlined, UndoOutlined } from "@ant-design/icons";
+import { useState } from "react";
+import Confirm from "@/components/Controls/Confirm";
+import Icon from "@/components/Controls/Icon";
 import ItemCard from "@/components/ItemCard/ItemCard";
 import { items as text } from "@/i18n";
 import { useStoredImage } from "./useItemImage";
@@ -16,22 +17,29 @@ type Props = {
 type CardProps = Omit<Props, "items"> & { item: Item };
 
 function ItemActions({ item, onEdit, onArchive, busy }: CardProps) {
+    const [confirming, setConfirming] = useState(false);
     const action = item.is_archived ? text.restore : text.archive;
     const question = item.is_archived ? text.confirmRestore : text.confirmArchive;
     return (
         <div className="item-actions">
-            <Button icon={<EditOutlined aria-hidden="true" />} type="text" disabled={busy || item.is_archived}
-                aria-label={`${text.edit} ${item.name}`} title={text.edit}
-                onClick={() => onEdit({ mode: "edit", item })} />
-            <Button icon={<CopyOutlined aria-hidden="true" />} type="text" disabled={busy}
-                aria-label={`${text.copy} ${item.name}`} title={text.copy}
-                onClick={() => onEdit({ mode: "copy", item })} />
-            <Popconfirm title={question.replace("{name}", () => item.name)}
-                okText={action} cancelText={text.cancel} disabled={busy}
-                onConfirm={() => onArchive(item)}>
-                <Button icon={!item.is_archived ? <InboxOutlined aria-hidden="true" /> : <UndoOutlined aria-hidden="true" />} type="text" disabled={busy}
-                    aria-label={`${action} ${item.name}`} title={action} />
-            </Popconfirm>
+            <button type="button" className="maze-button maze-button--quiet maze-button--icon"
+                disabled={busy || item.is_archived} aria-label={`${text.edit} ${item.name}`} title={text.edit}
+                onClick={() => onEdit({ mode: "edit", item })}><Icon name="edit" /></button>
+            <button type="button" className="maze-button maze-button--quiet maze-button--icon"
+                disabled={busy} aria-label={`${text.copy} ${item.name}`} title={text.copy}
+                onClick={() => onEdit({ mode: "copy", item })}><Icon name="copy" /></button>
+            <button type="button" className="maze-button maze-button--quiet maze-button--icon"
+                disabled={busy} aria-label={`${action} ${item.name}`} title={action} onClick={() => setConfirming(true)}>
+                <Icon name={item.is_archived ? "restore" : "archive"} />
+            </button>
+            {confirming && (
+                <Confirm className="item-confirm" title={question.replace("{name}", () => item.name)}
+                    label={action} disabled={busy} onClose={() => setConfirming(false)}
+                    onConfirm={() => {
+                        setConfirming(false);
+                        onArchive(item);
+                    }} />
+            )}
         </div>
     );
 }

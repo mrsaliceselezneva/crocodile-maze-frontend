@@ -1,0 +1,53 @@
+.maze-toasts {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    width: min(390px, 100vw - 32px);
+    z-index: 20;
+    display: grid;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.maze-toast {
+    --tone: var(--color-accent-text);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 6px 10px 18px;
+    border-radius: 16px;
+    border: 1px solid #525b50;
+    background: linear-gradient(105deg, #2c342e, #1d2321);
+    color: var(--color-text);
+    box-shadow: 0 9px 24px #0007, inset 3px 0 var(--tone);
+    font: 550 15px/1.45 "Maze Sans", var(--sans);
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+}
+
+.maze-toast[data-tone="error"] { --tone: #ffa08a; }
+.maze-toast[data-tone="info"] { --tone: #e9c47d; }
+
+.maze-toast .codeforces-handle {
+    color: var(--tone);
+}
+
+.maze-toast__mark {
+    display: grid;
+    place-items: center;
+    color: var(--tone);
+    width: 30px;
+    height: 30px;
+    background: #10191288;
+    border-radius: 10px;
+    font-size: 19px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .maze-toast { animation: toast-in 180ms ease-out; }
+}
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(10px); }
+}

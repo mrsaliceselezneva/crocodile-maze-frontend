@@ -16,21 +16,30 @@ test("фильтры пользователей, сортировка, разм�
     });
 });
 
-test("ссылки на сортировку по заголовкам меняют порядок на сервере", () => {
-    for (const column of ["first_name", "last_name", "username", "role"]) {
-        for (const direction of ["", "-"]) {
-            const sort = direction + column;
-            const filter = readUserFilter(new URLSearchParams({ sort }));
-            assert.equal(listUrl(filter).get("sort"), sort);
-            assert.equal(userParams(filter).get("ordering"), sort);
+test("ссылка указывает поле и направление, сервер получает ordering во всех десяти вариантах", () => {
+    for (const sort of ["id", "first_name", "last_name", "username", "role"]) {
+        for (const order of ["asc", "desc"]) {
+            const filter = readUserFilter(new URLSearchParams({ sort, order }));
+            assert.equal(filter.order, sort);
+            assert.equal(filter.descending, order === "desc");
+            assert.equal(listUrl(filter).toString(), `sort=${sort}&order=${order}`);
+            assert.equal(userParams(filter).get("ordering"), (order === "desc" ? "-" : "") + sort);
         }
+    }
+});
+
+test("старые ссылки с минусом сохраняют направление, явный order имеет приоритет", () => {
+    for (const [url, order] of [
+        ["sort=-username", "desc"], ["sort=username", "asc"], ["sort=-username&order=asc", "asc"],
+    ]) {
+        assert.equal(listUrl(readUserFilter(new URLSearchParams(url))).toString(), "sort=username&order=" + order);
     }
 });
 
 test("старые ссылки со статусом сохраняют роль и не фильтруют по активности", () => {
     for (const status of ["ACTIVE", "BLOCKED"]) {
         const filter = readUserFilter(new URLSearchParams({ status, sort: "-status", role: "GUEST" }));
-        assert.equal(listUrl(filter).toString(), "role=GUEST");
+        assert.equal(listUrl(filter).toString(), "role=GUEST&sort=id&order=desc");
         assert.deepEqual(Object.fromEntries(userParams(filter)), {
             page: "1", page_size: "10", role: "GUEST", ordering: "-id",
         });
@@ -58,10 +67,10 @@ test("ссылка каталога восстанавливает редкос�
     assert.equal(params.has("is_active"), false);
 });
 
-test("некорректные значения не попадают в API, параметры по умолчанию не засоряют адрес", () => {
+test("некорректные значения не попадают в API, для пользователей по умолчанию сначала идут новые ID", () => {
     const invalid = new URLSearchParams("tab=admin&page=-2&role=ROOT&status=REJECTED&size=1000&sort=__proto__&category=constructor&rarity=EPIC&archived=false");
     for (const read of [readItemFilter, readRequests, readUserFilter]) {
-        assert.equal(listUrl(read(invalid)).toString(), "");
+        assert.equal(listUrl(read(invalid)).toString(), read === readUserFilter ? "sort=id&order=desc" : "");
         for (const page of ["0", "1.5", "NaN", "1e150"]) {
             invalid.set("page", page);
             assert.equal(read(invalid).page, 1);

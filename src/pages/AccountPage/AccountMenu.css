@@ -125,6 +125,12 @@
     cursor: pointer;
 }
 
+.account-menu__logout {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+}
+
 .account-menu__exit-icon {
     display: block;
     width: 21px;

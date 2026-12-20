@@ -2,5 +2,11 @@
     "appName": "Crocodile Maze",
     "loading": "Загрузка…",
     "retry": "Повторить",
-    "comingSoon": "Скоро открытие"
+    "comingSoon": "Скоро открытие",
+    "close": "Закрыть",
+    "clearSearch": "Очистить поиск",
+    "pagination": "Страницы списка",
+    "pageSize": "Пользователей на странице",
+    "rowsPerPage": "По {count}",
+    "total": "Всего"
 }

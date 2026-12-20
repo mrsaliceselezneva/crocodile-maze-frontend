@@ -50,7 +50,7 @@ export function useRegistrationRequests(user: User, open: boolean) {
     }, [showRequests, current, data, query.isPlaceholderData, pages, setUrl]);
 
     return {
-        filter: current, query, pages, rows: data?.paged ? data.rows : local?.rows,
+        filter: current, query, count, pages, rows: data?.paged ? data.rows : local?.rows,
         searching: searching || query.isPlaceholderData,
         pendingCount: data?.pendingCount,
         changeTab(status: RegistrationFilter["status"]) {
@@ -73,13 +73,18 @@ const submitDecision = {
 export type RequestAction = keyof typeof submitDecision;
 type Decision = Pick<RegistrationRequest, "id" | "username"> & { action: RequestAction };
 
-export function useRegistrationDecision(adminId: number) {
+type DecisionResult = Awaited<ReturnType<typeof submitDecision[RequestAction]>>;
+
+export function useRegistrationDecision(adminId: number, onResult: (result: DecisionResult, username: string) => void,
+    onFailure: (message: string) => void) {
     const client = useQueryClient();
     const queryKey = requestsKey(adminId);
     return useMutation({
         mutationFn: ({ id, action }: Decision) =>
             withAdminAccess(client, adminId, access => submitDecision[action](access, id)),
-        onSuccess: async (result, { id }) => {
+        onError: error => onFailure(error.message),
+        onSuccess: async (result, { id, username }) => {
+            onResult(result, username);
             await client.cancelQueries({ queryKey });
             if (result !== "missing") {
                 client.setQueriesData<RegistrationPage>({ queryKey }, data => data && applyDecision(data, id, result));

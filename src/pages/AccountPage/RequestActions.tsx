@@ -1,6 +1,7 @@
-import { CheckOutlined, DeleteOutlined } from "@ant-design/icons";
-import { Button, Popconfirm } from "antd";
+import { useState } from "react";
 import type { RegistrationRequest } from "@/api/auth";
+import Confirm from "@/components/Controls/Confirm";
+import Icon from "@/components/Controls/Icon";
 import { account, errors } from "@/i18n";
 import type { RequestAction, useRegistrationDecision } from "./useRegistrationRequests";
 
@@ -13,50 +14,32 @@ const text = account.requests;
 
 export default function RequestActions({ row, decision }: Props) {
     const { id, username } = row;
-
-    function actionButton(action: RequestAction) {
-        const reject = action === "reject";
-        const unavailable = reject && row.registration_status !== "PENDING";
-        const title = text[`${action}Title`];
-        const description = text[`${action}Description`];
-        const loading = decision.isPending && decision.variables.id === id && decision.variables.action === action;
-
-        return (
-            <Popconfirm
-                title={title.replace("{handle}", () => username)}
-                description={unavailable ? errors.rejectionUnavailable : description}
-                placement={action === "approve" ? "top" : "topRight"}
-                okText={text[action]}
-                okButtonProps={{ disabled: unavailable || decision.isPending }}
-                cancelText={text.cancel}
-                disabled={decision.isPending}
-                onConfirm={() => {
-                    if (!unavailable && !decision.isPending) decision.mutate({ id, username, action });
-                }}
-                classNames={{ root: "requests__confirm" }}
-            >
-                <Button
-                    type={reject ? "text" : "primary"}
-                    className={`requests__${action}`}
-                    icon={reject ? <DeleteOutlined /> : <CheckOutlined />}
-                    title={reject ? text.reject : undefined}
-                    aria-label={`${text[action]} ${username}`}
-                    loading={loading}
-                    disabled={decision.isPending && !loading}
-                >
-                    {!reject && text[action]}
-                </Button>
-            </Popconfirm>
-        );
-    }
+    const [action, setAction] = useState<RequestAction>();
+    const unavailable = action === "reject" && row.registration_status !== "PENDING";
+    const accept = row.registration_status === "REJECTED" ? "accept" : "approve";
 
     return (
         <div className="requests__actions">
-            {row.registration_status === "REJECTED" ? actionButton("accept") : (
-                <>
-                    {actionButton("approve")}
-                    {actionButton("reject")}
-                </>
+            <button type="button" className={`maze-button maze-button--accent requests__${accept}`}
+                aria-label={`${text[accept]} ${username}`} disabled={decision.isPending} onClick={() => setAction(accept)}>
+                <Icon name="check" />{text[accept]}
+            </button>
+            {accept === "approve" && (
+                <button type="button" className="maze-button maze-button--quiet maze-button--icon requests__reject"
+                    title={text.reject} aria-label={`${text.reject} ${username}`}
+                    disabled={decision.isPending} onClick={() => setAction("reject")}>
+                    <Icon name="trash" />
+                </button>
+            )}
+            {action && (
+                <Confirm className="requests__confirm" label={text[action]}
+                    title={text[`${action}Title`].replace("{handle}", () => username)}
+                    description={unavailable ? errors.rejectionUnavailable : text[`${action}Description`]}
+                    disabled={unavailable || decision.isPending} onClose={() => setAction(undefined)}
+                    onConfirm={() => {
+                        setAction(undefined);
+                        decision.mutate({ id, username, action });
+                    }} />
             )}
         </div>
     );

@@ -1,5 +1,5 @@
 import type { CSSProperties, Ref } from "react";
-import { HomeOutlined } from "@ant-design/icons";
+import Icon from "@/components/Controls/Icon";
 import { NavLink } from "react-router";
 import { account } from "@/i18n";
 import type { AccountPageInfo } from "./routes";
@@ -49,7 +49,7 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
                         onClick={onSelect}
                     >
                         {icon === "home"
-                            ? <HomeOutlined className="account-icon account-icon--home" aria-hidden="true" />
+                            ? <span className="account-icon account-icon--home"><Icon name="home" /></span>
                             : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                         <span className="section-link__title">{title}</span>
                         {expanded && icon === "student" && badge}

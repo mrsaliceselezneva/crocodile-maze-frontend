@@ -1,9 +1,8 @@
-import {
-    CaretDownOutlined, CaretUpOutlined, CheckOutlined, EditOutlined, EllipsisOutlined, KeyOutlined, SwapOutlined,
-} from "@ant-design/icons";
-import { Button, Dropdown, Tooltip } from "antd";
+import { useLayoutEffect } from "react";
+import Icon from "@/components/Controls/Icon";
+import { usePopover } from "@/components/Controls/usePopover";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
-import { account, adminUsers as text } from "@/i18n";
+import { adminUsers as text } from "@/i18n";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
 import { rowActions, type AdminUser, type SortColumn, type UserDialogState, type UserFilter } from "./users";
 
@@ -14,38 +13,57 @@ type Props = Pick<UserFilter, "order" | "descending"> & {
     onOpen: (dialog: UserDialogState) => void;
 };
 
-const icons = {
-    role: <SwapOutlined aria-hidden="true" />,
-    password: <KeyOutlined aria-hidden="true" />,
-    approve: <CheckOutlined aria-hidden="true" />,
-    accept: <CheckOutlined aria-hidden="true" />,
-};
-
 function RowActions({ row, adminId, onOpen }: Pick<Props, "adminId" | "onOpen"> & { row: AdminUser }) {
-    const items = rowActions(row, adminId).map(action => ({
-        key: action,
-        icon: icons[action],
-        label: text.action[action],
-        onClick: () => onOpen({ action, row }),
-    }));
+    const { id, open, setOpen, popup, trigger } = usePopover("right");
+    useLayoutEffect(() => {
+        if (open) popup.current?.querySelector("button")?.focus({ preventScroll: true });
+    }, [open, popup]);
+
     return (
         <div className="users-actions">
-            <Tooltip title={text.action.edit}>
-                <Button
-                    type="text"
-                    icon={<EditOutlined aria-hidden="true" />}
-                    aria-label={`${text.action.edit} ${row.username}`}
-                    onClick={() => onOpen({ action: "edit", row })}
-                />
-            </Tooltip>
-            <Dropdown menu={{ items }} trigger={["click"]} placement="bottomRight">
-                <Button type="text" aria-label={`${text.actions} · ${row.username}`} icon={<EllipsisOutlined aria-hidden="true" />} />
-            </Dropdown>
+            <button type="button" className="maze-button maze-button--icon maze-button--quiet"
+                title={text.action.edit} aria-label={`${text.action.edit} ${row.username}`}
+                onClick={() => onOpen({ action: "edit", row })}>
+                <Icon name="edit" />
+            </button>
+            <button type="button" className="maze-button maze-button--icon maze-button--quiet" ref={trigger}
+                aria-label={`${text.actions} · ${row.username}`} aria-expanded={open} aria-haspopup="menu"
+                aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}
+                onKeyDown={event => {
+                    if (event.key === "ArrowDown") {
+                        event.preventDefault();
+                        setOpen(true);
+                    }
+                }}>
+                <Icon name="more" />
+            </button>
+            {open && (
+                <div className="maze-popup" popover="manual" ref={popup} id={id} role="menu" aria-label={text.actions}
+                    onKeyDown={event => {
+                        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                        event.preventDefault();
+                        const items = Array.from(event.currentTarget.querySelectorAll("button"));
+                        const index = items.indexOf(event.target as HTMLButtonElement);
+                        const delta = event.key === "ArrowDown" ? 1 : -1;
+                        items[(index + delta + items.length) % items.length]?.focus();
+                    }}>
+                    {rowActions(row, adminId).map(action => (
+                        <button key={action} type="button" role="menuitem" onClick={() => {
+                            setOpen(false);
+                            trigger.current?.focus();
+                            onOpen({ action, row });
+                        }}>
+                            <Icon name={action === "role" || action === "password" ? action : "check"} />
+                            {text.action[action]}
+                        </button>
+                    ))}
+                </div>
+            )}
         </div>
     );
 }
 
-const columns = ["first_name", "last_name", "username", "role"] as const;
+const columns = ["id", "first_name", "last_name", "username", "role"] as const;
 
 export default function UsersTable({ rows, adminId, onOpen, order, descending, onSort }: Props) {
     return (
@@ -56,11 +74,7 @@ export default function UsersTable({ rows, adminId, onOpen, order, descending, o
                         <th key={column} scope="col"
                             aria-sort={order === column ? (descending ? "descending" : "ascending") : undefined}>
                             <button type="button" className="users-sort" onClick={() => onSort(column)}>
-                                {text.columns[column]}
-                                <span aria-hidden="true">
-                                    <CaretUpOutlined />
-                                    <CaretDownOutlined />
-                                </span>
+                                {text.columns[column]}<span aria-hidden="true" />
                             </button>
                         </th>
                     ))}
@@ -70,10 +84,11 @@ export default function UsersTable({ rows, adminId, onOpen, order, descending, o
             <tbody>
                 {rows.map(row => (
                     <tr key={row.id}>
+                        <td className="student-id">{row.id}</td>
                         <th scope="row">
                             <div className="requests__student">
                                 <DiceAvatar avatar={row.avatar} />
-                                <span>{row.first_name || (!row.last_name && account.requests.unnamed)}</span>
+                                <span>{row.first_name}</span>
                             </div>
                         </th>
                         <td className="users-surname">{row.last_name}</td>

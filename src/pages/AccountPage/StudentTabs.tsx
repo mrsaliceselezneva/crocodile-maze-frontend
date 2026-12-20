@@ -1,20 +1,18 @@
-import { StopOutlined, TeamOutlined, UserAddOutlined } from "@ant-design/icons";
-import { Tooltip } from "antd";
-import { useState, type KeyboardEvent } from "react";
+import Icon from "@/components/Controls/Icon";
+import type { KeyboardEvent } from "react";
 import type { RegistrationFilter } from "@/api/auth";
 import { account } from "@/i18n";
 
 type Status = RegistrationFilter["status"];
 const tabs = [
-    { status: "APPROVED", Icon: TeamOutlined },
-    { status: "PENDING", Icon: UserAddOutlined },
-    { status: "REJECTED", Icon: StopOutlined },
+    { status: "APPROVED", icon: "users" },
+    { status: "PENDING", icon: "addUser" },
+    { status: "REJECTED", icon: "rejected" },
 ] as const;
 
 type Props = { value: Status; onChange: (value: Status) => void };
 
 export default function StudentTabs({ value, onChange }: Props) {
-    const [hint, setHint] = useState<Status>();
 
     function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
         const keys: Record<string, number> = {
@@ -32,36 +30,24 @@ export default function StudentTabs({ value, onChange }: Props) {
 
     return (
         <div className="requests__tabs" role="tablist" aria-label={account.sections.students}>
-            {tabs.map(({ status, Icon }, index) => {
+            {tabs.map(({ status, icon }, index) => {
                 const label = account.requests.tabs[status];
                 return (
-                    <Tooltip
+                    <button
                         key={status}
-                        title={label}
-                        trigger={["hover", "focus"]}
-                        open={hint === status}
-                        onOpenChange={open => {
-                            if (open) setHint(status);
-                            else setHint(current => current === status ? undefined : current);
-                        }}
+                        id={`students-${status}`}
+                        type="button"
+                        role="tab"
+                        aria-label={label}
+                        aria-selected={value === status}
+                        aria-controls="students-panel"
+                        tabIndex={value === status ? 0 : -1}
+                        onKeyDown={event => move(event, index)}
+                        onClick={() => onChange(status)}
                     >
-                        <button
-                            id={`students-${status}`}
-                            type="button"
-                            role="tab"
-                            aria-label={label}
-                            aria-selected={value === status}
-                            aria-controls="students-panel"
-                            tabIndex={value === status ? 0 : -1}
-                            onKeyDown={event => move(event, index)}
-                            onClick={() => {
-                                setHint(undefined);
-                                onChange(status);
-                            }}
-                        >
-                            <Icon aria-hidden="true" />
-                        </button>
-                    </Tooltip>
+                        <Icon name={icon} />
+                        <span className="requests__hint" aria-hidden="true">{label}</span>
+                    </button>
                 );
             })}
         </div>

@@ -1,0 +1,219 @@
+.maze-button, .maze-input, .maze-search, .maze-select > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #414940;
+    border-radius: 11px;
+    background: #1b211e;
+    color: var(--color-text);
+    font: 400 14px/1.45 "Maze Sans", var(--sans);
+}
+
+.maze-button, .maze-select > button {
+    cursor: pointer;
+}
+
+.maze-button {
+    justify-content: center;
+    font-weight: 650;
+    white-space: nowrap;
+    box-shadow: 0 2px 0 #0003;
+}
+
+.maze-button svg, .maze-select svg, .maze-search svg, .maze-popup svg {
+    font-size: 18px;
+    flex: none;
+}
+
+.maze-button--icon {
+    padding: 0;
+    width: 40px;
+    flex: none;
+    color: #c4c9bf;
+}
+
+.maze-button--quiet {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.maze-button:enabled:is(:hover, :focus-visible) {
+    border-color: var(--color-accent);
+    color: var(--color-accent-text);
+    background-color: var(--color-accent-soft);
+}
+
+.maze-button--primary {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    border-color: transparent;
+    box-shadow: 0 2px 0 #50241d;
+}
+
+.maze-button--primary:enabled:is(:hover, :focus-visible) {
+    background: var(--color-primary-hover);
+    color: var(--color-on-primary);
+    border-color: transparent;
+}
+
+.maze-button--primary:enabled:active { background: var(--color-primary-active); }
+
+.maze-button--accent {
+    background: var(--color-accent-text);
+    color: var(--color-on-accent);
+    border-color: transparent;
+}
+
+.maze-button--accent:enabled:is(:hover, :focus-visible) {
+    background: #cae7a1;
+    color: var(--color-on-accent);
+}
+
+.maze-button:disabled, .maze-select > button:disabled, .maze-input:disabled {
+    opacity: .48;
+    cursor: default;
+}
+
+.maze-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.maze-error {
+    color: #ffa08a;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.maze-input, .maze-select > button {
+    width: 100%;
+}
+
+.maze-input:hover, .maze-search:hover, .maze-select > button:hover {
+    border-color: var(--color-accent);
+}
+
+.maze-input:focus, .maze-search:focus-within, .maze-select > button[aria-expanded="true"] {
+    outline: none;
+    border-color: var(--color-accent-text);
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.maze-search {
+    color: #c4c9bf;
+    padding-block: 0;
+}
+
+.maze-search input {
+    border: 0;
+    background: none;
+    min-width: 0;
+    flex: 1;
+    outline: none;
+    color: var(--color-text);
+    font: inherit;
+    padding: 8px 0;
+}
+
+.maze-search input::placeholder { color: #aeb6ab; }
+.maze-search input::-webkit-search-cancel-button { display: none; }
+
+.maze-search button {
+    padding: 6px;
+    margin-right: -6px;
+    display: grid;
+    place-items: center;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.maze-select { min-width: 0; }
+
+.maze-select > button {
+    justify-content: space-between;
+}
+
+.maze-select > button span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.maze-select > button svg { color: #adb7a7; }
+.maze-select > button[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.maze-popup {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    background: #222a25;
+    color: var(--color-text);
+    box-shadow: 0 9px 24px #0007;
+    border: 1px solid #495346;
+    border-radius: 13px;
+    padding: 4px;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    z-index: 12;
+    font: 14px/1.4 "Maze Sans", var(--sans);
+}
+
+.maze-popup :is([role="option"], [role="menuitem"]) {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+    padding: 8px 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    border-radius: 9px;
+    border: 0;
+    cursor: pointer;
+}
+
+.maze-popup [role="option"] { justify-content: space-between; }
+
+.maze-popup :is([role="menuitem"]:hover, [role="menuitem"]:focus-visible, [data-active="true"]) {
+    color: var(--color-accent-text);
+    background: #364037;
+    outline-offset: -2px;
+}
+
+.maze-popup [aria-selected="true"] {
+    color: var(--color-accent-text);
+    background: var(--color-accent-soft);
+}
+
+.requests__pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+    color: #c4c9bf;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.requests__pages .maze-button:first-of-type svg { transform: rotate(90deg); }
+.requests__pages .maze-button:last-of-type svg { transform: rotate(-90deg); }
+.maze-total { margin-right: 5px; }
+.maze-page { min-width: 42px; text-align: center; }
+
+@media (pointer: coarse) {
+    .maze-button, .maze-popup :is([role="option"], [role="menuitem"]), .maze-select > button { min-height: 44px; }
+    .maze-input, .maze-search input { font-size: 16px; }
+}

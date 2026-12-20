@@ -1,10 +1,12 @@
 import { useState } from "react";
-import {
-    ClearOutlined, LeftOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SearchOutlined,
-} from "@ant-design/icons";
-import { App, Button, Input, Select, Tooltip } from "antd";
 import type { User } from "@/api/auth";
+import Icon from "@/components/Controls/Icon";
+import Pagination from "@/components/Controls/Pagination";
+import Search from "@/components/Controls/Search";
+import Select from "@/components/Controls/Select";
+import { useToast } from "@/components/Controls/useToast";
 import { account, common, adminUsers as text } from "@/i18n";
+import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
 import StudentTabs from "../../AccountPage/StudentTabs";
 import RegistrationRequests from "../../AccountPage/RegistrationRequests";
 import { useRegistrationDecision, type useRegistrationRequests } from "../../AccountPage/useRegistrationRequests";
@@ -16,14 +18,18 @@ import UsersTable from "./UsersTable";
 import { initialFilter, readAdminUser, userParams, type UserDialogState } from "./users";
 import "./UsersPage.css";
 
-const roles = optionsFor(text.roles);
+const roles = [{ value: undefined, label: text.allRoles }, ...optionsFor(text.roles)];
 const labels = account.requests;
 type Props = { user: User; requests: ReturnType<typeof useRegistrationRequests> };
 
 export default function UsersPage({ user, requests }: Props) {
-    const { message } = App.useApp();
+    const notify = useToast();
     const [dialog, open] = useState<UserDialogState | null>(null);
-    const decision = useRegistrationDecision(user.id);
+    const decision = useRegistrationDecision(user.id, (result, username) => {
+        const [start, end] = labels[result].split("{handle}");
+        notify(<>{start}<CodeforcesHandle username={username} />{end}</>,
+            result === "missing" ? "info" : result === "rejected" ? "error" : "success");
+    }, message => notify(message, "error"));
     const tab = requests.filter.status;
     const users = tab === "APPROVED";
     const list = useAdminList(user.id, "users", readUserFilter, userParams, readAdminUser, users);
@@ -47,35 +53,40 @@ export default function UsersPage({ user, requests }: Props) {
         <section className="requests admin-users" ref={top} aria-label={account.sections.students}>
             <div className="requests__tools">
                 <StudentTabs value={tab} onChange={next => {
-                    if (next === tab) return;
-                    requests.changeTab(next);
-                    decision.reset();
+                    if (next !== tab) requests.changeTab(next);
                 }} />
-                <Input type="search" allowClear maxLength={301} aria-label={labels.search} placeholder={labels.search}
-                    prefix={<SearchOutlined aria-hidden="true" />} value={search}
-                    onChange={event => setSearch(event.target.value)} />
-                <Button aria-label={labels.refresh} title={labels.refresh} icon={<ReloadOutlined />}
-                    disabled={query.isFetching || decision.isPending || searching} onClick={() => void query.refetch()} />
+                <Search label={labels.search} value={search} onChange={setSearch} />
+                <button className="maze-button maze-button--icon" type="button" aria-label={labels.refresh}
+                    title={labels.refresh} disabled={query.isFetching || decision.isPending || searching}
+                    onClick={() => void query.refetch()}><Icon name="refresh" /></button>
             </div>
-            <div id="students-panel" className="requests__panel" role="tabpanel" aria-busy={query.isFetching} aria-labelledby={`students-${tab}`}>
-                {users && (
-                    <div className="users-filters" role="group" aria-label={text.toolbar}>
-                        <Select allowClear aria-label={text.columns.role} placeholder={text.allRoles}
-                            value={filter.role} options={roles} onChange={role => update({ role })} />
-                        {canReset && (
-                            <Tooltip title={text.reset}>
-                                <Button icon={<ClearOutlined />} aria-label={text.reset} onClick={reset} />
-                            </Tooltip>
-                        )}
-                        <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={() => open({ action: "create" })}>
-                            {text.action.create}
-                        </Button>
-                    </div>
-                )}
+            <div id="students-panel" className="requests__panel" role="tabpanel"
+                aria-busy={query.isFetching} aria-labelledby={`students-${tab}`}>
+                <div className="users-toolbar">
+                    {users && (
+                        <div className="users-filters" role="group" aria-label={text.toolbar}>
+                            <Select label={text.columns.role} value={filter.role} options={roles}
+                                onChange={role => update({ role })} />
+                            {canReset && (
+                                <button type="button" className="maze-button maze-button--icon" title={text.reset}
+                                    aria-label={text.reset} onClick={reset}><Icon name="clear" /></button>
+                            )}
+                        </div>
+                    )}
+                    <Pagination page={page} pages={pages} total={users ? data?.count : requests.count}
+                        onPage={changePage} size={users ? filter.size : undefined}
+                        onSize={size => list.changePage(1, size)} />
+                    {users && (
+                        <button type="button" className="maze-button maze-button--primary users-create" onClick={() => open({ action: "create" })}>
+                            <Icon name="plus" />{text.action.create}
+                        </button>
+                    )}
+                </div>
                 {query.error && !searching && (
-                    <p className="requests__error" role="alert">
+                    <p className="requests__error maze-error" role="alert">
                         {query.error.message}
-                        <Button disabled={query.isFetching} onClick={() => void query.refetch()}>{common.retry}</Button>
+                        <button type="button" className="maze-button" disabled={query.isFetching}
+                            onClick={() => void query.refetch()}>{common.retry}</button>
                     </p>
                 )}
                 {(query.isPending || searching) && <p className="requests__empty" role="status">{common.loading}</p>}
@@ -89,18 +100,6 @@ export default function UsersPage({ user, requests }: Props) {
                         onSort={order => update({ order, descending: filter.order === order && !filter.descending })}
                     />
                 ))}
-                {!searching && (pages > 1 || (users && data && data.count > 10)) && (
-                    <nav className="requests__pages" aria-label={labels.pagination}>
-                        <Button aria-label={labels.previous} icon={<LeftOutlined />} disabled={page <= 1}
-                            onClick={() => changePage(page - 1)} />
-                        <span aria-live="polite">{page} / {pages}</span>
-                        <Button aria-label={labels.next} icon={<RightOutlined />} disabled={page >= pages}
-                            onClick={() => changePage(page + 1)} />
-                        {users && <Select aria-label={text.pageSize} value={filter.size}
-                            options={[10, 25, 50].map(value => ({ value, label: value }))}
-                            onChange={size => list.changePage(1, size)} />}
-                    </nav>
-                )}
             </div>
             {dialog && (
                 <UserDialog
@@ -109,7 +108,7 @@ export default function UsersPage({ user, requests }: Props) {
                     onClose={() => open(null)}
                     onSuccess={() => {
                         open(null);
-                        void message.success(text.success[dialog.action]);
+                        notify(text.success[dialog.action]);
                         if (dialog.action === "create") reset();
                     }}
                 />

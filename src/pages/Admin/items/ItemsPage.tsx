@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { Alert, App, Button, Empty, Input, Pagination, Select, Spin, Tooltip } from "antd";
-import { InboxOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import Icon from "@/components/Controls/Icon";
+import Pagination from "@/components/Controls/Pagination";
+import Search from "@/components/Controls/Search";
+import Select from "@/components/Controls/Select";
+import { useToast } from "@/components/Controls/useToast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminRequest } from "@/api/admin";
 import type { User } from "@/api/auth";
@@ -13,9 +16,12 @@ import ItemList from "./ItemList";
 import { listParams, readItem, type Editor, type Item } from "./model";
 import "./ItemsPage.css";
 
+const categories = [{ value: undefined, label: text.allCategories }, ...optionsFor(text.categories)];
+const rarities = [{ value: undefined, label: text.allRarities }, ...optionsFor(text.rarities)];
+
 export default function ItemsPage({ user }: { user: User }) {
     const client = useQueryClient();
-    const { message: notices } = App.useApp();
+    const notify = useToast();
     const [editor, setEditor] = useState<Editor>();
     const { top, key, query, filter, search, setSearch, searching, update, reset, changePage } =
         useAdminList(user.id, "items", readItemFilter, listParams, readItem);
@@ -38,47 +44,50 @@ export default function ItemsPage({ user }: { user: User }) {
             }
         },
         onSuccess: (_, item) => {
-            void notices.success(item.is_archived ? text.restoreDone : text.archiveDone);
+            notify(item.is_archived ? text.restoreDone : text.archiveDone);
         },
-        onError: error => { void notices.error(error.message); },
+        onError: error => notify(error.message, "error"),
         onSettled: () => client.invalidateQueries({ queryKey: key }),
     });
 
     function onSaved() {
         if (editor?.mode !== "edit") reset();
         setEditor(undefined);
-        void notices.success(text.saved);
+        notify(text.saved);
         void client.invalidateQueries({ queryKey: key });
     }
 
     return (
         <section className="admin-items" ref={top}>
             <div className="admin-toolbar item-toolbar">
-                <Input type="search" aria-label={text.search} placeholder={text.search} maxLength={300} allowClear
-                    value={search} onChange={event => setSearch(event.target.value)} prefix={<SearchOutlined aria-hidden="true" />} />
-                <Select aria-label={text.fields.category} placeholder={text.allCategories}
-                    allowClear value={filter.category} options={optionsFor(text.categories)}
-                    onChange={category => update({ category })} />
-                <Select aria-label={text.fields.rarity} placeholder={text.allRarities}
-                    allowClear value={filter.rarity} options={optionsFor(text.rarities)}
-                    onChange={rarity => update({ rarity })} />
-                <Tooltip title={filter.archived ? text.closeArchive : text.archiveTitle}>
-                    <Button className="item-archive" aria-label={text.archiveTitle} aria-pressed={!!filter.archived}
-                        icon={<InboxOutlined aria-hidden="true" />} onClick={() => update({ archived: !filter.archived })} />
-                </Tooltip>
-                <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} disabled={changeArchive.isPending}
-                    onClick={() => setEditor({ mode: "create" })}>{text.create}</Button>
+                <Search label={text.search} value={search} onChange={setSearch} maxLength={300} />
+                <Select label={text.fields.category} value={filter.category}
+                    options={categories} onChange={category => update({ category })} />
+                <Select label={text.fields.rarity} value={filter.rarity}
+                    options={rarities} onChange={rarity => update({ rarity })} />
+                <button className="maze-button maze-button--icon item-archive" type="button"
+                    title={filter.archived ? text.closeArchive : text.archiveTitle} aria-label={text.archiveTitle}
+                    aria-pressed={!!filter.archived} onClick={() => update({ archived: !filter.archived })}>
+                    <Icon name="archive" />
+                </button>
+                <button className="maze-button maze-button--accent" type="button" disabled={changeArchive.isPending}
+                    onClick={() => setEditor({ mode: "create" })}><Icon name="plus" />{text.create}</button>
             </div>
             <div className="item-summary">
                 <span aria-live="polite">{filter.archived ? text.archiveTitle : text.total} · {data?.count ?? "—"}</span>
-                {filtered && <Button type="link" size="small" onClick={reset}>{text.reset}</Button>}
+                {filtered && <button className="maze-button maze-button--quiet" type="button" onClick={reset}>{text.reset}</button>}
+                <Pagination page={filter.page} pages={Math.ceil((data?.count ?? 0) / filter.size)}
+                    onPage={page => changePage(page, filter.size)} />
             </div>
             {query.error && !searching && (
-                <Alert type="error" showIcon title={query.error.message}
-                    action={<Button loading={query.isFetching} onClick={() => void query.refetch()}>{common.retry}</Button>} />
+                <div className="maze-error" role="alert">
+                    {query.error.message}
+                    <button className="maze-button" type="button" disabled={query.isFetching}
+                        onClick={() => void query.refetch()}>{common.retry}</button>
+                </div>
             )}
             {(query.isPending || searching) && (
-                <div className="admin-panel item-loading" role="status"><Spin />{common.loading}</div>
+                <div className="admin-panel item-loading" role="status">{common.loading}</div>
             )}
             {!searching && data && (data.results.length > 0 ? (
                 <ItemList
@@ -90,14 +99,9 @@ export default function ItemsPage({ user }: { user: User }) {
                 />
             ) : (
                 <div className="admin-panel item-empty">
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
+                    {empty}
                 </div>
             ))}
-            {data && !searching && data.count > filter.size && (
-                <Pagination current={filter.page} pageSize={filter.size} total={data.count}
-                    showSizeChanger={false} align="center" responsive
-                    onChange={changePage} />
-            )}
             {editor && (
                 <ItemEditor editor={editor} userId={user.id} onSaved={onSaved} close={() => setEditor(undefined)} />
             )}

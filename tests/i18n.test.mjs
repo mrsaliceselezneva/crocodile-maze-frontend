@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { auth, dictionaries } from "../src/i18n/index.ts";
-import { passwordHint, passwordRules, textRules } from "../src/auth/validation.ts";
+import { passwordHint, passwordRules, textRules, validatePassword, validateText, passwordTooShort, textTooLong } from "../src/auth/validation.ts";
 
 function messageKeys(group, prefix = "") {
     return Object.entries(group).flatMap(([key, value]) => {
@@ -31,4 +31,16 @@ test("подсказки и ошибки используют лимиты из 
         assert.ok(message.includes(String(limit)));
         assert.doesNotMatch(message, /\{\w+\}/);
     }
+});
+
+test("диалог пользователя сохраняет ограничения и переводы ошибок полей", () => {
+    const { validation } = auth;
+    assert.equal(validateText("  ", validation.firstNameRequired), validation.firstNameRequired);
+    assert.equal(validateText(" " + "x".repeat(150), validation.firstNameRequired), undefined);
+    assert.equal(validateText("x".repeat(151), validation.firstNameRequired), textTooLong);
+    assert.equal(validatePassword(""), validation.passwordRequired);
+    assert.equal(validatePassword("abc"), passwordTooShort);
+    assert.equal(validatePassword("abc defg"), validation.passwordCharacters);
+    assert.equal(validatePassword("12345678"), validation.passwordNumeric);
+    assert.equal(validatePassword("a9!@#$%_-"), undefined);
 });

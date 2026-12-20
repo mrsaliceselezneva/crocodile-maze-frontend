@@ -63,40 +63,40 @@
     }
 }
 
-.requests__pages {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    justify-content: center;
-    font-variant-numeric: tabular-nums;
-    color: var(--secondary);
+.requests__tabs button { position: relative; }
+
+.requests__hint {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 10px);
+    background: #101612;
+    color: var(--color-text);
+    border: 1px solid var(--rim);
+    border-radius: 9px;
+    font-size: 14px;
+    padding: 5px 10px;
+    box-shadow: 0 3px 12px #0005;
+    z-index: 1;
 }
 
-.requests__pages .ant-btn {
-    width: 44px;
-    height: 44px;
+.requests__tabs button:focus-visible .requests__hint { display: block; }
+
+@media (hover: hover) {
+    .requests__tabs button:hover .requests__hint { display: block; }
 }
 
-.requests__tools .ant-input-affix-wrapper,
-.requests__tools .ant-btn {
+.requests__tools .maze-search, .requests__tools .maze-button {
     height: 46px;
-    border-color: var(--rim);
-    background-color: #1b211e;
-    color: var(--secondary);
-    font-family: inherit;
     font-size: 15px;
 }
 
-.requests__tools .ant-btn {
-    width: 46px;
-}
+.requests__tools .maze-button { width: 46px; }
 
-.requests__tools .ant-input-prefix {
-    margin-inline-end: 10px;
-}
-
-.requests__tools input::placeholder {
-    color: #aeb6ab;
+.requests__table tr > :first-child { width: 78px; }
+.student-id {
+    color: var(--color-text-muted);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
 }
 
 .requests__table, .requests__empty {
@@ -146,57 +146,11 @@
     border-radius: 34%;
 }
 
-.requests__table .ant-btn {
-    height: 40px;
-    font-family: inherit;
-}
-
 .requests__actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 10px;
-}
-
-.requests__table .requests__reject {
-    width: 40px;
-    flex: none;
-    color: var(--secondary);
-    font-size: 19px;
-}
-
-.requests__table .requests__reject:is(:hover, :focus-visible) {
-    background: var(--color-accent-soft);
-    color: var(--color-accent-text);
-}
-
-.requests__confirm {
-    width: min(304px, 100vw - 48px);
-    overflow-wrap: anywhere;
-}
-
-.requests__confirm .ant-btn {
-    min-height: 36px;
-    padding-inline: 14px;
-    font-size: 14px;
-}
-
-.requests__notice {
-    overflow-wrap: anywhere;
-    color: var(--secondary);
-}
-
-.requests__notice--approved, .requests__notice--accepted {
-    color: var(--color-accent-text);
-}
-
-.requests__notice--rejected {
-    color: #ff9a81;
-}
-
-.requests__notice .codeforces-handle {
-    color: inherit;
-    text-decoration-color: currentColor;
 }
 
 .requests__empty {
@@ -251,20 +205,15 @@
         gap: 8px;
     }
 
-    .requests__tools .ant-input-affix-wrapper {
-        padding-inline: 10px;
-        font-size: 16px;
-    }
+    .requests__tools input::placeholder { font-size: 14px; }
+}
 
-    .requests__tools input::placeholder {
-        font-size: 14px;
-    }
-
-    .requests__table, .requests__table tbody {
+@container users (max-width: 670px) {
+    .requests__list, .requests__list tbody {
         display: block;
     }
 
-    .requests__table thead {
+    .requests__list thead {
         position: absolute;
         clip-path: inset(50%);
         width: 1px;
@@ -272,53 +221,39 @@
         overflow: hidden;
     }
 
-    .requests__table tbody tr {
+    .requests__list tbody tr {
+        position: relative;
         display: grid;
         padding: 16px;
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .requests__table tbody tr + tr {
-        border-top: 1px solid var(--rim);
-    }
-
-    .requests__table tr > :last-child {
-        width: auto;
-    }
-
-    .requests__table tbody :is(th, td) {
+    .requests__list tbody tr + tr { border-top: 1px solid var(--rim); }
+    .requests .requests__list tbody tr > :is(td, th) {
         padding: 0;
+        width: auto;
         border: 0;
     }
 
-    .requests__student {
-        position: relative;
-        padding-left: calc(var(--avatar) + 12px);
+    .requests__list .student-id {
+        position: absolute;
+        top: 16px;
+        right: 16px;
     }
 
-    .requests__student .dice-avatar {
+    .requests__list .requests__student {
+        position: relative;
+        padding-left: calc(var(--avatar) + 12px);
+        padding-right: 52px;
+        min-height: 20px;
+    }
+
+    .requests__list .requests__student .dice-avatar {
         position: absolute;
         top: 0;
         left: 0;
     }
 
-    .requests__table td.requests__handle {
-        margin: 3px 0 16px calc(var(--avatar) + 12px);
-    }
-
-    .requests__table .ant-btn {
-        height: 44px;
-    }
-
-    .requests__actions .ant-btn-primary {
-        flex: 1;
-    }
-
-    .requests__table .requests__reject {
-        width: 44px;
-    }
-
-    .requests__table tbody tr > :last-child {
-        text-align: left;
-    }
+    .requests__list td.requests__handle { margin: 3px 0 16px calc(var(--avatar) + 12px); }
+    .requests__actions .maze-button--accent { flex: 1; }
 }

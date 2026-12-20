@@ -1,0 +1,63 @@
+.user-dialog form, .user-dialog__names {
+    display: grid;
+    gap: 12px;
+}
+
+.user-dialog__names {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.user-dialog__identity {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+}
+
+.user-dialog__identity .dice-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 34%;
+}
+
+.user-dialog__identity > span:last-child {
+    margin-left: auto;
+    color: var(--color-accent-text);
+}
+
+.user-dialog__input {
+    position: relative;
+}
+
+.user-dialog__input:has(button) input {
+    padding-right: 46px;
+}
+
+.user-dialog__eye {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 42px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    cursor: pointer;
+    background: url("@/assets/auth/pupil.svg") center no-repeat, url("@/assets/auth/eye.svg") center no-repeat;
+}
+
+.user-dialog__eye[data-visible="true"]::after {
+    content: "";
+    display: block;
+    margin: auto;
+    width: 26px;
+    height: 2px;
+    background: #adb8ab;
+    transform: rotate(-40deg);
+}
+
+.user-dialog small:not(.maze-error) {
+    color: var(--color-text-muted);
+    font-size: 13px;
+}

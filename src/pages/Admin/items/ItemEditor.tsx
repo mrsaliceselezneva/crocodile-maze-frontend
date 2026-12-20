@@ -1,15 +1,16 @@
-import { useState } from "react";
-import { useItemImage } from "./useItemImage";
-import { Alert, Button, Form, Modal } from "antd";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AdminApiError, adminRequest } from "@/api/admin";
+import Dialog from "@/components/Controls/Dialog";
 import ItemCard from "@/components/ItemCard/ItemCard";
 import { common, items as text } from "@/i18n";
 import ItemFields from "./ItemFields";
+import { useItemImage } from "./useItemImage";
 import {
-    categoryDefaults, imageRequest, initialDraft, normalizeDraft, templateRequest,
+    codePattern, imageRequest, initialDraft, normalizeDraft, templateRequest,
     type Draft, type Editor, type Item, type SavedTemplate,
 } from "./model";
+import "./ItemEditor.css";
 
 type Props = {
     userId: number;
@@ -18,11 +19,32 @@ type Props = {
     onSaved: () => void;
 };
 
+function validate(draft: Draft) {
+    const errors: Record<string, string> = {};
+    if (!draft.name) errors.name = text.required;
+    else if (draft.name.length > 150) errors.name = text.maxName;
+    if (!Number.isInteger(draft.max_stack) || draft.max_stack < 1 || draft.max_stack > 2147483647) {
+        errors.max_stack = text.stackRange;
+    }
+    if (draft.is_equippable && !codePattern.test(draft.equipment_slot)) {
+        errors.equipment_slot = draft.equipment_slot ? text.invalidCode : text.required;
+    }
+    const seen = new Set<string>();
+    draft.effects.forEach(({ code, value }, i) => {
+        if (!codePattern.test(code)) errors[`effects_${i}_code`] = code ? text.invalidCode : text.required;
+        else if (seen.has(code)) errors[`effects_${i}_code`] = text.duplicateCode;
+        if (!Number.isFinite(value)) errors[`effects_${i}_value`] = text.effectRange;
+        seen.add(code);
+    });
+    return errors;
+}
+
 export default function ItemEditor({ userId, editor, close, onSaved }: Props) {
     const client = useQueryClient();
-    const [form] = Form.useForm<Draft>();
-    const [defaults] = useState(() => initialDraft(editor));
-    const values = { ...defaults, ...Form.useWatch([], { form, preserve: true }) };
+    const [values, setValues] = useState(() => initialDraft(editor));
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const errorBanner = useRef<HTMLDivElement>(null);
+    const draft = normalizeDraft(values);
     const image = useItemImage(userId, editor.mode === "create" ? undefined : editor.item);
     const [saved, setSaved] = useState<SavedTemplate>();
     const [partial, setPartial] = useState(false);
@@ -34,7 +56,6 @@ export default function ItemEditor({ userId, editor, close, onSaved }: Props) {
         gcTime: 0,
         mutationFn: async () => {
             setPartial(false);
-            const draft = normalizeDraft(form.getFieldsValue(true));
             const request = templateRequest(editor, draft, saved);
             const artwork = imageRequest(editor, image.file, image.original.data);
             let id = saved?.id;
@@ -56,68 +77,77 @@ export default function ItemEditor({ userId, editor, close, onSaved }: Props) {
         onSuccess: onSaved,
         onError(error) {
             if (error instanceof AdminApiError) {
-                const names = Object.keys(error.fields).filter(name => Object.keys(defaults).includes(name));
-                form.setFields(names.map(name => ({ name: name as keyof Draft, errors: error.fields[name] })));
+                setErrors(Object.fromEntries(Object.entries(error.fields).map(([field, messages]) => [field, messages.join(" ")])));
             }
         },
     });
-    const serverErrors = save.error instanceof AdminApiError ? save.error.fields : {};
-    const imageError = image.invalid ? text.badImage : serverErrors.image?.join(" ");
-    const resetError = () => {
+
+    useEffect(() => {
+        const first = Object.keys(errors)[0];
+        const control = first && document.getElementById(`item_${first}`);
+        if (control) control.focus();
+        else if (save.error) errorBanner.current?.scrollIntoView({ block: "nearest" });
+    }, [errors, save.error]);
+
+    function resetError() {
         if (save.isError) save.reset();
-    };
+        if (Object.keys(errors).length) setErrors({});
+    }
 
     return (
-        <Modal
-            open centered width={870}
+        <Dialog
             className="item-editor"
             title={text.title[editor.mode]}
-            okText={text.save}
-            cancelText={text.cancel}
-            mask={{ closable: false }}
-            keyboard={!save.isPending}
-            closable={!save.isPending}
-            cancelButtonProps={{ disabled: save.isPending }}
-            confirmLoading={save.isPending}
-            okButtonProps={{ disabled: unavailable, "aria-label": text.save }}
-            onCancel={close}
-            onOk={() => form.submit()}
+            onClose={close}
+            busy={save.isPending}
+            closeOnBackdrop={false}
+            footer={<>
+                <button type="button" className="maze-button" disabled={save.isPending} onClick={close}>{text.cancel}</button>
+                <button type="submit" form="item" className="maze-button maze-button--accent"
+                    disabled={unavailable || save.isPending}>{text.save}</button>
+            </>}
         >
-            {save.error && <Alert type="error" showIcon title={partial ? text.partial : save.error.message}
-                description={partial ? imageError || save.error.message : undefined} />}
+            {save.error && (
+                <div ref={errorBanner} className="maze-error" role="alert">
+                    {partial ? <>{text.partial} {errors.image || save.error.message}</> : save.error.message}
+                </div>
+            )}
             {image.useOriginal && image.original.error && (
-                <Alert type="warning" showIcon title={text.imageFailed}
-                    action={<Button loading={image.original.isFetching} onClick={() => void image.original.refetch()}>
-                        {common.retry}
-                    </Button>} />
+                <div className="maze-error" role="alert">
+                    {text.imageFailed}
+                    <button className="maze-button" type="button" disabled={image.original.isFetching}
+                        onClick={() => void image.original.refetch()}>{common.retry}</button>
+                </div>
             )}
             <div className="item-editor__columns">
-                <Form
-                    form={form}
-                    name="item"
-                    initialValues={defaults}
-                    layout="vertical"
-                    requiredMark={false}
-                    scrollToFirstError={{ block: "nearest", focus: true }}
-                    disabled={save.isPending}
-                    onValuesChange={(changed: Partial<Draft>) => {
-                        resetError();
-                        if (changed.category) form.setFieldsValue(categoryDefaults(changed.category));
-                    }}
-                    onFinish={() => {
-                        if (!save.isPending && !unavailable) save.mutate();
-                    }}
-                >
-                    <ItemFields values={values} hasImage={image.useOriginal || !!image.url} imageError={imageError} onImage={next => {
-                        resetError();
-                        void image.choose(next);
-                    }} />
-                </Form>
+                <form id="item" noValidate onSubmit={event => {
+                    event.preventDefault();
+                    if (save.isPending || unavailable) return;
+                    const invalid = validate(draft);
+                    setErrors(invalid);
+                    if (!Object.keys(invalid).length) save.mutate();
+                }}>
+                    <fieldset disabled={save.isPending}>
+                        <ItemFields
+                            values={values} errors={errors} disabled={save.isPending}
+                            hasImage={image.useOriginal || !!image.url}
+                            imageError={image.invalid ? text.badImage : errors.image}
+                            onChange={patch => {
+                                resetError();
+                                setValues(current => ({ ...current, ...patch }));
+                            }}
+                            onImage={next => {
+                                resetError();
+                                void image.choose(next);
+                            }}
+                        />
+                    </fieldset>
+                </form>
                 <aside className="item-preview" aria-label={text.preview}>
                     <h4>{text.preview}</h4>
-                    <ItemCard item={{ ...normalizeDraft(values), image: image.url }} />
+                    <ItemCard item={{ ...draft, image: image.url }} />
                 </aside>
             </div>
-        </Modal>
+        </Dialog>
     );
 }

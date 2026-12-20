@@ -1,3 +1,7 @@
+.admin-content {
+    font: 14px/1.5 "Maze Sans", var(--sans);
+}
+
 .admin-content > section {
     scroll-margin-top: 16px;
 }
@@ -22,8 +26,4 @@
     border-radius: 16px;
     min-width: 0;
     overflow: hidden;
-}
-
-.admin-content .ant-btn-primary:not(.ant-btn-dangerous) {
-    font-weight: 700;
 }

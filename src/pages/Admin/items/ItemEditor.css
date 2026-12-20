@@ -1,0 +1,129 @@
+.item-editor {
+    --dialog-width: 870px;
+}
+
+.item-editor .maze-dialog__body > .maze-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.item-editor__columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(232px, 34%);
+    gap: 28px;
+}
+
+.item-preview {
+    position: sticky;
+    align-self: start;
+    top: 0;
+    max-height: calc(100dvh - 192px);
+    overflow-y: auto;
+}
+
+.item-preview h4 {
+    margin: 0 0 10px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.item-editor fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.item-editor textarea.maze-input {
+    resize: vertical;
+    min-height: 68px;
+    height: auto;
+    max-height: 34dvh;
+    padding-block: 10px;
+    field-sizing: content;
+}
+
+.item-editor__pair, .item-effects__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+}
+
+.item-editor__upload, .item-effects__header, .item-editor__flags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.item-editor__upload > span {
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.item-editor__flags {
+    column-gap: 16px;
+}
+
+.item-editor__flags label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    cursor: pointer;
+}
+
+.item-editor__flags input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--color-accent-text);
+}
+
+.item-effects {
+    border-top: 1px solid var(--color-border);
+    padding-top: 10px;
+}
+
+.item-effects__header {
+    justify-content: space-between;
+}
+
+.item-effects__header .maze-button {
+    color: var(--color-accent-text);
+}
+
+.item-effects__row {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+@media (max-width: 700px) {
+    .item-editor__columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .item-preview {
+        position: static;
+        max-height: none;
+    }
+}
+
+@media (max-width: 420px) {
+    .item-editor__pair {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .item-effects__row {
+        gap: 4px;
+    }
+}

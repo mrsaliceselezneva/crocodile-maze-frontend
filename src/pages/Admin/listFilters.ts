@@ -18,12 +18,14 @@ function readPage(params: URLSearchParams, maxLength: number) {
 export function readUserFilter(params: URLSearchParams): UserFilter {
     const sort = params.get("sort") ?? "";
     const order = choice(adminUsers.columns, sort.replace(/^-/, ""));
+    const direction = params.get("order");
     const size = Number(params.get("size"));
     return {
         ...readPage(params, 301),
         role: choice(adminUsers.roles, params.get("role")),
         order: order ?? initialFilter.order,
-        descending: order ? sort.startsWith("-") : initialFilter.descending,
+        descending: !order ? initialFilter.descending
+            : direction === "asc" || direction === "desc" ? direction === "desc" : sort.startsWith("-"),
         size: [10, 25, 50].includes(size) ? size : initialFilter.size,
     };
 }
@@ -53,9 +55,8 @@ export function listUrl(filter: ItemFilter | UserFilter | RegistrationFilter) {
         if (filter.status !== "APPROVED") params.set("tab", filter.status.toLowerCase());
     } else if ("order" in filter) {
         if (filter.role) params.set("role", filter.role);
-        if (filter.order !== initialFilter.order || filter.descending !== initialFilter.descending) {
-            params.set("sort", (filter.descending ? "-" : "") + filter.order);
-        }
+        params.set("sort", filter.order);
+        params.set("order", filter.descending ? "desc" : "asc");
         if (filter.size !== initialFilter.size) params.set("size", String(filter.size));
     } else {
         if (filter.category) params.set("category", filter.category);

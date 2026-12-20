@@ -1,7 +1,7 @@
 import { theme, type ThemeConfig } from "antd";
 
 const styles = getComputedStyle(document.documentElement);
-export const color = (name: string) => styles.getPropertyValue(`--color-${name}`).trim();
+const color = (name: string) => styles.getPropertyValue(`--color-${name}`).trim();
 
 export const appTheme: ThemeConfig = {
     algorithm: theme.darkAlgorithm,
@@ -22,17 +22,6 @@ export const appTheme: ThemeConfig = {
         controlHeightLG: 48,
     },
     components: {
-        Select: {
-            colorPrimary: color("accent-text"),
-            colorPrimaryHover: color("accent"),
-            activeBorderColor: color("accent-text"),
-            hoverBorderColor: color("accent"),
-            activeOutlineColor: color("accent-soft"),
-            optionSelectedBg: color("accent-soft"),
-            optionSelectedColor: color("accent-text"),
-            controlItemBgActiveHover: color("accent-soft"),
-            optionActiveBg: color("surface-raised"),
-        },
         Input: {
             activeBorderColor: color("accent-text"),
             hoverBorderColor: color("accent"),

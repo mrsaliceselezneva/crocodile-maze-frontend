@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Button } from "antd";
+import "@/components/Controls/Controls.css";
 import type { User } from "@/api/auth";
 import { account, common } from "@/i18n";
 import crocodile from "@/assets/auth/crocodile.png";
@@ -36,9 +36,9 @@ function GuestRequest({ user, checking, onCheck }: Pick<Props, "user" | "checkin
         <div className="pending-request">
             <h2 aria-live="polite">{rejected ? account.request.rejected : account.request.title}</h2>
             <p>{rejected ? account.request.rejectedDescription : account.request.description}</p>
-            <Button type="primary" size="large" loading={checking} onClick={checkStatus}>
+            <button type="button" className="maze-button maze-button--accent" disabled={checking} onClick={checkStatus}>
                 {account.request.checkStatus}
-            </Button>
+            </button>
             {checked && !rejected && <p role="status">{account.request.pending}</p>}
         </div>
     );

@@ -18,3 +18,14 @@ export const passwordRules = [
     { pattern: /^[A-Za-z0-9!@#$%_-]+$/, message: validation.passwordCharacters },
     { pattern: /[^0-9]/, message: validation.passwordNumeric },
 ];
+
+export function validateText(value: string, requiredMessage: string) {
+    const trimmed = value.trim();
+    if (!trimmed) return requiredMessage;
+    if (trimmed.length > maxTextLength) return textTooLong;
+}
+
+export function validatePassword(value: string) {
+    if (!value) return validation.passwordRequired;
+    return passwordRules.find(rule => rule.pattern ? !rule.pattern.test(value) : value.length < rule.min)?.message;
+}

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "antd";
 import type { User } from "@/api/auth";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { useAvatarMotion } from "@/components/DiceAvatar/useAvatarMotion";
@@ -129,18 +128,11 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                     </div>
                     {settingsError && <p role="alert" className="form-error">{settingsError.message}</p>}
                     {error && <p role="alert" className="form-error">{error}</p>}
-                    <Button
-                        type="primary"
-                        size="large"
-                        block
-                        className="account-menu__logout"
-                        icon={<span className="account-menu__exit-icon" aria-hidden="true" />}
-                        disabled={checking}
-                        loading={leaving}
-                        onClick={signOut}
-                    >
+                    <button type="button" className="maze-button maze-button--primary account-menu__logout"
+                        disabled={checking || leaving} onClick={signOut}>
+                        <span className="account-menu__exit-icon" aria-hidden="true" />
                         {leaving ? account.profile.loggingOut : account.profile.logout}
-                    </Button>
+                    </button>
                 </div>
             </div>
         </div>
