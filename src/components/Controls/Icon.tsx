@@ -1,4 +1,7 @@
+import { mazePaths } from "./mazePaths";
+
 const paths = {
+    ...mazePaths,
     heart: "M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z",
     coin: "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 8l2.5 4-2.5 4-2.5-4Z",
     shield: "m12 2 8.5 3.5V11c0 5-4 9-8.5 11-4.5-2-8.5-6-8.5-11V5.5Z",

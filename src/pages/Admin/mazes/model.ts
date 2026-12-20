@@ -1,0 +1,157 @@
+import { mazes as text } from "../../../i18n/index.ts";
+
+export type MazeStatus = keyof typeof text.status;
+export type CellType = keyof typeof text.types;
+export type MazeObject = { index: number } & (
+    { type: "MONSTER"; monster_id: number } |
+    { type: Exclude<CellType, "EMPTY" | "MONSTER">; monster_id?: never }
+);
+export type MazeGrid = {
+    width: number;
+    height: number;
+    walls: number[];
+    objects: MazeObject[];
+    generation: keyof typeof text.modes;
+    min_path: number | null;
+};
+export type MazeSummary = {
+    id: number;
+    code: string;
+    revision: number;
+    width: number;
+    height: number;
+    status: MazeStatus;
+    path_length: number | null;
+    camps: number;
+    chests: number;
+    merchants: number;
+    monsters: { monster_id: number; name: string; count: number }[];
+};
+export type SavedMaze = MazeGrid & MazeSummary;
+export const cellIcons = {
+    EMPTY: "square", START: "start", FINISH: "finish", CAMP: "camp",
+    MONSTER: "beast", CHEST: "treasure", MERCHANT: "merchant",
+} as const;
+
+export function emptyMaze(width: number, height: number): MazeGrid {
+    return { width, height, walls: Array(width * height).fill(0), objects: [], generation: "MANUAL", min_path: null };
+}
+
+export function coordinates(index: number, width: number) {
+    return (index % width + 1) + " · " + (Math.floor(index / width) + 1);
+}
+
+function integer(value: number, min: number, max = Number.MAX_SAFE_INTEGER) {
+    return Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+export function readSummary(maze: MazeSummary) {
+    if (!maze || !integer(maze.id, 1) || !integer(maze.revision, 1) || typeof maze.code !== "string" || !maze.code
+        || !integer(maze.width, 2, 200) || !integer(maze.height, 2, 200)
+        || !Object.prototype.hasOwnProperty.call(text.status, maze.status) || !Array.isArray(maze.monsters)
+        || ![maze.camps, maze.chests, maze.merchants].every(n => integer(n, 0))
+        || maze.monsters.some(m => !m || !integer(m.monster_id, 1) || !integer(m.count, 1) || !m.name)
+        || (maze.path_length === null ? maze.status !== "DRAFT" : !integer(maze.path_length, 1))) {
+        throw new Error(text.invalid);
+    }
+    return maze;
+}
+
+export function readGrid<T extends MazeGrid>(grid: T): T {
+    const { width, height, walls, objects } = grid;
+    if (!integer(width, 2, 200) || !integer(height, 2, 200) || !Array.isArray(walls)
+        || walls.length !== width * height || !Array.isArray(objects)
+        || walls.some((bits, i) => !integer(bits, 0, 3) || ((i + 1) % width === 0 && (bits & 1))
+            || (i >= width * (height - 1) && (bits & 2)))) throw new Error(text.invalid);
+
+    const cells = new Set<number>();
+    const unique = new Set<string>();
+    for (const cell of objects) {
+        if (!cell || !integer(cell.index, 0, walls.length - 1) || cells.has(cell.index)
+            || !Object.prototype.hasOwnProperty.call(cellIcons, cell.type) || String(cell.type) === "EMPTY"
+            || (cell.type === "MONSTER" && !integer(cell.monster_id, 1)) || unique.has(cell.type)) {
+            throw new Error(text.invalid);
+        }
+        cells.add(cell.index);
+        if (cell.type === "START" || cell.type === "FINISH") unique.add(cell.type);
+    }
+    return grid;
+}
+
+export function readMaze(maze: SavedMaze) {
+    readSummary(maze);
+    if (!Object.prototype.hasOwnProperty.call(text.modes, maze.generation) || (maze.generation === "MANUAL"
+        ? maze.min_path !== null : !integer(maze.min_path ?? 0, 1, maze.width * maze.height - 1))) {
+        throw new Error(text.invalid);
+    }
+    return readGrid(maze);
+}
+
+// Каждая внутренняя стена хранится один раз — у левой или нижней клетки.
+// Внешний контур всегда закрыт, поэтому для него нет редактируемой грани.
+export type Edge = { index: number; bit: 1 | 2 };
+export type Direction = "Left" | "Right" | "Up" | "Down";
+
+export function edgeAt({ width, height }: MazeGrid, index: number, side: Direction): Edge | null {
+    switch (side) {
+        case "Left": return index % width ? { index: index - 1, bit: 1 } : null;
+        case "Right": return (index + 1) % width ? { index, bit: 1 } : null;
+        case "Up": return index + width < width * height ? { index, bit: 2 } : null;
+        case "Down": return index >= width ? { index: index - width, bit: 2 } : null;
+    }
+}
+
+export function toggleWall(grid: MazeGrid, edge: Edge): MazeGrid {
+    const walls = grid.walls.slice();
+    walls[edge.index] ^= edge.bit;
+    return { ...grid, walls };
+}
+
+export function setCell(grid: MazeGrid, index: number, type: CellType, monsterId?: number): MazeGrid {
+    const current = grid.objects.find(cell => cell.index === index);
+    if ((current?.type ?? "EMPTY") === type && current?.monster_id === monsterId) return grid;
+    const unique = type === "START" || type === "FINISH";
+    const objects = grid.objects.filter(c => c.index !== index && !(unique && c.type === type));
+    if (type === "MONSTER") {
+        if (!monsterId) throw new Error(text.noMonsters);
+        objects.push({ index, type, monster_id: monsterId });
+    } else if (type !== "EMPTY") objects.push({ index, type });
+    return { ...grid, objects };
+}
+
+export function readyError(grid: MazeGrid) {
+    const start = grid.objects.find(c => c.type === "START");
+    const finish = grid.objects.find(c => c.type === "FINISH");
+    if (!start) return text.noStart;
+    if (!finish) return text.noFinish;
+    // Повторяем проверку проходимости до отправки. Итоговое решение принимает сервер.
+    const queue = [start.index];
+    const seen = new Uint8Array(grid.walls.length);
+    seen[start.index] = 1;
+    const steps = { Left: -1, Right: 1, Up: grid.width, Down: -grid.width };
+    const directions = Object.keys(steps) as Direction[];
+    for (let i = 0; i < queue.length; i++) {
+        const index = queue[i];
+        if (index === finish.index) return;
+        for (const side of directions) {
+            const edge = edgeAt(grid, index, side);
+            const next = index + steps[side];
+            if (edge && !seen[next] && !(grid.walls[edge.index] & edge.bit)) {
+                seen[next] = 1;
+                queue.push(next);
+            }
+        }
+    }
+    return text.unreachable;
+}
+
+export function saveRequest(grid: MazeGrid, status: "DRAFT" | "READY", original?: MazeSummary) {
+    if (original && original.status !== "DRAFT") throw new Error(text.readOnly);
+    const { width, height, walls, objects, generation, min_path } = grid;
+    return {
+        method: original ? "PUT" as const : "POST" as const,
+        path: original ? "mazes/" + original.id : "mazes",
+        body: { width, height, walls, objects, generation, min_path, status,
+            ...(original && { revision: original.revision }) },
+    };
+}

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import "@/components/Controls/Controls.css";
 import type { User } from "@/api/auth";
-import { account, common } from "@/i18n";
+import { account, common, mazes } from "@/i18n";
 import crocodile from "@/assets/auth/crocodile.png";
 import entrance from "@/assets/maze/entrance.png";
 import passage from "@/assets/account/mazeart.png";
@@ -13,6 +13,7 @@ import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
 import "./RegistrationRequests.css";
 
+const MazesPage = lazy(() => import("../Admin/mazes/MazesPage"));
 const InventoryPage = lazy(() => import("../Inventory/InventoryPage"));
 const AdminLayout = lazy(() => import("../Admin/AdminLayout"));
 
@@ -87,7 +88,11 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const users = user.role === "ADMIN" && page.icon === "users";
     const items = user.role === "ADMIN" && page.icon === "catalog";
     const monsters = user.role === "ADMIN" && page.icon === "monster";
-    const management = users || items || monsters;
+    // Адрес общий с игровым экраном ученика. Загружаем схему только для администратора.
+    const manageMazes = user.role === "ADMIN" && page.path === "/game";
+    const [mazeHeader, setMazeHeader] = useState<HTMLDivElement | null>(null);
+    const unsavedMaze = useRef(false);
+    const management = users || items || monsters || manageMazes;
     const backpack = page.path === "/backpack";
     const requests = useRegistrationRequests(user, users);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
@@ -111,19 +116,26 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         pendingCount={count}
                     />
                 )}
-                <h1>{page.title}</h1>
+                {manageMazes ? <div ref={setMazeHeader} className="maze-heading" /> : <h1>{page.title}</h1>}
                 <AccountMenu
                     key={user.id}
                     user={user}
                     checking={checking}
-                    onLogout={onLogout}
+                    onLogout={async () => {
+                        if (unsavedMaze.current && !window.confirm(mazes.leave)) return;
+                        await onLogout();
+                    }}
                     covered={overlayOpen}
                     onPin={closeOverlay}
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
             <main className={backpack ? "account__inventory" : management ? "account__requests" : "account__stage"} inert={overlayOpen}>
-                {backpack ? (
+                {manageMazes ? (
+                    <Suspense fallback={<p role="status">{common.loading}</p>}>
+                        {mazeHeader && <MazesPage key={user.id} userId={user.id} header={mazeHeader} dirty={unsavedMaze} />}
+                    </Suspense>
+                ) : backpack ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         <InventoryPage key={user.id} userId={user.id} />
                     </Suspense>

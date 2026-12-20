@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mazes } from "../src/i18n/index.ts";
+import {
+    coordinates, edgeAt, emptyMaze, readGrid, readMaze, readyError, saveRequest, setCell, toggleWall,
+} from "../src/pages/Admin/mazes/model.ts";
+import { hitTest, maxScale, screenRow, viewport, zoomAt } from "../src/pages/Admin/mazes/geometry.ts";
+
+const draft = {
+    id: 8, revision: 3, code: "M-008", status: "DRAFT", path_length: null,
+    camps: 0, chests: 0, merchants: 0, monsters: [],
+};
+
+test("ручное создание позволяет сохранить неполный черновик и продолжить с его ревизии", () => {
+    const empty = emptyMaze(3, 2);
+    assert.deepEqual(empty.walls, [0, 0, 0, 0, 0, 0]);
+    assert.equal(readyError(empty), mazes.noStart);
+    const first = setCell(empty, 0, "START");
+    assert.equal(readyError(first), mazes.noFinish);
+    const request = saveRequest(first, "DRAFT");
+    assert.deepEqual(request, { method: "POST", path: "mazes", body: { ...first, status: "DRAFT" } });
+    const loaded = readMaze({ ...request.body, ...draft });
+    const ready = setCell(setCell(loaded, 5, "FINISH"), 1, "CAMP");
+    assert.equal(readyError(ready), undefined);
+    assert.deepEqual(saveRequest(ready, "READY", loaded), {
+        method: "PUT", path: "mazes/8", body: { ...first, objects: ready.objects, revision: 3, status: "READY" },
+    });
+    for (const status of ["READY", "IN_USE"]) {
+        assert.throws(() => saveRequest(ready, "DRAFT", { ...loaded, status }));
+    }
+});
+
+test("правка сгенерированной карты сохраняет параметры генерации и не меняет исходную заготовку", () => {
+    for (const generation of ["QUICK", "FULL"]) {
+        const objects = [{ index: 0, type: "START" }, { index: 5, type: "FINISH" }];
+        if (generation === "FULL") objects.push({ index: 2, type: "MONSTER", monster_id: 7 });
+        const grid = readGrid({ width: 3, height: 2, min_path: 3, generation, walls: [2, 2, 0, 0, 0, 0], objects });
+        const original = structuredClone(grid);
+        const changed = setCell(toggleWall(grid, edgeAt(grid, 1, "Up")), 2, "CHEST");
+        const { body } = saveRequest(changed, "READY");
+        assert.equal(readyError(changed), undefined);
+        assert.equal(body.min_path, 3);
+        assert.equal(body.generation, generation);
+        assert.deepEqual(body.objects.find(cell => cell.index === 2), { index: 2, type: "CHEST" });
+        assert.deepEqual(body.walls, [2, 0, 0, 0, 0, 0]);
+        assert.deepEqual(grid, original);
+    }
+});
+
+test("стена общая для соседей, путь не перескакивает с конца строки в начало следующей", () => {
+    const grid = setCell(setCell(emptyMaze(3, 2), 2, "START"), 3, "FINISH");
+    assert.equal(edgeAt(grid, 2, "Right"), null);
+    assert.equal(edgeAt(grid, 3, "Left"), null);
+    assert.equal(edgeAt(grid, 1, "Down"), null);
+    assert.equal(edgeAt(grid, 4, "Up"), null);
+    const first = toggleWall(grid, edgeAt(grid, 2, "Left"));
+    const closed = toggleWall(first, edgeAt(grid, 4, "Right"));
+    assert.equal(readyError(closed), mazes.unreachable);
+    assert.equal(readyError(toggleWall(closed, edgeAt(closed, 1, "Right"))), undefined);
+    assert.deepEqual(toggleWall(closed, edgeAt(closed, 5, "Left")), first);
+});
+
+test("повторная установка старта или финиша переносит клетку, тип монстра можно заменить и убрать", () => {
+    let grid = emptyMaze(3, 2);
+    for (const [index, type] of [[0, "START"], [1, "FINISH"], [2, "START"], [3, "FINISH"]]) {
+        grid = setCell(grid, index, type);
+    }
+    assert.deepEqual(grid.objects, [{ index: 2, type: "START" }, { index: 3, type: "FINISH" }]);
+    assert.throws(() => setCell(grid, 1, "MONSTER"));
+    const changed = setCell(setCell(grid, 1, "MONSTER", 8), 1, "MONSTER", 9);
+    assert.deepEqual(changed.objects.at(-1), { index: 1, type: "MONSTER", monster_id: 9 });
+    assert.deepEqual(setCell(changed, 1, "EMPTY"), grid);
+});
+
+test("редактор отвергает неверные размеры, внешние стены, неизвестные и дублирующиеся клетки", () => {
+    const grid = emptyMaze(2, 2);
+    const start = { index: 0, type: "START" };
+    for (const patch of [
+        emptyMaze(1, 2), emptyMaze(201, 2), { walls: [0] }, { walls: [4, 0, 0, 0] },
+        { walls: [0, 1, 0, 0] }, { walls: [0, 0, 2, 0] }, { objects: [{ index: 4, type: "CHEST" }] },
+        { objects: [start, { index: 1, type: "START" }] }, { objects: [start, { index: 0, type: "CAMP" }] },
+        { objects: [{ index: 0, type: "MONSTER" }] }, { objects: [{ index: 0, type: "UNKNOWN" }] },
+    ]) assert.throws(() => readGrid({ ...grid, ...patch }));
+    for (const patch of [
+        { revision: 0 }, { status: "READY" }, { generation: "QUICK", min_path: 4 }, { min_path: 1 },
+    ]) assert.throws(() => readMaze({ ...grid, ...draft, ...patch }));
+});
+
+test("нумерация начинается снизу слева, нажатия с двух сторон грани выбирают одну стену", () => {
+    const grid = emptyMaze(3, 2);
+    const view = viewport(grid, { width: 120, height: 80 }, { x: 0, y: 0, scale: 40 });
+    const at = (x, y) => hitTest(grid, view, { x, y });
+    assert.equal(coordinates(0, 3), "1 · 1");
+    assert.equal(coordinates(5, 3), "3 · 2");
+    assert.equal(screenRow(0, grid), 1);
+    assert.deepEqual(at(20, 60), { index: 0, edge: null });
+    assert.deepEqual(at(100, 20), { index: 5, edge: null });
+    for (const x of [39, 41]) assert.deepEqual(at(x, 60).edge, { index: 0, bit: 1 });
+    for (const y of [39, 41]) assert.deepEqual(at(20, y).edge, { index: 0, bit: 2 });
+    assert.equal(at(-1, 60), null);
+    assert.equal(at(120, 60), null);
+});
+
+test("масштабирование большого поля удерживает клетку под курсором, масштаб ограничен", () => {
+    const grid = emptyMaze(120, 80);
+    const area = { width: 600, height: 400 };
+    const view = viewport(grid, area, { x: 60, y: 40, scale: 20 });
+    const offset = { x: 90, y: -70 };
+    const pointer = { x: 390, y: 130 };
+    const zoomed = viewport(grid, area, zoomAt(view, 60, offset));
+    assert.deepEqual(hitTest(grid, view, pointer), hitTest(grid, zoomed, pointer));
+    assert.equal(zoomAt(view, 1000, offset).scale, maxScale);
+    assert.equal(zoomAt(view, 0, offset).scale, view.fit);
+    const fit = viewport(grid, area, { x: 0, y: 0, scale: view.fit });
+    assert.equal(fit.cols, grid.width);
+    assert.equal(fit.rows, grid.height);
+});
