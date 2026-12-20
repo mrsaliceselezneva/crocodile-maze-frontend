@@ -1,13 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readUserFilter } from "../src/pages/Admin/listFilters.ts";
-import { actionConsequence, initialFilter, readAdminUser, roleChanges, rowActions, userParams } from "../src/pages/Admin/users/users.ts";
+import {
+    actionConsequence, creationRoles, initialFilter, profileBody, readAdminUser, roleChanges, rowActions, userParams,
+} from "../src/pages/Admin/users/users.ts";
 import { adminUsers } from "../src/i18n/index.ts";
 
 const admin = {
     id: 8, role: "ADMIN", registration_status: null,
     username: "test_admin", first_name: "Анна", last_name: "Лисова", avatar: null,
 };
+
+test("создание предлагает только ученика и учителя и отправляет выбранную роль сразу", () => {
+    assert.deepEqual(creationRoles, ["STUDENT", "TEACHER"]);
+    const form = {
+        first_name: " Мария ", last_name: " Лисова ", username: " fox ",
+        password: "Spruce71!", repeat: "Spruce71!",
+    };
+    const profile = { first_name: "Мария", last_name: "Лисова", username: "fox" };
+    for (const role of creationRoles) {
+        assert.deepEqual(profileBody(form, role), { ...profile, role, password: form.password });
+        assert.equal(actionConsequence({ action: "create" }, admin.id, role), adminUsers.consequence.create[role]);
+        assert.ok(adminUsers.success.create[role].startsWith(adminUsers.roles[role]));
+    }
+    assert.equal(actionConsequence({ action: "create" }, admin.id), adminUsers.consequence.create.STUDENT);
+    assert.deepEqual(profileBody(form), profile);
+});
 
 test("список пользователей передаёт фильтры, сортировку и страницу отдельными параметрами", () => {
     assert.deepEqual(Object.fromEntries(userParams(initialFilter)), {

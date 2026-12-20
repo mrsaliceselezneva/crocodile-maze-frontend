@@ -105,9 +105,9 @@ export default function UsersPage({ user, requests }: Props) {
                     adminId={user.id}
                     dialog={dialog}
                     onClose={() => open(null)}
-                    onSuccess={() => {
+                    onSuccess={message => {
                         open(null);
-                        notify(text.success[dialog.action]);
+                        notify(message);
                         if (dialog.action === "create") reset();
                     }}
                 />

@@ -1,4 +1,4 @@
-import type { User } from "../../../api/auth.ts";
+import type { RegistrationFields, User } from "../../../api/auth.ts";
 import { isAvatar } from "../../../api/avatar.ts";
 import { adminUsers as text } from "../../../i18n/index.ts";
 
@@ -22,6 +22,18 @@ export type UserDialogState = { action: "create"; row?: never } | {
     row: AdminUser;
 };
 export type RowAction = Exclude<UserDialogState["action"], "create" | "edit">;
+
+export const creationRoles = ["STUDENT", "TEACHER"] as const satisfies readonly User["role"][];
+export type CreationRole = typeof creationRoles[number];
+
+export function profileBody(values: RegistrationFields, createAs?: CreationRole) {
+    const profile = {
+        first_name: values.first_name.trim(),
+        last_name: values.last_name.trim(),
+        username: values.username.trim(),
+    };
+    return createAs ? { ...profile, role: createAs, password: values.password } : profile;
+}
 
 export const roleChanges = {
     approve: { endpoint: "approve", target: "STUDENT" },
@@ -70,7 +82,8 @@ export function rowActions(row: AdminUser, adminId: number): RowAction[] {
     return actions;
 }
 
-export function actionConsequence({ action, row }: UserDialogState, adminId: number) {
+export function actionConsequence({ action, row }: UserDialogState, adminId: number, role: CreationRole = creationRoles[0]) {
+    if (action === "create") return text.consequence.create[role];
     if (action === "edit") return "";
     if (action === "password" && row.id === adminId) return text.consequence.ownPassword;
     if (action === "makeTeacher" && row.role === "GUEST") {

@@ -4,21 +4,22 @@ import { AdminApiError, adminRequest } from "@/api/admin";
 import { acceptRejectedRegistration, type RegistrationFields } from "@/api/auth";
 import { sessionQuery, withAdminAccess } from "@/auth/session";
 import { passwordHint, validatePassword, validateText } from "@/auth/validation";
+import Icon from "@/components/Controls/Icon";
 import PasswordToggle from "@/components/Controls/PasswordToggle";
 import Dialog from "@/components/Controls/Dialog";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, auth, errors, adminUsers as text } from "@/i18n";
-import { actionConsequence, roleChanges, type UserDialogState } from "./users";
+import { actionConsequence, creationRoles, profileBody, roleChanges, type CreationRole, type UserDialogState } from "./users";
 import "./UserDialog.css";
 
 type Props = {
     adminId: number;
     dialog: UserDialogState;
     onClose: () => void;
-    onSuccess: () => void;
+    onSuccess: (message: string) => void;
 };
 type Values = RegistrationFields & { repeat: string };
-type Issues = Partial<Record<keyof Values, string>>;
+type Issues = Partial<Record<keyof Values | "role", string>>;
 
 const { fields, validation } = auth;
 
@@ -27,6 +28,7 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
     const client = useQueryClient();
     const form = useRef<HTMLFormElement>(null);
     const focusIssue = useRef(false);
+    const [role, setRole] = useState<CreationRole>(creationRoles[0]);
     const [values, setValues] = useState<Values>({
         first_name: row?.first_name ?? "", last_name: row?.last_name ?? "",
         username: row?.username ?? "", password: "", repeat: "",
@@ -40,20 +42,10 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
     const nextRole = identity || password ? null : action === "accept" ? "STUDENT" : roleChanges[action].target;
 
     async function saveUser() {
-        if (action === "create" || action === "edit") {
-            const profile = {
-                first_name: values.first_name.trim(),
-                last_name: values.last_name.trim(),
-                username: values.username.trim(),
-            };
-            if (action === "create") {
-                await adminRequest(client, adminId, "users/", {
-                    method: "POST",
-                    body: { ...profile, password: values.password },
-                });
-            } else {
-                await adminRequest(client, adminId, `users/${row.id}/`, { method: "PATCH", body: profile });
-            }
+        if (action === "create") {
+            await adminRequest(client, adminId, "users/", { method: "POST", body: profileBody(values, role) });
+        } else if (action === "edit") {
+            await adminRequest(client, adminId, `users/${row.id}/`, { method: "PATCH", body: profileBody(values) });
         } else if (action === "accept") {
             const result = await withAdminAccess(client, adminId, access => acceptRejectedRegistration(access, row.id));
             if (result === "missing") {
@@ -86,7 +78,7 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
         async onSuccess() {
             if (row?.id === adminId) await client.invalidateQueries(sessionQuery);
             if (action !== "password") await refreshLists();
-            onSuccess();
+            onSuccess(action === "create" ? text.success.create[role] : text.success[action]);
         },
         onError(error) {
             setReview(false);
@@ -159,7 +151,7 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
         );
     }
 
-    const consequence = actionConsequence(dialog, adminId);
+    const consequence = actionConsequence(dialog, adminId, role);
     const ok = confirming ? text.action[action]
         : action === "create" ? text.create : action === "edit" ? text.save : text.continue;
 
@@ -187,7 +179,32 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
                 </div>
             )}
             <form id="admin-user" ref={form} onSubmit={submit} noValidate>
-                {(confirming || action === "create") && <p>{consequence}</p>}
+                {confirming && <p>{consequence}</p>}
+                {action === "create" && (
+                    <fieldset className="user-dialog__role" disabled={save.isPending}>
+                        <legend>{text.columns.role}</legend>
+                        <div className="user-dialog__options">
+                            {creationRoles.map(option => (
+                                <label key={option} className="maze-button">
+                                    <input
+                                        type="radio" name="role" value={option} checked={role === option}
+                                        aria-invalid={!!issues.role} aria-describedby="admin-user_role-help"
+                                        onChange={() => {
+                                            setRole(option);
+                                            setIssues({ ...issues, role: undefined });
+                                            if (save.error) save.reset();
+                                        }}
+                                    />
+                                    <Icon name={option === "TEACHER" ? "teacher" : "student"} />
+                                    {text.roles[option]}
+                                </label>
+                            ))}
+                        </div>
+                        <small id="admin-user_role-help" aria-live="polite" className={issues.role ? "maze-error" : undefined}>
+                            {issues.role || consequence}
+                        </small>
+                    </fieldset>
+                )}
                 {identity && (
                     <>
                         <div className="user-dialog__names">
