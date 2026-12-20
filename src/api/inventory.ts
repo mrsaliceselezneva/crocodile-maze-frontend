@@ -1,9 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { withUserAccess } from "../auth/session.ts";
-import { validateItemFields } from "../components/ItemCard/item.ts";
+import { displayItem, validateItemFields } from "../components/ItemCard/item.ts";
 import { inventory as text, items } from "../i18n/index.ts";
 import { fits, occupants, pockets, slots, type Entry } from "../pages/Inventory/slots.ts";
 import { authorizedRequest, validationMessages } from "./auth.ts";
+import { userImage } from "./userImage.ts";
 
 export type Move = Pick<Entry, "id" | "slot">;
 
@@ -17,9 +18,11 @@ function readInventory(data: { items: Entry[] }): Entry[] {
             || entry.destinations.some(slot => !slots.includes(slot))) throw new Error(text.invalid);
         ids.add(entry.id);
         validateItemFields(entry.item);
-        const { item } = entry;
-        if (!Object.keys(items.categories).includes(item.category) || !Object.keys(items.rarities).includes(item.rarity)
+        const item = displayItem(entry.item);
+        if (!entry.item.category || (item.category && !Object.keys(items.categories).includes(item.category))
+            || !Object.keys(items.rarities).includes(item.rarity)
             || !fits(item, entry.slot)) throw new Error(text.invalid);
+        entry.item = item;
     }
     for (const slot of slots) {
         const content = occupants(entries, slot);
@@ -49,13 +52,5 @@ export function inventoryRequest(client: QueryClient, userId: number, move?: Mov
 }
 
 export function inventoryImage(client: QueryClient, userId: number, id: number, signal: AbortSignal) {
-    return withUserAccess(client, userId, async access => {
-        const response = await authorizedRequest(`${id}/image`, access, {
-            scope: "inventory", signal, allowMissing: true, headers: { Accept: "image/*" },
-        });
-        if (!response.ok) throw new Error(items.imageFailed);
-        const blob = await response.blob();
-        if (!blob.size || !/^image\/(png|jpeg|webp)$/.test(blob.type)) throw new Error(items.imageFailed);
-        return blob;
-    });
+    return userImage(client, userId, "inventory", `${id}/image`, signal);
 }

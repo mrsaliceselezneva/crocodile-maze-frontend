@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
-import { byGroup, corridors, nextMaze, passageIndex, swipe, coordinates } from "../src/pages/Game/model.ts";
+import { byGroup, canPlay, corridors, groupPotions, nextMaze, passageIndex, swipe, coordinates } from "../src/pages/Game/model.ts";
 import { gameApi } from "../src/pages/Game/api.ts";
 
 test("очереди независимы, закрытая карта не задерживает следующую", () => {
@@ -62,5 +62,128 @@ test("ход отправляет только направление и рев�
     assert.deepEqual(JSON.parse(calls[0].body), { direction: "UP", revision: 3 });
     await assert.rejects(gameApi(client, 22).sync());
     assert.equal(calls.length, 1);
+    client.clear();
+});
+
+const hero = {
+    health: 6, max_health: 10, coins: 4, pending: [{ id: 8 }], weapons: [{ id: 0 }, { id: 9 }], potions: [{ id: 3 }],
+};
+const chest = { hero, steps: 1, cell: "CHEST", directions: ["UP"], encounter: null, can_open: true };
+const opened = { ...chest, can_open: false, encounter: { kind: "MIMIC" } };
+const market = {
+    hero, steps: 0, cell: "MERCHANT", shop: { buy: [{ id: 0, price: 4 }, { id: 1, price: 8 }], sell: [{ id: 2 }] },
+};
+const open = { action: "OPEN" };
+const hit = { action: "ATTACK", item_id: 0 };
+const potion = { action: "USE", item_id: 3 };
+const claim = { action: "CLAIM", item_id: 8 };
+const buy = { action: "BUY", item_id: 0 };
+const sell = { action: "SELL", item_id: 2 };
+
+test("сундук можно пропустить или открыть, в бою запрещены даже доступные на карте направления", () => {
+    assert.equal(canPlay(chest, { direction: "UP" }), true);
+    assert.equal(canPlay(chest, { direction: "DOWN" }), false);
+    assert.equal(canPlay(chest, open), true);
+    assert.equal(canPlay({ ...chest, can_open: false }, open), false);
+    assert.equal(canPlay(chest, hit), false);
+    assert.equal(canPlay(opened, open), false);
+    assert.equal(canPlay(opened, { direction: "UP" }), false);
+    assert.equal(canPlay(opened, claim), false);
+    assert.equal(canPlay(chest, claim), true);
+    assert.equal(canPlay(chest, { ...claim, item_id: 88 }), false);
+});
+
+test("без шагов доступны удары рукой, оружие в руке и зелье из кармана", () => {
+    const run = { ...opened, steps: 0 };
+    assert.equal(canPlay({ ...chest, steps: 0 }, { direction: "UP" }), false);
+    assert.equal(canPlay(run, hit), true);
+    assert.equal(canPlay(run, { ...hit, item_id: 9 }), true);
+    assert.equal(canPlay(run, { ...hit, item_id: 3 }), false);
+    assert.equal(canPlay(run, potion), true);
+    assert.equal(canPlay(chest, potion), true);
+    assert.equal(canPlay(run, { ...potion, item_id: 9 }), false);
+    assert.equal(canPlay({ ...run, hero: { ...hero, health: 10 } }, potion), false);
+});
+
+test("одинаковые зелья из двух карманов образуют одну кнопку с ID первого экземпляра", () => {
+    const first = { id: 3, name: "Зелье", speed: 1, value: 2, description: "Настой трав." };
+    const other = { ...first, id: 4 };
+    const stronger = { ...first, id: 5, value: 3 };
+    const slower = { ...first, id: 6, speed: 2 };
+    assert.deepEqual(groupPotions([first, other, stronger, slower]),
+        [{ ...first, count: 2 }, { ...stronger, count: 1 }, { ...slower, count: 1 }]);
+    assert.deepEqual(groupPotions([other]), [{ ...other, count: 1 }]);
+    assert.ok(!("count" in first));
+});
+
+test("у торговца проверяются предмет, монеты и режим игры, шаги не нужны", () => {
+    assert.equal(canPlay(market, buy), true);
+    assert.equal(canPlay(market, { ...buy, item_id: 1 }), false);
+    assert.equal(canPlay(market, sell), true);
+    assert.equal(canPlay(market, { ...sell, item_id: 0 }), false);
+    for (const change of [{ cell: "CAMP" }, { encounter: {} }, { shop: null }]) {
+        assert.equal(canPlay({ ...market, ...change }, buy), false);
+        assert.equal(canPlay({ ...market, ...change }, sell), false);
+    }
+});
+
+test("на закрытой, пройденной и заблокированной карте доступны только результаты", () => {
+    for (const end of [{ closed: true }, { finished_at: "today" }, { locked: true }]) {
+        for (const [run, action] of [[chest, open], [chest, { direction: "UP" }], [opened, hit],
+            [opened, potion], [market, buy], [market, sell], [chest, claim]]) {
+            assert.equal(canPlay({ ...run, ...end }, action), false);
+        }
+    }
+});
+
+test("команды сохраняют нулевой ID, не отправляют цены и награды, не повторяются после 409", async t => {
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
+    const commands = [open, hit, potion, buy, sell, claim];
+    const payloads = [];
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        assert.equal(url, "/api/game/12/action/");
+        assert.equal(options.method, "POST");
+        assert.equal(options.headers.Authorization, "Bearer token");
+        payloads.push(JSON.parse(options.body));
+        return payloads.length > commands.length
+            ? Response.json({ detail: "Обнови состояние игры." }, { status: 409 })
+            : Response.json({ revision: payloads.length, log: ["Событие"] });
+    });
+    const api = gameApi(client, 42);
+    for (const [revision, command] of commands.entries()) {
+        const run = await api.action(12, { item_id: 1, price: 2, coins: 900, ...command }, revision);
+        assert.equal(run.revision, revision + 1);
+        assert.deepEqual(run.log, ["Событие"]);
+        assert.deepEqual(payloads[revision], { ...command, revision });
+    }
+    await assert.rejects(api.action(12, buy, 3), /Обнови состояние/);
+    await assert.rejects(gameApi(client, 7).action(12, sell, 6));
+    assert.equal(payloads.length, commands.length + 1);
+    client.clear();
+});
+
+test("игровые рисунки загружаются с токеном по назначению, для продажи используется экземпляр рюкзака", async t => {
+    const { inventoryImage } = await import("../src/api/inventory.ts");
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 8, role: "STUDENT" }, access: "valid" });
+    const calls = [];
+    const images = ["image/png", "image/jpeg", "image/webp", "text/html"];
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        calls.push({ url, ...options });
+        return new Response("picture", { headers: { "Content-Type": images.shift() } });
+    });
+    const api = gameApi(client, 8);
+    const { signal } = new AbortController();
+    assert.equal((await api.enemyImage(7, signal)).type, "image/png");
+    assert.equal((await api.offerImage(7, 31, signal)).type, "image/jpeg");
+    assert.equal((await inventoryImage(client, 8, 41, signal)).type, "image/webp");
+    assert.deepEqual(calls.map(call => call.url), [
+        "/api/game/7/enemy-image/", "/api/game/7/offer-image/31/", "/api/inventory/41/image/",
+    ]);
+    assert.ok(calls.every(call => call.headers.Authorization === "Bearer valid" && call.headers.Accept === "image/*"));
+    await assert.rejects(api.offerImage(7, 32, signal));
+    await assert.rejects(gameApi(client, 9).enemyImage(7, signal));
+    assert.equal(calls.length, 4);
     client.clear();
 });

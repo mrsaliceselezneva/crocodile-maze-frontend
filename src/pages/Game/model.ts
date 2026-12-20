@@ -1,4 +1,7 @@
-import type { mazes, monsters } from "../../i18n/index.ts";
+import type { mazes } from "../../i18n/index.ts";
+import type { GameMonster } from "../../components/MonsterCard/monster.ts";
+import type { GameItem } from "../../components/ItemCard/item.ts";
+import type { Slot } from "../Inventory/slots.ts";
 
 export const directions = ["LEFT", "UP", "DOWN", "RIGHT"] as const;
 export type Direction = typeof directions[number];
@@ -21,16 +24,28 @@ export type Assignment = {
     locked: boolean;
 };
 
-export type Encounter = {
-    name: string;
+export type Encounter = Pick<GameMonster,
+    "name" | "kind" | "intelligence" | "health" | "defense" | "coins" | "attacks" | "drop_item_name" | "drop_item_available"
+> & {
+    drop_chance: number | null;
+    has_image: boolean;
+};
+
+export type Option = { id: number; name: string; description: string; value: number; speed: 1 | 2 };
+export type Hero = {
     health: number;
+    max_health: number;
     defense: number;
     coins: number;
-    attacks: { effect: keyof typeof monsters.effects; value: number; speed: number; description: string }[];
-    drop_item_name: string | null;
-    drop_chance: number | null;
-    drop_item_available: boolean;
+    weapons: Option[];
+    potions: Option[];
+    pending: { id: number; name: string }[];
 };
+export type Battle = { health: number; defense: number; remaining: number; attack_index: number };
+export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot: Slot | ""; has_image: boolean };
+export type Shop = { buy: Offer[]; sell: Offer[] };
+export type Action = { action: "OPEN" } | { action: "ATTACK" | "USE" | "BUY" | "SELL" | "CLAIM"; item_id: number };
+export type Command = { direction: Direction } | Action;
 
 export type Run = Assignment & {
     steps: number;
@@ -41,10 +56,47 @@ export type Run = Assignment & {
     cell: keyof typeof mazes.types;
     visited: number[];
     visited_exits: number[];
+    hero: Hero;
+    can_open: boolean;
     encounter: Encounter | null;
+    battle: Battle | null;
+    shop: Shop | null;
+    event: string | null;
+    log: string[];
 };
 
 export type Queue = { steps: number; results: Assignment[] };
+
+// В запросе нужен ID ровно одного экземпляра, даже если в двух карманах одинаковые зелья.
+export function groupPotions(potions: Option[]) {
+    const groups: (Option & { count: number })[] = [];
+    for (const potion of potions) {
+        const same = groups.find(p => p.name === potion.name && p.value === potion.value
+            && p.speed === potion.speed && p.description === potion.description);
+        if (same) same.count++;
+        else groups.push({ ...potion, count: 1 });
+    }
+    return groups;
+}
+
+// Баланс шагов ограничивает только перемещение. Состав действий определяет сервер.
+export function canPlay(run: Run, command: Command): boolean {
+    if (run.finished_at || run.closed || run.locked) return false;
+    if ("direction" in command) {
+        return !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
+    }
+    if (command.action === "USE") return run.hero.health < run.hero.max_health
+        && run.hero.potions.some(p => p.id === command.item_id);
+    if (command.action === "ATTACK") return !!run.encounter && run.hero.weapons.some(w => w.id === command.item_id);
+    if (run.encounter) return false;
+    switch (command.action) {
+        case "OPEN": return run.cell === "CHEST" && run.can_open;
+        case "CLAIM": return run.hero.pending.some(item => item.id === command.item_id);
+        case "BUY": return run.cell === "MERCHANT" && !!run.shop?.buy.some(
+            item => item.id === command.item_id && item.price <= run.hero.coins);
+        case "SELL": return run.cell === "MERCHANT" && !!run.shop?.sell.some(item => item.id === command.item_id);
+    }
+}
 
 export function byGroup(list: Assignment[]) {
     const groups = new Map<number, Assignment[]>();

@@ -21,6 +21,13 @@ export type GameItem = {
 export const codePattern = /^[a-zA-Z0-9_-]{1,64}$/;
 const maxNumber = 2_147_483_647;
 
+// В сохранённых вещах встречаются категории и редкости из ранних версий каталога.
+export function displayItem<T extends GameItem>(item: T): T {
+    const category = ["KEY", "OTHER"].includes(item.category) ? "" : item.category;
+    const rarity = ["EPIC", "LEGENDARY"].includes(item.rarity) ? "RARE" : item.rarity;
+    return { ...item, category, rarity };
+}
+
 export function validStat(value: number | null) {
     return value !== null && Number.isInteger(value) && value >= 1 && value <= maxNumber;
 }

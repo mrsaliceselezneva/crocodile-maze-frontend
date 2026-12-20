@@ -1,12 +1,14 @@
-import { useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import Icon from "@/components/Controls/Icon";
 import entrance from "@/assets/maze/entrance.png";
 import { common, mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
-import { byGroup, nextMaze, type Assignment, type Direction, type Queue } from "./model";
+import { byGroup, nextMaze, type Assignment, type Queue } from "./model";
+import { Enemy, Journal, Player } from "./Adventure";
+import Merchant from "./Merchant";
+import useRun from "./useRun";
 import Rewards from "./Rewards";
 import Passage from "./Passage";
 import TravelLog from "./TravelLog";
@@ -60,45 +62,36 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
 }
 
 function Play({ id, userId, queue, open }: { id: number; userId: number; queue: Queue; open: Open }) {
-    const client = useQueryClient();
-    const api = gameApi(client, userId);
-    const key = ["game", userId, id];
-    const queueKey = ["game", userId, "list"];
-    const moving = useRef(false);
-    const query = useQuery({
-        queryKey: key, retry: false, gcTime: 0, refetchInterval: 30000,
-        queryFn: ({ signal }) => api.game(id, signal),
-    });
-    const move = useMutation({
-        mutationFn: ({ direction, revision }: { direction: Direction; revision: number }) =>
-            api.move(id, direction, revision),
-        retry: false, networkMode: "always",
-        onMutate: () => client.cancelQueries({ queryKey: key }),
-        onSuccess: async run => {
-            await client.cancelQueries({ queryKey: key });
-            client.setQueryData(key, run);
-            client.setQueryData<Queue>(queueKey, data => data && {
-                steps: run.steps, results: data.results.map(row => row.id === id
-                    ? { ...row, moves: run.moves, finished_at: run.finished_at, winner: run.winner } : row),
-            });
-            if (run.finished_at) await client.invalidateQueries({ queryKey: queueKey });
-        },
-        onError: () => client.invalidateQueries({ queryKey: ["game", userId] }),
-        onSettled: () => { moving.current = false; },
-    });
+    const { query, play, busy, error, event } = useRun(userId, id);
     const run = query.data;
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
     if (!run) return <p role="status">{common.loading}</p>;
     const next = nextMaze(run, queue.results);
     const ended = !!run.finished_at || run.closed;
+    const fighting = !!run.encounter && !ended;
+    const controls = { act: play, busy };
+    const player = !ended && <Player hero={run.hero} fighting={fighting} {...controls} />;
+    const journal = <Journal log={run.log} event={event} />;
+
     return <div className="game-play">
-        <Passage run={run} busy={move.isPending} onMove={direction => {
-            if (moving.current) return;
-            moving.current = true;
-            move.mutate({ direction, revision: run.revision });
-        }} />
+        <div className="game-turn" aria-busy={busy}>
+            {error && <p className="game-panel" role="alert">{error.message}</p>}
+            {fighting && run.encounter && run.battle ? <>
+                <Enemy enemy={run.encounter} battle={run.battle} userId={userId} assignment={id} position={run.position} />
+                {player}
+            </> : <>
+                {journal}
+                {!ended && run.can_open && <button className="maze-button maze-button--accent game-interact"
+                    type="button" disabled={busy} onClick={() => play({ action: "OPEN" })}>
+                    <Icon name="treasure" /> {text.open}
+                </button>}
+                {!ended && run.shop && run.cell === "MERCHANT" && <Merchant shop={run.shop} userId={userId} assignment={id}
+                    coins={run.hero.coins} log={run.log} error={error} {...controls} />}
+                <Passage run={run} busy={busy} onMove={direction => play({ direction })} />
+            </>}
+        </div>
         <aside>
-            {move.error && <p role="alert">{move.error.message}</p>}
+            {fighting ? journal : player}
             {ended && <section className="game-panel game-result" role="status">
                 <h2><Icon name="finish" /> {run.finished_at ? text.completed : text.late}</h2>
                 <Result maze={run} />

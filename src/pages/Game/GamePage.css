@@ -24,7 +24,7 @@
 }
 
 .game-tools, .game-wallet, .game-wallet summary, .game-balance, .game-group h2, .game-stats, .game-stats span,
-.game-camp, .game-encounter h3, .game-result h2, .game-failure {
+.game-camp, .game-result h2, .game-failure {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -101,20 +101,16 @@
     gap: clamp(20px, 5vw, 75px);
     margin-top: clamp(0px, 4dvh - 26px, 30px);
 }
-.game-play aside, .game-result, .game-encounter, .travel-log, .game-rewards {
+.game-play aside, .game-result, .game-turn, .travel-log, .game-rewards {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
 }
-.game-play aside, .passage { width: 100%; min-width: 0; }
+.game-play aside, .game-turn, .passage { width: 100%; min-width: 0; }
 .game-result { border-color: #9eb881; background: #2b382d; }
 .game-result h2 svg { flex: none; color: #ff8c77; }
 .game-stats { justify-content: space-between; font-size: 16px; font-variant-numeric: tabular-nums; }
 .game-stats svg { color: #d7ddc9; font-size: 19px; }
-.game-encounter .game-stats span:first-child svg { color: #ff8372; }
-.game-encounter .game-stats span:last-child svg { color: #f8cf78; }
-.game-encounter h3 svg { color: #d8a2ff; }
-.game-action { display: block; }
 .travel-map {
     width: 100%;
     height: min(27dvh, 230px);
@@ -176,7 +172,7 @@
     .game-play { grid-template-columns: minmax(0, 1fr); margin: 0; }
     .passage__card { width: min(100%, 41dvh, 325px); }
     .game-play:has(.game-result) aside { grid-row: 1; }
-    .game-play:has(.game-result) .passage { display: none; }
+    .game-play:has(.game-result) .game-turn { display: none; }
     .game-wallet { gap: 7px; }
     .game-tools > button span, .game-wallet summary span { display: none; }
     .game-tools h2 { font-size: 19px; }

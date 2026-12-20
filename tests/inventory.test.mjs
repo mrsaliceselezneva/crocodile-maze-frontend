@@ -94,3 +94,14 @@ test("клиент показывает ответ сервера при кон�
     for (const _ of bad) await assert.rejects(inventoryRequest(client, 8), { message: inventory.invalid });
     assert.deepEqual(await inventoryRequest(client, 8), good);
 });
+
+test("добыча из старого каталога не мешает открывать рюкзак", async t => {
+    const old = [
+        entry(1, "bag_1", { ...sword, rarity: "EPIC" }),
+        entry(2, "bag_2", { ...ring, rarity: "LEGENDARY", category: "KEY" }),
+    ];
+    const { client } = api(t, Response.json({ items: old }));
+    const gear = await inventoryRequest(client, 8);
+    assert.deepEqual(gear.map(({ item }) => [item.category, item.rarity]), [["WEAPON", "RARE"], ["", "RARE"]]);
+    client.clear();
+});

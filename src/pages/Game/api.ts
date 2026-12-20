@@ -1,8 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { authorizedRequest, validationMessages } from "../../api/auth.ts";
+import { userImage } from "../../api/userImage.ts";
 import { withUserAccess } from "../../auth/session.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
-import type { Direction, Queue, Run } from "./model.ts";
+import type { Action, Direction, Queue, Run } from "./model.ts";
 
 export type Rewards = {
     handle: string;
@@ -29,7 +30,11 @@ export function gameApi(client: QueryClient, userId: number) {
             });
             const data = await response.json().catch(() => null);
             signal?.throwIfAborted();
-            if (!response.ok || !data) throw new Error(validationMessages(data?.detail)[0] || text.error);
+            if (!response.ok || !data) {
+                const message = validationMessages(data?.detail)[0] || validationMessages(data?.item_id)[0]
+                    || validationMessages(data?.action)[0] || validationMessages(data?.revision)[0];
+                throw new Error(message || text.error);
+            }
             return data;
         });
     }
@@ -38,6 +43,13 @@ export function gameApi(client: QueryClient, userId: number) {
         game: (id: number, signal: AbortSignal) => request<Run>(String(id), signal),
         move: (id: number, direction: Direction, revision: number) =>
             request<Run>(`${id}/move`, undefined, { direction, revision }),
+        action: (id: number, command: Action, revision: number) =>
+            request<Run>(`${id}/action`, undefined, {
+                revision, action: command.action, ...(command.action !== "OPEN" && { item_id: command.item_id }),
+            }),
+        enemyImage: (id: number, signal: AbortSignal) => userImage(client, userId, "game", `${id}/enemy-image`, signal),
+        offerImage: (id: number, itemId: number, signal: AbortSignal) =>
+            userImage(client, userId, "game", `${id}/offer-image/${itemId}`, signal),
         rewards: (signal: AbortSignal) => request<Rewards>("rewards", signal),
         sync: () => request<Rewards>("rewards/sync", undefined, {}),
     };

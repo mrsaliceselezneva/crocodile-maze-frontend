@@ -1,0 +1,121 @@
+.game-player, .game-enemy, .game-pending {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+.game-player > a { justify-self: center; margin-top: 4px; }
+.game-player .maze-button, .game-market .maze-button { white-space: normal; }
+.game-interact { min-height: 46px; }
+.game-player .game-choice {
+    justify-content: space-between;
+    text-align: left;
+    padding: 9px 11px;
+    background: #222c26;
+    border-color: #445749;
+}
+.game-choice > span { display: grid; min-width: 0; gap: 2px; }
+.game-choice > span + span { text-align: right; flex: none; max-width: 48%; }
+.game-choice small { font-size: 13px; font-weight: 400; color: var(--faint); }
+.game-choice b { color: #b9dd9a; }
+.game-player .game-choice[data-action="ATTACK"] { background: #382826; border-color: #67443d; }
+.game-choice[data-action="ATTACK"] b { color: #ffaf92; }
+.game-player .game-choice:enabled:hover { border-color: currentColor; }
+.game-pending { border-top: 1px solid var(--edge); padding-top: 13px; }
+.game-pending h3 svg { color: #ffd980; }
+.game-vitals { --health: #acd779; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.game-vitals > div, .game-vitals span, .game-coins, .game-speed {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    vertical-align: middle;
+}
+.game-vitals > div { gap: 4px 14px; flex-wrap: wrap; font-size: 15px; font-weight: 650; }
+.game-vitals span:first-child { color: var(--health); margin-right: auto; }
+.game-vitals svg, .game-coins svg { font-size: 18px; flex: none; }
+.game-vitals meter {
+    appearance: none;
+    border: 0;
+    border-radius: 6px;
+    height: 9px;
+    width: 100%;
+    background: #0e1410;
+    overflow: hidden;
+}
+.game-vitals meter::-webkit-meter-bar { background: #0e1410; border: 0; }
+.game-vitals meter::-webkit-meter-optimum-value { background: var(--health); border-radius: 6px; }
+.game-vitals meter::-moz-meter-bar { background: var(--health); border-radius: 6px; }
+.game-coins { color: #f9d179; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.game-enemy.game-panel {
+    border-color: #665748;
+    background: radial-gradient(ellipse at 10% 12%, #56413880, transparent 62%), #201f1e;
+    gap: 14px;
+}
+.game-enemy__heading {
+    display: grid;
+    grid-template-columns: min(28%, 105px) minmax(0, 1fr);
+    gap: 15px;
+    align-items: center;
+}
+.game-enemy__art { filter: drop-shadow(0 5px 5px #0006); }
+.game-enemy__art .item-art { display: block; width: 100%; aspect-ratio: 1; }
+.game-enemy__heading h2 { margin: 3px 0 8px; }
+.game-enemy .game-vitals { --health: #ff917a; }
+.game-intent {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: #141615bf;
+    line-height: 1.4;
+}
+.game-intent > div + div { text-align: right; flex: none; }
+.game-intent div > span { color: var(--faint); font-size: 13px; }
+.game-intent strong { display: block; color: #ffceb3; font-size: 16px; }
+.game-speed { gap: 0; }
+.game-speed svg, .game-choice .game-speed svg { width: 17px; height: 17px; }
+.game-enemy summary { color: #f7d697; cursor: pointer; }
+.game-enemy details p { margin-top: 6px; }
+.game-journal { scroll-margin-top: 12px; }
+.game-journal h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.game-journal p { color: #e6e5de; }
+.game-journal p + p { margin-top: 3px; }
+.game-journal[data-event="VICTORY"], .game-journal[data-event="CAMP"] {
+    color: #cdeca9;
+    border-color: #738955;
+    background: #2a3927;
+}
+.game-journal[data-event="DEATH"] { color: #ffac95; border-color: #92533f; background: #382826; }
+
+.game-market { --dialog-width: 835px; }
+.game-market__tools {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 0 12px;
+    background: #232927;
+}
+.game-market__tools .maze-search { flex: 1 1 170px; }
+.game-market__tools [aria-pressed="true"] { color: var(--color-accent-text); border-color: var(--color-accent); }
+.game-market__tools p { flex-basis: 100%; }
+.game-market__tools [role="status"] { color: var(--color-accent-text); }
+.game-market__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr));
+    gap: 12px;
+}
+.game-market__grid .item-card footer { align-items: center; flex-wrap: wrap; gap: 5px; padding: 10px; }
+.game-market__slot { color: var(--color-text-muted); margin-right: auto; }
+.game-market .maze-dialog__footer .game-coins { margin-right: auto; font-size: 18px; }
+@media (max-width: 680px) {
+    .game-player, .game-enemy, .game-journal { padding: 13px; }
+    .game-enemy__heading { gap: 10px; }
+    .game-player .game-choice { padding: 7px 10px; }
+    .game-market__grid .item-card__art { height: 96px; }
+    .game-market__grid .item-art { height: 80px; }
+}

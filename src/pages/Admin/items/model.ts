@@ -1,4 +1,4 @@
-import { codePattern, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
+import { codePattern, displayItem, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
@@ -31,12 +31,12 @@ export function readItem(item: Item): Item {
     if (!Number.isSafeInteger(item.id) || item.id < 1 || typeof item.is_archived !== "boolean") {
         throw new Error(text.invalidResponse);
     }
-    const legacy = ["KEY", "OTHER"].includes(item.category);
-    const rarity = ["EPIC", "LEGENDARY"].includes(item.rarity) ? "RARE" : item.rarity;
-    if ((!legacy && !Object.keys(text.categories).includes(item.category)) || !Object.keys(text.rarities).includes(rarity)) {
+    const result = displayItem(item);
+    if (!item.category || (result.category && !Object.keys(text.categories).includes(result.category))
+        || !Object.keys(text.rarities).includes(result.rarity)) {
         throw new Error(text.invalidResponse);
     }
-    return { ...item, category: legacy ? "" : item.category, rarity };
+    return result;
 }
 
 export function categoryDefaults(category: GameItem["category"]) {
