@@ -14,7 +14,7 @@
 .game-page h2 { font: 600 clamp(21px, 2.4vw, 29px)/1.2 var(--serif); }
 .game-page svg { vertical-align: middle; }
 .game-note { color: var(--faint); font: 400 14px/1.45 "Maze Sans", var(--sans); }
-.game-page [role="alert"], .game-wallet small { color: #ffaaa1; }
+.game-page [role="alert"] { color: #ffaaa1; }
 .game-panel {
     border: 1px solid var(--edge);
     background: #1b211ff5;
@@ -23,48 +23,15 @@
     box-shadow: 0 10px 24px #060e0e29;
 }
 
-.game-tools, .game-wallet, .game-wallet summary, .game-balance, .game-group h2, .game-stats, .game-stats span,
+.game-tools, .game-group h2, .game-stats, .game-stats span,
 .game-camp, .game-result h2, .game-failure {
     display: flex;
     align-items: center;
     gap: 10px;
 }
-.game-tools, .game-wallet { flex-wrap: wrap; }
-.game-tools { gap: 16px; }
+.game-tools { flex-wrap: wrap; gap: 16px; }
 .game-tools h2 span { display: block; }
-.game-wallet { margin-left: auto; justify-content: flex-end; position: relative; }
-.game-balance, .game-wallet summary strong, .game-stats strong, .game-camp, .game-order, .game-rewards dd {
-    color: var(--color-accent-text);
-}
-.game-balance { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.game-balance svg { color: #ec786a; font-size: 24px; }
-.game-wallet summary {
-    cursor: pointer;
-    min-height: 40px;
-    list-style: none;
-    padding: 6px 10px;
-    background: #1b211e;
-    border: 1px solid var(--edge);
-    border-radius: 11px;
-}
-.game-wallet summary::-webkit-details-marker { display: none; }
-.game-wallet summary span { max-width: 220px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-.game-wallet summary:hover { border-color: var(--color-accent-text); }
-.game-wallet details[open] summary svg { transform: rotate(180deg); }
-.game-wallet small { flex-basis: 100%; text-align: right; }
-.game-rewards {
-    position: absolute;
-    z-index: 1;
-    top: calc(100% + 8px);
-    right: 0;
-    width: min(390px, 90vw);
-    background: #202722;
-    max-height: 62dvh;
-    overflow: auto;
-    box-shadow: 0 12px 50px #000b;
-}
-.game-rewards dl { display: grid; grid-template-columns: 1fr auto; margin: 0; gap: 4px; }
-.game-rewards dd { font-weight: 650; text-align: right; }
+.game-stats strong, .game-camp, .game-order { color: var(--color-accent-text); }
 
 .game-group h2 { margin-bottom: 12px; }
 .game-group h2 svg { color: var(--color-accent-text); font-size: 22px; flex: none; }
@@ -101,7 +68,7 @@
     gap: clamp(20px, 5vw, 75px);
     margin-top: clamp(0px, 4dvh - 26px, 30px);
 }
-.game-play aside, .game-result, .game-turn, .travel-log, .game-rewards {
+.game-play aside, .game-result, .game-turn, .travel-log {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -162,8 +129,6 @@
 .passage__arrows [data-direction="DOWN"] svg { transform: rotate(90deg); }
 
 @media (max-width: 1080px) {
-    .game-wallet summary span { max-width: 120px; }
-    .game-wallet button span { display: none; }
     .game-tools { gap: 10px; }
     .game-group li { grid-template-columns: 38px minmax(0, 1fr) auto auto; }
 }
@@ -173,8 +138,7 @@
     .passage__card { width: min(100%, 41dvh, 325px); }
     .game-play:has(.game-result) aside { grid-row: 1; }
     .game-play:has(.game-result) .game-turn { display: none; }
-    .game-wallet { gap: 7px; }
-    .game-tools > button span, .game-wallet summary span { display: none; }
+    .game-tools > button span { display: none; }
     .game-tools h2 { font-size: 19px; }
     .game-tools h2 span { max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .game-group li { gap: 8px; padding: 14px 12px; grid-template-columns: 32px minmax(0, 1fr) auto; }
@@ -184,9 +148,6 @@
     .game-group h3 .game-note { display: block; margin: 0; }
     .game-group .maze-button { white-space: normal; }
     .game-page .game-note { font-size: 13px; }
-    .game-wallet summary { padding-inline: 8px; gap: 4px; }
-    .game-balance { font-size: 18px; gap: 5px; }
-    .game-balance svg { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .passage .passage__card[data-tilt] { transition: none; transform: none; }

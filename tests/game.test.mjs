@@ -60,21 +60,42 @@ test("ход отправляет только направление и рев�
     assert.equal(calls[0].url, "/api/game/9/move/");
     assert.equal(calls[0].method, "POST");
     assert.deepEqual(JSON.parse(calls[0].body), { direction: "UP", revision: 3 });
-    await assert.rejects(gameApi(client, 22).sync());
+    await assert.rejects(gameApi(client, 22).rewards(new AbortController().signal));
     assert.equal(calls.length, 1);
     client.clear();
 });
 
+test("предупреждение о бое не подтверждает переход автоматически", async t => {
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (_, options) => {
+        calls.push(JSON.parse(options.body));
+        return calls.length === 1 ? Response.json({ code: "busy_cell", detail: "Идёт бой" }, { status: 409 })
+            : Response.json({ revision: 5 });
+    });
+    const api = gameApi(client, 42);
+    await assert.rejects(api.move(9, "UP", 4), /Идёт бой/);
+    assert.equal(calls.length, 1);
+    await api.move(9, "UP", 4, true);
+    assert.deepEqual(calls[1], { revision: 4, direction: "UP", confirmed: true });
+    client.clear();
+});
+
 const hero = {
-    health: 6, max_health: 10, coins: 4, pending: [{ id: 8 }], weapons: [{ id: 0 }, { id: 9 }], potions: [{ id: 3 }],
+    health: 6, max_health: 10, coins: 4, pending: [{ id: 8 }], weapons: [{ id: 5, speed: 2 }, { id: 9, speed: 1 }],
+    potions: [{ id: 3, speed: 2 }], shields: [{ id: 4, speed: 1 }], swaps: [{ item_id: 11, hand_id: 5 }],
 };
 const chest = { hero, steps: 1, cell: "CHEST", directions: ["UP"], encounter: null, can_open: true };
-const opened = { ...chest, can_open: false, encounter: { kind: "MIMIC" } };
+const opened = { ...chest, can_open: false, battle: { remaining: 2 }, encounter: { kind: "MIMIC" } };
 const market = {
     hero, steps: 0, cell: "MERCHANT", shop: { buy: [{ id: 0, price: 4 }, { id: 1, price: 8 }], sell: [{ id: 2 }] },
 };
 const open = { action: "OPEN" };
-const hit = { action: "ATTACK", item_id: 0 };
+const hit = { action: "ATTACK", item_id: 5 };
+const guard = { action: "GUARD", item_id: 4 };
+const swap = { action: "SWAP", item_id: 11, hand_id: 5 };
+const end = { action: "END_TURN" };
 const potion = { action: "USE", item_id: 3 };
 const claim = { action: "CLAIM", item_id: 8 };
 const buy = { action: "BUY", item_id: 0 };
@@ -93,10 +114,18 @@ test("сундук можно пропустить или открыть, в б�
     assert.equal(canPlay(chest, { ...claim, item_id: 88 }), false);
 });
 
-test("без шагов доступны удары рукой, оружие в руке и зелье из кармана", () => {
+test("без шагов доступны оружие в руке и зелье из кармана", () => {
     const run = { ...opened, steps: 0 };
     assert.equal(canPlay({ ...chest, steps: 0 }, { direction: "UP" }), false);
     assert.equal(canPlay(run, hit), true);
+    assert.equal(canPlay(run, { ...hit, item_id: 0 }), false);
+    assert.equal(canPlay(run, end), false);
+    assert.equal(canPlay(run, guard), true);
+    assert.equal(canPlay(run, swap), true);
+    assert.equal(canPlay(run, { ...swap, hand_id: 9 }), false);
+    const quick = { ...run, battle: { remaining: 1 } };
+    for (const command of [hit, potion]) assert.equal(canPlay(quick, command), false);
+    for (const command of [guard, swap, end]) assert.equal(canPlay(quick, command), true);
     assert.equal(canPlay(run, { ...hit, item_id: 9 }), true);
     assert.equal(canPlay(run, { ...hit, item_id: 3 }), false);
     assert.equal(canPlay(run, potion), true);
@@ -139,7 +168,7 @@ test("на закрытой, пройденной и заблокированн�
 test("команды сохраняют нулевой ID, не отправляют цены и награды, не повторяются после 409", async t => {
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
-    const commands = [open, hit, potion, buy, sell, claim];
+    const commands = [open, hit, potion, buy, sell, claim, swap, guard, end];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "/api/game/12/action/");

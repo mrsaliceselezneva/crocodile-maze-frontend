@@ -1,4 +1,4 @@
-import { codePattern, displayItem, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
+import { codePattern, displayItem, hasDefense, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
@@ -42,7 +42,8 @@ export function readItem(item: Item): Item {
 export function categoryDefaults(category: GameItem["category"]) {
     return {
         damage: category === "WEAPON" ? 1 : null,
-        defense: category === "ARMOR" ? 1 : null,
+        defense: hasDefense(category) ? 1 : null,
+        ...(category === "SHIELD" && { size: "SMALL" as const }),
     };
 }
 
@@ -72,7 +73,7 @@ export function normalizeDraft(values: Draft): Draft {
         size: values.size,
         action_type: values.action_type,
         damage: category === "WEAPON" ? values.damage : null,
-        defense: category === "ARMOR" ? values.defense : null,
+        defense: hasDefense(category) ? values.defense : null,
         effects: values.effects.map(({ code, value }) => ({ code, value })),
     };
 }
@@ -81,11 +82,11 @@ export function validateDraft(draft: Draft) {
     const errors: Record<string, string> = {};
     if (!draft.name) errors.name = text.required;
     else if (draft.name.length > 150) errors.name = text.maxName;
-    if (!draft.category) errors.category = text.chooseCategory;
+    if (!Object.keys(text.categories).includes(draft.category)) errors.category = text.chooseCategory;
     if (!Object.keys(text.sizes).includes(draft.size)) errors.size = text.required;
     if (!Object.keys(text.actionTypes).includes(draft.action_type)) errors.action_type = text.required;
     if (draft.category === "WEAPON" && !validStat(draft.damage)) errors.damage = text.statRange;
-    if (draft.category === "ARMOR" && !validStat(draft.defense)) errors.defense = text.statRange;
+    if (hasDefense(draft.category) && !validStat(draft.defense)) errors.defense = text.statRange;
     const seen = new Set<string>();
     draft.effects.forEach(({ code, value }, i) => {
         if (!codePattern.test(code)) errors[`effects_${i}_code`] = text.effectHint;

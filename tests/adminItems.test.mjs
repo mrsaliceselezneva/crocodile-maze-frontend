@@ -14,11 +14,14 @@ const item = {
 
 test("размер и тип действия сохраняются при смене категории, слот определяет сервер", () => {
     const draft = initialDraft({ mode: "edit", item });
-    assert.deepEqual(Object.keys(items.categories), ["WEAPON", "ARMOR", "ACCESSORY", "CONSUMABLE"]);
+    assert.deepEqual(Object.keys(items.categories), ["WEAPON", "SHIELD", "ARMOR", "CONSUMABLE"]);
+    const accessory = { ...item, category: "ACCESSORY", damage: null };
+    assert.throws(() => readItem(accessory));
+    assert.equal(validateDraft(accessory).category, items.chooseCategory);
     for (const category of Object.keys(items.categories)) {
         const updated = normalizeDraft({ ...draft, category, damage: 22, defense: 5, size: "SMALL", action_type: "FULL" });
         assert.equal(updated.damage, category === "WEAPON" ? 22 : null);
-        assert.equal(updated.defense, category === "ARMOR" ? 5 : null);
+        assert.equal(updated.defense, ["ARMOR", "SHIELD"].includes(category) ? 5 : null);
         assert.equal(updated.size, "SMALL");
         assert.equal(updated.action_type, "FULL");
         assert.deepEqual(updated.effects, item.effects);
@@ -44,6 +47,27 @@ test("размер и тип действия выбираются незави�
             assert.throws(() => readItem({ ...item, [field]: value }));
         }
     }
+});
+
+test("щит по умолчанию маленький, защита обязательна, слот и число рук определяет сервер", () => {
+    const shield = { ...item, category: "SHIELD", ...categoryDefaults("SHIELD") };
+    assert.deepEqual([shield.size, shield.damage, shield.defense], ["SMALL", null, 1]);
+    for (const size of ["SMALL", "LARGE"]) {
+        for (const action_type of ["QUICK", "FULL"]) {
+            const row = readItem({ ...shield, action_type, size, equipment_slot: "hands", hands_required: size === "SMALL" ? 1 : 2 });
+            const draft = normalizeDraft(initialDraft({ mode: "copy", item: row }));
+            assert.deepEqual(validateDraft(draft), {});
+            assert.equal(draft.size, size);
+            assert.equal(draft.action_type, action_type);
+            assert.equal(draft.defense, 1);
+            assert.ok(!("hands_required" in draft || "equipment_slot" in draft));
+        }
+    }
+    for (const defense of [null, 0, 0.1, -3]) {
+        assert.ok(validateDraft({ ...shield, defense }).defense);
+        assert.throws(() => readItem({ ...shield, defense }));
+    }
+    assert.throws(() => readItem({ ...shield, damage: 2 }));
 });
 
 test("урон и защита положительны", () => {

@@ -27,13 +27,26 @@
     overflow: hidden;
 }
 
-.inventory .maze-error, .inventory header, .gear-details, .gear-pocket__caption {
+.inventory .maze-error, .inventory header, .gear-details {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
 }
 
+.inventory__battle {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: #222b23;
+    border: 1px solid #54634f;
+}
+
+.inventory__battle p { flex: 1 1 280px; }
+.inventory__battle a { color: var(--color-accent-text); text-decoration: none; }
 .inventory section { min-width: 0; }
 .inventory header { margin-bottom: 8px; }
 .inventory h2 { font: 650 24px/1.25 var(--serif); }
@@ -89,16 +102,14 @@
 .gear-piece[data-rarity="UNCOMMON"] { --edge: #809969; }
 .gear-piece[data-rarity="RARE"] { --edge: #d3a758; }
 .gear-piece > * { pointer-events: none; }
+.gear-piece[draggable="false"] { cursor: pointer; }
 .gear-piece:disabled { cursor: progress; }
-.gear-piece:active { cursor: grabbing; }
+.gear-piece[draggable="true"]:active { cursor: grabbing; }
 .gear-piece:focus-visible { z-index: 1; }
-.gear-empty, .gear-pocket__contents > span {
+.gear-empty {
     place-items: center;
     color: #a4a8a2;
     font-weight: 600;
-}
-
-.gear-empty {
     background: #1d2025a8;
     border: 1px dashed #52575b;
     box-shadow: none;
@@ -147,68 +158,9 @@
 }
 
 .gear-marks svg { display: block; width: 16px; height: 16px; }
-.gear-slot:not(.gear-pocket) .gear-marks { position: absolute; top: 12px; right: 12px; }
-.gear-slot:not(.gear-pocket) .gear-description small { padding-right: 78px; }
-.gear-slot[data-wide][data-slot$="_hand"] .gear-art { width: 158px; }
-
-.gear-pocket { padding: 11px 15px 9px; gap: 7px; }
-.gear-pocket__caption {
-    padding-bottom: 6px;
-    border-bottom: 1px solid #454847;
-    color: var(--note);
-    font-weight: 650;
-}
-
-.gear-pocket__contents { display: flex; align-items: center; gap: 6px; min-height: 62px; }
-.gear-pocket__contents > span { margin: auto; }
-.gear-pocket .gear-piece { flex: 1; flex-direction: row-reverse; gap: 10px; padding: 0; border-radius: 10px; }
-.gear-pocket .gear-piece[data-compact] { flex: none; }
-.gear-pocket .gear-art { width: 62px; height: 62px; background: #302f28; }
-.gear-pocket .gear-piece:only-child .gear-art { width: 34%; }
-.gear-pocket strong { font-size: 18px; }
-.gear-pocket .gear-details { justify-content: flex-start; gap: 12px; }
-.gear-pocket .gear-piece:not(:only-child):not(:has(+ [data-compact])) .gear-marks { display: none; }
-.gear-pocket .gear-piece:not(:only-child):not(:has(+ [data-compact])) .gear-description strong { font-size: 15px; }
-
-.gear-row:has([data-slot^="bag_"]) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.gear-slot[data-slot^="bag_"] {
-    min-height: 146px;
-    border-radius: 15px;
-}
-
-.gear-row [data-slot^="bag_"] .gear-piece {
-    padding: 4px 4px 7px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-}
-
-.gear-row [data-slot^="bag_"] .gear-art {
-    width: 100%;
-    height: 86px;
-    padding: 4px;
-    border-radius: 11px;
-}
-
-[data-slot^="bag_"] .gear-description { justify-items: center; text-align: center; gap: 2px; }
-[data-slot^="bag_"] .gear-description strong { max-width: 100%; font-size: 16px; }
-[data-slot^="bag_"] .gear-details { justify-content: center; max-width: 100%; font-size: 13px; }
-.gear-row [data-slot^="bag_"] .gear-marks {
-    inset: 8px auto auto 8px;
-    background: #22261fda;
-    padding: 2px;
-    border-radius: 7px;
-}
-
-.gear-row [data-slot^="bag_"]:not([data-wide]) .gear-art {
-    padding: 14px 0 2px 10px;
-}
-.gear-row [data-slot^="bag_"] .gear-marks > span:last-child { padding: 0 2px; }
-.gear-row [data-slot^="bag_"] .gear-marks svg { width: 14px; height: 14px; }
+.gear-slot .gear-marks { position: absolute; top: 12px; right: 12px; }
+.gear-slot .gear-description small { padding-right: 78px; }
+.gear-slot[data-wide] .gear-art { width: 158px; }
 
 .move-dialog { --dialog-width: 408px; }
 .move-dialog .item-card__art { height: 104px; }
@@ -216,14 +168,12 @@
 .move-dialog .item-card__content { padding: 10px 14px; }
 .move-dialog .maze-dialog__footer:empty { padding: 0 0 12px; }
 .move-dialog .maze-dialog__footer .maze-button { flex: 1; }
-.move-options, .move-cells { display: grid; gap: 8px; }
-.move-options { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+.move-dialog .maze-dialog__footer .maze-error { flex-basis: 100%; }
+.move-options { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
 .move-options .maze-button { display: grid; padding: 8px 5px; gap: 3px; white-space: normal; }
 .move-options .maze-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .move-options small { color: #c4c9bf; font-weight: 400; overflow-wrap: anywhere; }
 .move-dialog__heading { margin: 14px 0 6px; font-weight: 600; }
-.move-cells { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
-.move-cells .maze-button { padding-inline: 0; gap: 2px; font-size: 13px; }
 
 @media (max-height: 500px) and (min-width: 640px) {
     .move-dialog { --dialog-width: 700px; }
@@ -251,38 +201,27 @@
 }
 
 @container backpack (max-width: 774px) {
-    .gear-row [data-slot^="bag_"] strong { font-size: 14px; white-space: normal; text-align: center; }
-    .gear-row [data-slot^="bag_"] .gear-piece { align-content: start; }
     .gear-piece { gap: 10px; }
     .gear-description strong { font-size: 18px; }
-    .gear-pocket { padding-inline: 10px; }
-    .gear-pocket .gear-art { width: 50px; height: 56px; padding: 3px; }
-    .gear-pocket strong { font-size: 16px; }
-    .gear-pocket .gear-details { gap: 4px; }
-    .gear-pocket .gear-marks svg { width: 13px; height: 13px; }
     .gear-marks { gap: 2px; }
 }
 
 @container backpack (max-width: 624px) {
     .inventory { gap: 20px; --gap: 8px; margin-top: 0; }
     .inventory h2 { font-size: 21px; }
-    .inventory header small { max-width: 60%; font-size: 12px; }
+    .inventory header { flex-wrap: wrap; }
+    .inventory header small { order: 1; width: 100%; text-align: left; font-size: 12px; }
     .inventory header b { font-size: 13px; }
     .inventory .inventory__hint { display: none; }
-    .gear-row:has(.gear-pocket) { grid-template-columns: minmax(0, 1fr); }
-    .gear-pocket { gap: 5px; padding: 8px 12px; }
-    .gear-pocket__contents { min-height: 50px; }
-    .gear-pocket .gear-art { width: 50px; height: 50px; }
-    .gear-row:not(:has(.gear-pocket)) .gear-piece { flex-direction: column; padding: 5px; gap: 5px; }
-    .gear-row:not(:has(.gear-pocket)) .gear-art { height: 80px; width: 100%; padding: 4px; }
-    .gear-row .gear-slot[data-wide][data-slot$="_hand"] .gear-art { width: 100%; }
-    .gear-row [data-slot^="bag_"] .gear-art { padding-block-start: 10px; }
-    .gear-row .gear-slot:not(.gear-pocket) .gear-marks { inset: 8px auto auto 8px; gap: 2px; }
-    .gear-row .gear-slot:not(.gear-pocket) .gear-marks svg { width: 13px; height: 13px; }
-    .gear-slot:not(.gear-pocket) .gear-description small { padding: 0; }
-    .gear-row:not(:has(.gear-pocket)) .gear-description { width: 100%; text-align: center; gap: 1px; }
-    .gear-row:not(:has(.gear-pocket)) .gear-details { justify-content: center; font-size: 12px; }
-    .gear-row:not(:has(.gear-pocket)) strong {
+    .gear-slot { min-height: 78px; border-radius: 14px; }
+    .gear-piece { flex-direction: column; padding: 5px; gap: 5px; }
+    .gear-slot .gear-art, .gear-slot[data-wide] .gear-art { height: 80px; width: 100%; padding: 8px 4px 4px; }
+    .gear-slot .gear-marks { inset: 8px auto auto 8px; gap: 2px; }
+    .gear-marks svg { width: 13px; height: 13px; }
+    .gear-slot .gear-description small { padding: 0; }
+    .gear-description { width: 100%; text-align: center; gap: 1px; }
+    .gear-details { justify-content: center; font-size: 12px; }
+    .gear-description strong {
         font-size: 15px;
         white-space: normal;
         overflow-wrap: anywhere;
@@ -290,24 +229,4 @@
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
     }
-    .gear-row:has([data-slot^="bag_"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-    .gear-row:has([data-slot="bag_3"][data-wide]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .gear-row [data-slot^="bag_"] { min-height: 120px; }
-    .gear-row [data-slot^="bag_"] .gear-art { height: 74px; }
-    .gear-slot { min-height: 78px; border-radius: 14px; }
-}
-
-@container backpack (max-width: 414px) {
-    .gear-row:has([data-slot^="bag_"]):not(:has(:is([data-slot="bag_2"], [data-slot="bag_4"])[data-wide])) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@container backpack (max-width: 332px) {
-    .gear-pocket { padding-inline: 8px; }
-    .gear-pocket .gear-piece { gap: 6px; }
-    .gear-details { font-size: 12px; }
-    .gear-row [data-slot^="bag_"] strong { font-size: 13px; }
-    .gear-row:not(:has(.gear-pocket)) strong { font-size: 14px; }
-    .gear-pocket strong { font-size: 15px; }
 }

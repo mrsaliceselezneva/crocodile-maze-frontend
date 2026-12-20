@@ -81,7 +81,7 @@ function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props
                     <Icon name="plus" />{items.create}
                 </button>
             </div>
-            <p className="monster-hint">{text.weightDescription}</p>
+            <p className="monster-hint">{text.chanceDescription}</p>
             {errors.attacks && <p className="maze-error" role="alert">{errors.attacks}</p>}
             {attacks.map((action, i) => {
                 const key = `attacks_${i}_`;
@@ -97,9 +97,7 @@ function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props
                             <Select id={`monster_${key}speed`} label={fields.speed} options={speeds} value={action.speed}
                                 disabled={disabled} onChange={speed => update(i, { speed })} />
                         </Field>
-                        <NumberField name={key + "weight"} label={fields.weight} value={action.weight} max={100}
-                            error={errors[key + "weight"]} onChange={weight => update(i, { weight })} />
-                        <output className="monster-chance" htmlFor={`monster_${key}weight`}>
+                        <output className="monster-chance" title={text.initialChance}>
                             {fields.chance} <b>{chanceLabel(chances[i])}</b>
                         </output>
                         <Field name={key + "description"} label={fields.actionDescription} error={errors[key + "description"]}>

@@ -33,8 +33,9 @@ export default function Merchant({ shop, coins, act, busy, error, log, userId, a
     const [sell, setSell] = useState(false);
     const [search, setSearch] = useState("");
     const [selection, select] = useState<number>();
-    const sale = shop.sell.find(item => item.id === selection);
-    const offers = sell ? shop.sell : shop.buy;
+    const offers = (sell ? shop.sell : shop.buy).filter(item =>
+        Object.prototype.hasOwnProperty.call(items.categories, item.category));
+    const sale = sell && offers.find(item => item.id === selection);
     const term = search.trim().toLowerCase();
     const rows = offers.filter(item => item.name.toLowerCase().includes(term));
     const label = sell ? text.sell : text.buy;
@@ -66,7 +67,7 @@ export default function Merchant({ shop, coins, act, busy, error, log, userId, a
                 {rows.map(item => {
                     const affordable = sell || item.price <= coins;
                     return <MarketCard key={label + item.id} item={item} userId={userId} assignment={assignment}>
-                        {item.slot && <span className="game-market__slot">{slotLabel(item.slot)}</span>}
+                        {item.slot && <span className="game-market__slot">{slotLabel(item.slot, item.size === "LARGE")}</span>}
                         <button className="maze-button" type="button" disabled={busy || !affordable}
                             aria-label={[label, item.name, item.price, text.coins].join(" · ")}
                             onClick={event => {
@@ -86,7 +87,7 @@ export default function Merchant({ shop, coins, act, busy, error, log, userId, a
                     select(undefined);
                     act({ action: "SELL", item_id: sale.id });
                 }}>
-                {sale.slot && <p>{slotLabel(sale.slot)}</p>}
+                {sale.slot && <p>{slotLabel(sale.slot, sale.size === "LARGE")}</p>}
             </Confirm>}
         </Dialog>}
     </>;

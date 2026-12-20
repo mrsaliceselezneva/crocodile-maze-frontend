@@ -2,14 +2,18 @@ import type { QueryClient } from "@tanstack/react-query";
 import { withUserAccess } from "../auth/session.ts";
 import { displayItem, validateItemFields } from "../components/ItemCard/item.ts";
 import { inventory as text, items } from "../i18n/index.ts";
-import { fits, occupants, pockets, slots, type Entry } from "../pages/Inventory/slots.ts";
+import { fits, occupants, slots, type Entry } from "../pages/Inventory/slots.ts";
 import { authorizedRequest, validationMessages } from "./auth.ts";
 import { userImage } from "./userImage.ts";
 
 export type Move = Pick<Entry, "id" | "slot">;
 
-function readInventory(data: { items: Entry[] }): Entry[] {
-    if (!Array.isArray(data?.items)) throw new Error(text.invalid);
+type Inventory = { items: Entry[]; in_battle?: boolean };
+
+function readInventory(data: Inventory): Inventory {
+    if (!Array.isArray(data?.items) || (data.in_battle !== undefined && typeof data.in_battle !== "boolean")) {
+        throw new Error(text.invalid);
+    }
     const entries = data.items;
     const ids = new Set<number>();
     for (const entry of entries) {
@@ -25,11 +29,9 @@ function readInventory(data: { items: Entry[] }): Entry[] {
         entry.item = item;
     }
     for (const slot of slots) {
-        const content = occupants(entries, slot);
-        if (content.length > 1 && !(pockets.some(p => p === slot) && content.length === 2 &&
-            content.every(entry => entry.item.category === "CONSUMABLE"))) throw new Error(text.invalid);
+        if (occupants(entries, slot).length > 1) throw new Error(text.invalid);
     }
-    return entries;
+    return data;
 }
 
 export function inventoryRequest(client: QueryClient, userId: number, move?: Move, signal?: AbortSignal) {

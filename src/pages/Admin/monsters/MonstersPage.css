@@ -81,17 +81,16 @@
 .monster-drop .monster-hint { grid-column: 1 / -1; margin: 0; }
 .monster-actions { padding-top: 4px; }
 .monster-action {
-    grid-template-columns: minmax(142px, 1fr) 68px 84px 66px 32px;
-    grid-template-areas: "effect value speed weight trash" "description description description chance chance";
+    grid-template-columns: minmax(142px, 1fr) 68px 84px 32px;
+    grid-template-areas: "effect value speed trash" "description description chance chance";
     gap: 6px;
     margin-top: 9px;
 }
 .monster-action .maze-field:nth-of-type(1) { grid-area: effect; }
 .monster-action .maze-field:nth-of-type(2) { grid-area: value; }
 .monster-action .maze-field:nth-of-type(3) { grid-area: speed; }
-.monster-action .maze-field:nth-of-type(4) { grid-area: weight; }
-.monster-action .maze-field:nth-of-type(5) { grid-area: description; }
-.monster-action .maze-field:nth-of-type(5) label { position: absolute; clip-path: inset(50%); }
+.monster-action .maze-field:nth-of-type(4) { grid-area: description; }
+.monster-action .maze-field:nth-of-type(4) label { position: absolute; clip-path: inset(50%); }
 .monster-action .maze-button { grid-area: trash; width: 32px; padding: 0; margin-top: 24px; }
 .monster-chance {
     grid-area: chance;
@@ -116,7 +115,7 @@
 @container monster-fields (max-width: 425px) {
     .monster-action {
         grid-template-columns: 84px minmax(54px, 1fr) minmax(60px, 1fr) 32px;
-        grid-template-areas: "effect effect value trash" "speed weight chance chance"
+        grid-template-areas: "effect effect value trash" "speed chance chance chance"
             "description description description description";
     }
     .monster-chance { align-self: end; padding-block: 8px; }

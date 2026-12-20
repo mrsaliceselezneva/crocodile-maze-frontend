@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { items as text } from "@/i18n";
 import ItemArtwork from "./ItemArtwork";
 import ItemMarks from "./ItemMarks";
-import type { GameItem } from "./item";
+import { hasDefense, type GameItem } from "./item";
 import "./ItemCard.css";
 
 function translated(labels: Record<string, string>, code: string, fallback: string) {
@@ -29,7 +29,7 @@ export default function ItemCard({ item, badge, footer }: Props) {
                 </div>
                 <h3>{item.name || text.untitled}</h3>
                 {item.description && <p>{item.description}</p>}
-                {(category === "WEAPON" || category === "ARMOR") && (
+                {(category === "WEAPON" || hasDefense(category)) && (
                     <dl className="item-card__stats">
                         <dt>{category === "WEAPON" ? text.fields.damage : text.fields.defense}</dt>
                         <dd>{Number.isFinite(stat) ? stat : "—"}</dd>

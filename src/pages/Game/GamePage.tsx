@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
+import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import entrance from "@/assets/maze/entrance.png";
 import { common, mazes } from "@/i18n";
@@ -9,7 +10,6 @@ import { byGroup, nextMaze, type Assignment, type Queue } from "./model";
 import { Enemy, Journal, Player } from "./Adventure";
 import Merchant from "./Merchant";
 import useRun from "./useRun";
-import Rewards from "./Rewards";
 import Passage from "./Passage";
 import TravelLog from "./TravelLog";
 import "./GamePage.css";
@@ -62,7 +62,7 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
 }
 
 function Play({ id, userId, queue, open }: { id: number; userId: number; queue: Queue; open: Open }) {
-    const { query, play, busy, error, event } = useRun(userId, id);
+    const { query, play, busy, error, event, warning, dismiss } = useRun(userId, id);
     const run = query.data;
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
     if (!run) return <p role="status">{common.loading}</p>;
@@ -70,10 +70,17 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     const ended = !!run.finished_at || run.closed;
     const fighting = !!run.encounter && !ended;
     const controls = { act: play, busy };
-    const player = !ended && <Player hero={run.hero} fighting={fighting} {...controls} />;
+    const player = !ended && <Player hero={run.hero} battle={run.battle} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
 
     return <div className="game-play">
+        {warning && <Dialog title={text.busyTitle} onClose={dismiss} footer={<>
+            <button type="button" className="maze-button" onClick={dismiss}>{text.stay}</button>
+            <button type="button" className="maze-button maze-button--accent"
+                onClick={() => play({ direction: warning.direction, confirmed: true })}>{text.goAnyway}</button>
+        </>}>
+            <p>{warning.message}</p>
+        </Dialog>}
         <div className="game-turn" aria-busy={busy}>
             {error && <p className="game-panel" role="alert">{error.message}</p>}
             {fighting && run.encounter && run.battle ? <>
@@ -121,13 +128,12 @@ export default function GamePage({ userId }: { userId: number }) {
         window.scrollTo({ top: 0 });
     };
     return <div className="game-page">
-        <div className="game-tools">
-            {id > 0 && <button type="button" className="maze-button" onClick={() => open()} aria-label={text.back}>
+        {id > 0 && <div className="game-tools">
+            <button type="button" className="maze-button" onClick={() => open()} aria-label={text.back}>
                 <Icon name="back" /><span>{mazes.back}</span>
-            </button>}
+            </button>
             {current && <h2>{current.code} <span className="game-note">{current.group_name}</span></h2>}
-            {queue && <Rewards steps={queue.steps} userId={userId} />}
-        </div>
+        </div>}
         {list.isPending && <p role="status">{common.loading}</p>}
         {list.error && <Failure error={list.error} retry={() => void list.refetch()} />}
         {queue && !list.error && (id > 0 ? !current || current.locked

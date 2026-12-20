@@ -52,7 +52,7 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                                 <span className="monster-time" role="img" aria-label={hint} title={hint}>
                                     <Hourglass />{speed === 2 && <Hourglass />}
                                 </span>
-                                <span className="monster-card__chance" title={text.fields.weight + " " + stat(attacks[index].weight)}>
+                                <span className="monster-card__chance" title={text.initialChance}>
                                     {chanceLabel(chances[index])}
                                 </span>
                                 {description && <small>{description}</small>}

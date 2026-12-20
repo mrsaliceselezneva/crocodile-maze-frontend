@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
+import { hasDefense, sizeHint } from "@/components/ItemCard/item";
 import { items as text } from "@/i18n";
 import { optionsFor } from "../options";
 import { categoryDefaults, type Draft } from "./model";
@@ -92,14 +93,14 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
                         options={sizes} disabled={disabled} onChange={size => onChange({ size })} />
                 </Field>
                 {values.category === "WEAPON" && numberField("damage")}
-                {values.category === "ARMOR" && numberField("defense")}
+                {hasDefense(values.category) && numberField("defense")}
                 <Field name="action_type" label={fields.action_type} error={errors.action_type}>
                     <Select id="item_action_type" label={fields.action_type} value={values.action_type}
                         options={actions} disabled={disabled} onChange={action_type => onChange({ action_type })} />
                 </Field>
             </div>
             <p className="item-editor__size-hint">
-                {(values.category === "WEAPON" ? text.weaponHints : text.sizeHints)[values.size]}
+                {sizeHint(values)}
             </p>
             <div className="item-effects">
                 <div className="item-effects__header">

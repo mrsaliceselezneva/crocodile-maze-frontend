@@ -66,8 +66,8 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
                 {next.description && <span>{next.description}</span>}
             </div>
             <div>
-                <span>{text.replyIn}</span>
-                <strong>{battle.remaining} <Speed speed={battle.remaining} /></strong>
+                <span>{text.cost}</span>
+                <strong>{next.speed} <Speed speed={next.speed} /></strong>
             </div>
         </div>}
         {enemy.attacks.length > 0 && <div className="game-chances">
@@ -88,38 +88,62 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
                 {enemy.drop_item_name && <> · {enemy.drop_item_available
                     ? `${enemy.drop_item_name} · ${enemy.drop_chance}%` : mazes.dropUnavailable}</>}
             </p>
+            {behavior !== "SMART" && <p className="game-note">{text.ordinaryChances}</p>}
             <p className="game-note">{text.speedHint}</p>
         </details>
     </section>;
 }
 
-function Choices({ options, action, busy, act }: Controls & {
-    options: (Option & { count?: number })[]; action: "ATTACK" | "USE";
+function Choices({ options, action, busy, act, remaining = 2 }: Controls & {
+    options: (Option & { count?: number })[]; action: "ATTACK" | "USE" | "GUARD"; remaining?: number;
 }) {
+    const guard = action === "GUARD";
     const attack = action === "ATTACK";
     return options.map(option => <button type="button" className="maze-button game-choice"
-        key={option.id} data-action={action} disabled={busy}
+        key={option.id} data-action={action} disabled={busy || option.speed > remaining}
+        title={option.speed > remaining ? text.quickOnly : undefined}
         onClick={event => { if (event.detail <= 1) act({ action, item_id: option.id }); }}>
         <span>
             <strong>{option.name}{(option.count ?? 1) > 1 && <> ×{option.count}</>}</strong>
             {option.description && <small>{option.description}</small>}
         </span>
         <span>
-            <b>{attack ? text.attack : text.use}</b>
-            <small>{attack ? items.fields.damage : text.health} {option.value} <Speed speed={option.speed} /></small>
+            <b>{attack ? text.attack : guard ? text.guard : text.use}</b>
+            <small>{attack ? items.fields.damage : guard ? text.defense : text.health} {option.value} <Speed speed={option.speed} /></small>
         </span>
     </button>);
 }
 
-export function Player({ hero, fighting, ...controls }: Controls & { hero: Hero; fighting: boolean }) {
+export function Player({ hero, battle, ...controls }: Controls & { hero: Hero; battle: Battle | null }) {
+    const fighting = !!battle;
     const full = hero.health >= hero.max_health;
     return <section className="game-panel game-player">
-        <h3>{fighting ? text.you : text.hero}</h3>
+        {battle ? <div className="game-round" role="status">
+            <h3>{text.round} {battle.round} · {text.you}</h3>
+            <strong>{text.points} {battle.remaining} / 2 <Speed speed={battle.remaining} /></strong>
+        </div> : <h3>{text.hero}</h3>}
         <Vitals hp={hero.health} max={hero.max_health} defense={hero.defense} coins={hero.coins} />
-        {fighting && <Choices options={hero.weapons} action="ATTACK" {...controls} />}
+        {battle && <span className="game-note">{battle.remaining === 1 ? text.quickOnly :
+            battle.monster_first ? text.monsterFirst : text.playerFirst}</span>}
+        {battle && <Choices remaining={battle.remaining} options={hero.weapons} action="ATTACK" {...controls} />}
+        {battle && <Choices remaining={battle.remaining} options={hero.shields} action="GUARD" {...controls} />}
+        {battle && hero.swaps.length > 0 && <>
+            <span className="game-note">{text.equip}</span>
+            {hero.swaps.map(swap => <button key={swap.item_id + "-" + swap.hand_id}
+                className="maze-button game-choice" type="button" data-action="SWAP" disabled={controls.busy}
+                onClick={event => {
+                    if (event.detail <= 1) controls.act({ action: "SWAP", item_id: swap.item_id, hand_id: swap.hand_id });
+                }}>
+                <span>
+                    <strong>{swap.incoming}</strong>
+                    <small>{swap.to_bag ? text.stowBow : text.stowItem} · {swap.outgoing}</small>
+                </span>
+                <span><b>{text.swap} <Speed speed={1} /></b></span>
+            </button>)}
+        </>}
         {hero.potions.length > 0 && <>
             <span className="game-note">{text.pockets}{full && <> · {text.fullHealth}</>}</span>
-            <Choices options={groupPotions(hero.potions)} action="USE" {...controls} busy={full || controls.busy} />
+            <Choices remaining={battle?.remaining} options={groupPotions(hero.potions)} action="USE" {...controls} busy={full || controls.busy} />
         </>}
         {!fighting && hero.pending.length > 0 && <div className="game-pending">
             <h3><Icon name="treasure" /> {text.pending}</h3>
@@ -131,7 +155,9 @@ export function Player({ hero, fighting, ...controls }: Controls & { hero: Hero;
                 </button>
             ))}
         </div>}
-        <Link to="/backpack">{text.changeGear}</Link>
+        {battle?.remaining === 1 && <button className="maze-button maze-button--quiet" type="button"
+            onClick={() => controls.act({ action: "END_TURN" })} disabled={controls.busy}>{text.endTurn}</button>}
+        <Link to="/backpack">{battle ? text.viewGear : text.changeGear}</Link>
     </section>;
 }
 

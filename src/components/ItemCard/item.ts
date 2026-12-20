@@ -28,6 +28,17 @@ export function displayItem<T extends GameItem>(item: T): T {
     return { ...item, category, rarity };
 }
 
+export function hasDefense(category: GameItem["category"]) {
+    return category === "ARMOR" || category === "SHIELD";
+}
+
+export function sizeHint({ category, size }: Pick<GameItem, "category" | "size">) {
+    if (category === "WEAPON") return text.weaponHints[size];
+    if (category === "SHIELD") return text.shieldHints[size];
+    if (category === "ARMOR") return text.armorHints[size];
+    return text.sizeHints[size];
+}
+
 export function validStat(value: number | null) {
     return value !== null && Number.isInteger(value) && value >= 1 && value <= maxNumber;
 }
@@ -37,7 +48,7 @@ export function validateItemFields(item: GameItem) {
         || !item.name.trim() || typeof item.description !== "string"
         || !Object.keys(text.sizes).includes(item.size) || !Object.keys(text.actionTypes).includes(item.action_type)
         || (item.category === "WEAPON" ? !validStat(item.damage) : item.damage !== null)
-        || (item.category === "ARMOR" ? !validStat(item.defense) : item.defense !== null)
+        || (hasDefense(item.category) ? !validStat(item.defense) : item.defense !== null)
         || (item.image !== null && typeof item.image !== "string")
         || !Array.isArray(item.effects) || item.effects.some(effect =>
             !effect || typeof effect.code !== "string" || !codePattern.test(effect.code) || !Number.isFinite(effect.value))) {

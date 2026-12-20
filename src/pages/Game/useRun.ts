@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { gameApi } from "./api";
+import { BusyCellError, gameApi, rewardsKey, type Rewards } from "./api";
 import { canPlay, type Action, type Command, type Queue } from "./model";
 
 export type Controls = { busy: boolean; act: (action: Action) => void };
@@ -11,6 +11,7 @@ export default function useRun(userId: number, id: number) {
     const gameKey = ["game", userId];
     const key = [...gameKey, id];
     const queueKey = [...gameKey, "list"];
+    const balanceKey = rewardsKey(userId);
     const inventoryKey = ["inventory", userId];
     const sending = useRef(false);
     const query = useQuery({
@@ -19,23 +20,28 @@ export default function useRun(userId: number, id: number) {
     });
     const mutation = useMutation({
         mutationFn: ({ command, revision }: { command: Command; revision: number }) =>
-            "direction" in command ? api.move(id, command.direction, revision) : api.action(id, command, revision),
+            "direction" in command ? api.move(id, command.direction, revision, command.confirmed) : api.action(id, command, revision),
         retry: false, networkMode: "always",
         onMutate: () => client.cancelQueries({ queryKey: gameKey }),
         onSuccess: async (run, { command }) => {
-            await client.cancelQueries({ queryKey: gameKey });
+            await Promise.all([gameKey, balanceKey].map(queryKey => client.cancelQueries({ queryKey })));
+            const balance = client.setQueryData<Rewards>(balanceKey, data => data && {
+                ...data, steps: run.steps, coins: run.hero.coins,
+            });
+            if (!balance) void client.invalidateQueries({ queryKey: balanceKey });
             client.setQueryData(key, run);
             client.setQueryData<Queue>(queueKey, data => data && {
                 steps: run.steps, results: data.results.map(row => row.id === id
                     ? { ...row, moves: run.moves, finished_at: run.finished_at, winner: run.winner,
                         closed: run.closed, won_at: run.won_at, closes_at: run.closes_at } : row),
             });
-            if ("action" in command) void client.invalidateQueries({ queryKey: inventoryKey });
+            if ("action" in command || run.battle) void client.invalidateQueries({ queryKey: inventoryKey });
             if (run.finished_at) await client.invalidateQueries({ queryKey: queueKey });
         },
-        onError: async () => {
+        onError: async error => {
+            if (error instanceof BusyCellError) return;
             // При 409 и при потере ответа сервер мог уже принять ход. Перечитываем, не повторяем.
-            await Promise.all([gameKey, inventoryKey].map(queryKey => client.invalidateQueries({ queryKey })));
+            await Promise.all([gameKey, inventoryKey, balanceKey].map(queryKey => client.invalidateQueries({ queryKey })));
         },
         onSettled: () => { sending.current = false; },
     });
@@ -50,5 +56,11 @@ export default function useRun(userId: number, id: number) {
 
     // Фоновый GET сохраняет журнал, но не повторяет тип события.
     const event = run?.event ?? (mutation.data && mutation.data.revision === run?.revision ? mutation.data.event : null);
-    return { query, play, event, busy: mutation.isPending, error: mutation.error };
+    const attempt = mutation.variables;
+    const warning = mutation.error instanceof BusyCellError && attempt && "direction" in attempt.command
+        && attempt.revision === run?.revision ? { direction: attempt.command.direction, message: mutation.error.message } : null;
+    return {
+        query, play, event, warning, dismiss: mutation.reset,
+        busy: mutation.isPending || !!warning, error: warning ? null : mutation.error,
+    };
 }

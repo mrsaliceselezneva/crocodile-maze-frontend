@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { inventoryImage, inventoryRequest, type Move } from "@/api/inventory";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import { inventory as text } from "@/i18n";
-import { atHand, slotLabel, type Entry, type Slot } from "./slots";
+import { slotLabel, type Entry, type Slot } from "./slots";
 
 export function useInventoryPicture(userId: number, entry: Entry) {
     const client = useQueryClient();
@@ -23,20 +23,22 @@ export function useInventory(userId: number) {
         retry: false,
         networkMode: "always",
     });
-    const entries = query.data ?? [];
+    const entries = query.data?.items ?? [];
+    const inBattle = query.data?.in_battle === true;
     const selected = entries.find(entry => entry.id === selectedId);
     const mutation = useMutation({
         mutationFn: (command: Move) => inventoryRequest(client, userId, command),
         networkMode: "always",
         retry: false,
         onMutate: () => client.cancelQueries({ queryKey }),
-        onSuccess: async (items, { id }) => {
+        onSuccess: async (inventory, { id }) => {
             await client.cancelQueries({ queryKey });
-            client.setQueryData(queryKey, items);
+            client.setQueryData(queryKey, inventory);
+            void client.invalidateQueries({ queryKey: ["game", userId] });
             select(undefined);
-            const moved = items.find(entry => entry.id === id);
+            const moved = inventory.items.find(entry => entry.id === id);
             if (moved) {
-                const label = atHand(moved.slot) && moved.item.size === "LARGE" ? text.bothHands : slotLabel(moved.slot);
+                const label = slotLabel(moved.slot, moved.item.size === "LARGE");
                 announce(text.moved.replace("{slot}", label).replace("{name}", () => moved.item.name));
             }
         },
@@ -50,8 +52,8 @@ export function useInventory(userId: number) {
     }
 
     function move(entry: Entry, slot: Slot) {
-        if (!mutation.isPending && entry.destinations.includes(slot)) mutation.mutate({ id: entry.id, slot });
+        if (!inBattle && !mutation.isPending && entry.destinations.includes(slot)) mutation.mutate({ id: entry.id, slot });
     }
 
-    return { entries, selected, inspect, move, query, announcement, busy: mutation.isPending, error: mutation.error };
+    return { entries, inBattle, selected, inspect, move, query, announcement, busy: mutation.isPending, error: mutation.error };
 }

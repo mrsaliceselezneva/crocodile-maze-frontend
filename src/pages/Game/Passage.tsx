@@ -59,7 +59,7 @@ export default function Passage({ run, busy, onMove }: {
         function keydown(event: KeyboardEvent) {
             if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.repeat
                 || !enabled || !Object.prototype.hasOwnProperty.call(keys, event.key) || card.current?.closest("[inert]")
-                || document.querySelector('[role="dialog"]:not([hidden]), dialog[open], [role="menu"]:not([hidden]), .game-wallet details[open]')
+                || document.querySelector('[role="dialog"]:not([hidden]), dialog[open], [role="menu"]:not([hidden])')
                 || (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable]"))) return;
             event.preventDefault();
             attempt(keys[event.key]);

@@ -126,31 +126,40 @@ function Armor() {
     );
 }
 
-function Ring() {
+function Bow() {
     return (
-        <g transform="rotate(-24 48 48)">
-            <ellipse cx="48" cy="56" rx="27" ry="28" fill="none" strokeWidth="16" />
-            <ellipse cx="48" cy="56" rx="27" ry="28" fill="none" stroke="#926331" strokeWidth="12" />
-            <ellipse cx="48" cy="54" rx="28" ry="28" fill="none" stroke="#d9aa5d" strokeWidth="7" />
-            <path fill="none" stroke="#f7e1a2" strokeWidth="4" d="M20 49q-3 17 10 26m42-32q6 10 1 22" />
-            <path fill="#b68647" d="m20 36 8-21 20-8 20 8 8 21-28 9Z" />
-            <g transform="translate(48 24) scale(1.05 1.26)">
-                <Crystal />
-            </g>
-            <path stroke="#efd293" strokeWidth="4" d="m26 20 5 3m39-3-5 3M43 37l5 3 5-3" />
+        <g transform="rotate(-9 90 48)">
+            <path stroke="#e9daae" fill="none" d="M10 58 90 89 170 58" />
+            {[false, true].map(mirror => (
+                <g key={String(mirror)} transform={mirror ? "translate(180) scale(-1 1)" : undefined}>
+                    <path fill="#95643e" d="M90 35C39 10 34 68 6 50c15 32 40-24 84-3Z" />
+                    <path fill="none" stroke="#f0c482" strokeWidth="3" d="M10 54c20 13 40-37 74-18" />
+                    <path fill="#bd9252" d="m6 48 11 6-4 7-7-5-3-7ZM64 28l7 1-3 15-8-3Z" />
+                    <path fill="#a2c39a" d="m50 37 10-6-4 9-9 4Z" />
+                    <path fill="#c69d60" d="m72 29 6 2-3 15-6-2Z" />
+                    <path stroke="#f4dd97" d="m74 31-2 10M8 52l5 3" />
+                </g>
+            ))}
+            <path fill="#69402c" d="M78 32q12 4 24 0l3 14q-15-3-30 0Z" />
+            <path fill="none" stroke="#c99f70" strokeWidth="3" d="m81 35-2 8m8-7-2 6m8-6-2 6m8-7-2 7" />
+            <path fill="#aa5a3d" d="M90 69 81 83v9l9-6 9 6v-9Z" />
+            <path stroke="#e99c65" d="m84 85 5-6m7 6-5-6" />
+            <path fill="#e1c082" d="M88 18h4v70h-4Z" />
+            <path fill="#99afa1" d="M90 3 80 24l10-4 10 4Z" />
+            <path fill="#f3f1cc" stroke="none" d="m90 8-7 14 7-3Z" />
         </g>
     );
 }
 
 const illustrations = {
     sword: <Blade />, dagger: <Blade dagger />, axe: <Axe />, staff: <Staff />,
-    potion: <Potion />, armor: <Armor />, ring: <Ring />,
+    potion: <Potion />, armor: <Armor />, bow: <Bow />,
 };
 
 export default function StarterArt({ name }: { name: string }) {
     if (!Object.prototype.hasOwnProperty.call(illustrations, name)) return null;
     return (
-        <svg className="item-art" viewBox={name === "staff" ? "0 0 180 96" : "0 0 96 96"}
+        <svg className="item-art" viewBox={name === "staff" || name === "bow" ? "0 0 180 96" : "0 0 96 96"}
             stroke="#2b271f" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {illustrations[name as keyof typeof illustrations]}
         </svg>

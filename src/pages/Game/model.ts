@@ -39,21 +39,27 @@ export type Hero = {
     defense: number;
     coins: number;
     weapons: Option[];
+    shields: Option[];
+    swaps: { item_id: number; hand_id: number; incoming: string; outgoing: string; to_bag: boolean }[];
     potions: Option[];
     pending: { id: number; name: string }[];
 };
 export type Battle = {
     health: number;
     defense: number;
-    remaining: number;
+    round: number;
+    monster_first: boolean;
+    remaining: 1 | 2;
     attack_index: number;
     chances: number[];
     learned: boolean;
 };
 export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot: Slot | ""; has_image: boolean };
 export type Shop = { buy: Offer[]; sell: Offer[] };
-export type Action = { action: "OPEN" } | { action: "ATTACK" | "USE" | "BUY" | "SELL" | "CLAIM"; item_id: number };
-export type Command = { direction: Direction } | Action;
+export type Action = { action: "OPEN" | "END_TURN" }
+    | { action: "ATTACK" | "GUARD" | "USE" | "BUY" | "SELL" | "CLAIM"; item_id: number }
+    | { action: "SWAP"; item_id: number; hand_id: number };
+export type Command = { direction: Direction; confirmed?: boolean } | Action;
 
 export type Run = Assignment & {
     steps: number;
@@ -93,9 +99,16 @@ export function canPlay(run: Run, command: Command): boolean {
     if ("direction" in command) {
         return !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
     }
+    const remaining = run.battle?.remaining ?? 2;
     if (command.action === "USE") return run.hero.health < run.hero.max_health
-        && run.hero.potions.some(p => p.id === command.item_id);
-    if (command.action === "ATTACK") return !!run.encounter && run.hero.weapons.some(w => w.id === command.item_id);
+        && run.hero.potions.some(p => p.id === command.item_id && p.speed <= remaining);
+    if (command.action === "ATTACK" || command.action === "GUARD") {
+        const options = command.action === "ATTACK" ? run.hero.weapons : run.hero.shields;
+        return !!run.battle && options.some(w => w.id === command.item_id && w.speed <= remaining);
+    }
+    if (command.action === "END_TURN") return !!run.battle && remaining === 1;
+    if (command.action === "SWAP") return !!run.battle && run.hero.swaps.some(
+        item => item.item_id === command.item_id && item.hand_id === command.hand_id);
     if (run.encounter) return false;
     switch (command.action) {
         case "OPEN": return run.cell === "CHEST" && run.can_open;

@@ -5,7 +5,7 @@ import { sessionQuery } from "../src/auth/session.ts";
 import { inventoryRequest } from "../src/api/inventory.ts";
 import { inventory } from "../src/i18n/index.ts";
 import {
-    exchangedItems, firstFreeCell, fits, occupiedSlots, occupants, secondHalf, slotLabel,
+    exchangedItems, firstFreeCell, fits, itemStat, occupiedSlots, occupants, secondHalf, slotLabel,
 } from "../src/pages/Inventory/slots.ts";
 
 const sword = {
@@ -15,7 +15,8 @@ const sword = {
 const staff = { ...sword, name: "Посох", size: "LARGE" };
 const potion = { ...sword, name: "Зелье", category: "CONSUMABLE", damage: null };
 const armor = { ...staff, name: "Броня", category: "ARMOR", damage: null, defense: 2 };
-const ring = { ...potion, name: "Кольцо", category: "ACCESSORY" };
+const vest = { ...armor, name: "Жилет", size: "SMALL" };
+const shield = { ...vest, name: "Щит", category: "SHIELD" };
 const entry = (id, slot, item = sword) => ({ id, slot, item, destinations: [] });
 
 function api(t, ...responses) {
@@ -39,37 +40,71 @@ test("при смене оружия обе руки освобождаются 
     assert.equal(secondHalf("right_hand"), "left_hand");
 });
 
-test("перемещение учитывает обе соседние ячейки, включая перекрытие со своим предметом", () => {
-    const large = entry(1, "bag_2", staff);
-    const small = entry(2, "bag_4");
-    const bag = [large, small];
-    assert.deepEqual(occupiedSlots(large), ["bag_2", "bag_3"]);
-    assert.equal(firstFreeCell(bag, staff), "bag_5");
-    assert.equal(firstFreeCell(bag, sword), "bag_1");
-    assert.equal(firstFreeCell([...bag, entry(3, "bag_6")], staff), undefined);
-    assert.equal(fits(staff, "bag_6"), false);
-    assert.deepEqual(exchangedItems(bag, large, "bag_3"), [small]);
-    assert.equal(slotLabel(secondHalf("bag_5")), "Ячейка 6");
+test("две ячейки рюкзака вмещают одну большую вещь или две маленькие, затем доступны пустые карманы", () => {
+    const large = entry(1, "bag_1", staff);
+    const small = [entry(2, "bag_1"), entry(3, "bag_2")];
+    assert.deepEqual(occupiedSlots(large), ["bag_1", "bag_2"]);
+    assert.equal(firstFreeCell([], staff), "bag_1");
+    assert.equal(firstFreeCell(small.slice(0, 1), staff), undefined);
+    assert.equal(firstFreeCell(small.slice(0, 1), sword), "bag_2");
+    assert.equal(firstFreeCell(small, potion), "pocket_1");
+    assert.equal(firstFreeCell([large, entry(4, "pocket_1", potion)], sword), "pocket_2");
+    assert.equal(firstFreeCell([large, entry(4, "pocket_1"), entry(5, "pocket_2")], sword), undefined);
+    assert.equal(fits(staff, "bag_2"), false);
+    assert.deepEqual(exchangedItems(small, large, "bag_1"), small);
+    assert.equal(slotLabel(secondHalf("bag_1")), "Ячейка 2");
+    assert.equal(slotLabel("bag_1", true), inventory.bothCells);
 });
 
-test("в карман можно добавить второе зелье, большие вещи остаются снаружи", () => {
+test("крупная броня занимает обе ячейки даже при размещении во второй", () => {
+    const large = entry(1, "armor_2", armor);
+    const pair = [entry(2, "armor_1", vest), entry(3, "armor_2", vest)];
+    assert.deepEqual(occupiedSlots(large), ["armor_1", "armor_2"]);
+    assert.deepEqual(occupants([large], "armor_1"), [large]);
+    assert.deepEqual(exchangedItems(pair, large, "armor_2"), pair);
+    assert.equal(secondHalf("armor_1"), "armor_2");
+    assert.equal(slotLabel("armor_2", true), inventory.bothArmor);
+    assert.equal(fits(armor, "armor_2"), true);
+    assert.equal(fits(vest, "armor_1"), true);
+    assert.equal(fits(sword, "armor_1"), false);
+});
+
+test("в кармане может быть только одна маленькая вещь, даже если это зелье", () => {
     const first = entry(1, "pocket_1", potion);
-    assert.deepEqual(exchangedItems([first], entry(2, "bag_2", potion), "pocket_1"), []);
+    assert.deepEqual(exchangedItems([first], entry(2, "bag_2", potion), "pocket_1"), [first]);
     assert.deepEqual(exchangedItems([first], entry(2, "bag_2"), "pocket_1"), [first]);
     assert.equal(fits(sword, "pocket_2"), true);
     assert.equal(fits(staff, "pocket_2"), false);
-    assert.equal(fits(armor, "armor"), true);
-    assert.equal(fits(ring, "accessory"), true);
-    assert.equal(fits(armor, "accessory"), false);
+    assert.equal(fits(vest, "pocket_2"), true);
     assert.equal(fits(potion, "right_hand"), false);
+});
+
+test("щит размещается в руках или на хранении, ячейки брони остаются для брони", async t => {
+    const large = { ...shield, size: "LARGE" };
+    const pair = [entry(1, "left_hand", shield), entry(2, "right_hand")];
+    const both = [entry(3, "left_hand", large)];
+    for (const slot of ["right_hand", "left_hand", "bag_1", "bag_2", "pocket_1", "pocket_2"]) {
+        assert.equal(fits(shield, slot), true);
+    }
+    assert.equal(fits(shield, "armor_1"), false);
+    assert.equal(fits(large, "armor_2"), false);
+    assert.equal(fits(large, "pocket_1"), false);
+    assert.deepEqual(occupiedSlots(both[0]), ["right_hand", "left_hand"]);
+    assert.equal(itemStat(shield), "Защита 2");
+    const { client } = api(t, Response.json({ items: pair }), Response.json({ items: both, in_battle: true }),
+        Response.json({ detail: "В бою нельзя перемещать предметы." }, { status: 409 }));
+    assert.deepEqual(await inventoryRequest(client, 8), { items: pair });
+    assert.deepEqual(await inventoryRequest(client, 8), { items: both, in_battle: true });
+    await assert.rejects(inventoryRequest(client, 8, entry(3, "bag_1")), /В бою нельзя перемещать предметы/);
+    client.clear();
 });
 
 test("авторизованный запрос передаёт только номер вещи и целевой слот", async t => {
     const start = [entry(1, "pocket_2")];
     const after = [entry(1, "left_hand")];
     const { client, calls } = api(t, Response.json({ items: start }), Response.json({ items: after }));
-    assert.deepEqual(await inventoryRequest(client, 8), start);
-    assert.deepEqual(await inventoryRequest(client, 8, after[0]), after);
+    assert.deepEqual(await inventoryRequest(client, 8), { items: start });
+    assert.deepEqual(await inventoryRequest(client, 8, after[0]), { items: after });
     assert.equal(calls[0].url, "/api/inventory/");
     assert.equal(calls[1].url, "/api/inventory/move/");
     assert.equal(calls[1].method, "POST");
@@ -83,25 +118,27 @@ test("клиент показывает ответ сервера при кон�
     const message = "Освободи две соседние ячейки для двуручного оружия.";
     const bad = [
         [entry(1, "left_hand", staff), entry(2, "right_hand")],
-        [entry(1, "pocket_1", armor)], [entry(1, "bag_6", armor)],
+        [entry(1, "pocket_1", armor)], [entry(1, "bag_2", armor)], [entry(1, "bag_3")],
+        [entry(1, "armor_2", armor), entry(2, "armor_1", vest)],
+        [entry(1, "bag_1", staff), entry(2, "bag_2")], [entry(1, "accessory")],
         [entry(1, "bag_1"), entry(1, "bag_2")], [entry(1, "bag_7")],
-        [1, 2, 3].map(id => entry(id, "pocket_1", potion)),
+        [1, 2].map(id => entry(id, "pocket_1", potion)),
     ];
-    const good = [1, 2].map(id => entry(id, "pocket_1", potion));
+    const good = [1, 2].map(id => entry(id, "pocket_" + id, potion));
     const { client } = api(t, Response.json({ detail: message }, { status: 409 }),
         ...[...bad, good].map(items => Response.json({ items })));
     await assert.rejects(inventoryRequest(client, 8, entry(1, "bag_1")), { message });
     for (const _ of bad) await assert.rejects(inventoryRequest(client, 8), { message: inventory.invalid });
-    assert.deepEqual(await inventoryRequest(client, 8), good);
+    assert.deepEqual(await inventoryRequest(client, 8), { items: good });
 });
 
 test("добыча из старого каталога не мешает открывать рюкзак", async t => {
     const old = [
         entry(1, "bag_1", { ...sword, rarity: "EPIC" }),
-        entry(2, "bag_2", { ...ring, rarity: "LEGENDARY", category: "KEY" }),
+        entry(2, "bag_2", { ...potion, name: "Ключ", rarity: "LEGENDARY", category: "KEY" }),
     ];
     const { client } = api(t, Response.json({ items: old }));
-    const gear = await inventoryRequest(client, 8);
+    const { items: gear } = await inventoryRequest(client, 8);
     assert.deepEqual(gear.map(({ item }) => [item.category, item.rarity]), [["WEAPON", "RARE"], ["", "RARE"]]);
     client.clear();
 });

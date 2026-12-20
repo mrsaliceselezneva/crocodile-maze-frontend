@@ -7,19 +7,18 @@ type Props = { item: Pick<GameItem, "category" | "image" | "size" | "illustratio
 
 function Illustration({ category, size }: Props["item"]) {
     switch (category === "WEAPON" && size === "SMALL" ? "DAGGER" : category) {
-        case "ACCESSORY":
+        case "SHIELD":
             return (
-                <g transform="rotate(-22 48 48)">
-                    <ellipse cx="48" cy="58" rx="26" ry="28" fill="none" strokeWidth="17"/>
-                    <ellipse cx="48" cy="58" rx="26" ry="28" fill="none" stroke="#ad7335" strokeWidth="12"/>
-                    <ellipse cx="48" cy="56" rx="28" ry="28" fill="none" stroke="#f3c874" strokeWidth="7"/>
-                    <path d="M22 64q2 9 10 14m39-34q5 7 4 15" fill="none" stroke="#fff1ba" strokeWidth="3"/>
-                    <path fill="#d49d4a" d="m22 38 6-20 20-8 20 8 6 20-26 8Z"/>
-                    <path fill="#6aaf83" d="M30 22 38 9h20l8 13-18 18Z"/>
-                    <path fill="#bce2ac" stroke="none" d="m33 21 6-10h8l-5 10Z"/>
-                    <path fill="#33725d" stroke="none" d="M54 23h9L49 37Z"/>
-                    <path d="m40 10 3 12 5 17 6-17-2-12m-21 12h34" fill="none" strokeWidth="1.5"/>
-                    <path d="M31 38h1m32 0h1" stroke="#fff1ba" strokeWidth="5"/>
+                <g transform="rotate(10 48 48)">
+                    <path fill="#87603b" d="M48 4Q28 15 10 14v29q0 29 38 49 38-20 38-49V14Q68 15 48 4Z"/>
+                    <path fill="#e1b466" d="M48 4Q28 15 10 14v26q0 29 38 48 38-19 38-48V14Q68 15 48 4Z"/>
+                    <path fill="#47776b" d="M48 13Q32 21 18 21v19q0 23 30 39 30-16 30-39V21Q64 21 48 13Z"/>
+                    <path fill="#2b504d" stroke="none" d="M49 15q14 6 28 7v18q0 22-28 37Z"/>
+                    <path fill="#ddae5c" d="m48 18 5 19 18 6-18 6-5 22-5-22-18-6 18-6Z"/>
+                    <circle fill="#6a7c7c" cx="48" cy="43" r="13"/>
+                    <circle fill="#c3d1c8" cx="48" cy="43" r="8"/>
+                    <path fill="none" stroke="#fff1c1" d="m13 36 0-19q16 0 34-10m-3 35 4-3m-21 25q7 8 19 14"/>
+                    <path fill="none" stroke="#6b4928" strokeWidth="4" d="M14 28h.1M82 28h.1M48 84h.1"/>
                 </g>
             );
         case "ARMOR":
@@ -94,7 +93,9 @@ function Illustration({ category, size }: Props["item"]) {
 
 export default function ItemArtwork({ item }: Props) {
     const [failed, setFailed] = useState<string | null>(null);
-    if (item.illustration && !item.image) return <StarterArt name={item.illustration} />;
+    if (item.illustration && !item.image && item.category !== "SHIELD") {
+        return <StarterArt name={item.illustration} />;
+    }
     if (item.image && failed !== item.image) {
         return <img className="item-art" src={item.image} alt="" loading="lazy" onError={() => setFailed(item.image)} />;
     }

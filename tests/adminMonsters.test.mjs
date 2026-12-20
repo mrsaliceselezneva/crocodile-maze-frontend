@@ -9,8 +9,8 @@ import {
     initialDraft, listParams, newAction, normalizeDraft, readMonster, validateDraft,
 } from "../src/pages/Admin/monsters/model.ts";
 
-const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2, weight: 3 };
-const block = { description: "", effect: "DEFENSE", value: 2, speed: 1, weight: 1 };
+const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2 };
+const block = { description: "", effect: "DEFENSE", value: 2, speed: 1 };
 const mimic = {
     id: 8, name: "Сундук", description: "Хранит ключ", image: null, is_active: true, is_archived: false,
     updated_at: "2026-12-20T12:00:00Z", kind: "MIMIC", intelligence: "STATIC", radius: 0, health: 9, defense: 0,
@@ -25,7 +25,7 @@ test("новому монстру достаточно дать имя, у не�
     assert.equal(draft.name, "Страж");
     assert.equal(draft.kind, "MONSTER");
     assert.equal(draft.radius, 3);
-    assert.equal(draft.attacks[0].weight, 1);
+    assert.equal("weight" in draft.attacks[0], false);
     assert.ok(draft.coins > 0 && draft.health > 0);
     assert.ok(draft.attacks.some(action => action.effect === "DAMAGE" && action.value > 0 && action.speed > 0));
     assert.equal(draft.drop_item_id, null);
@@ -62,7 +62,7 @@ test("интеллект имеет три уровня, мимик выбира
 });
 
 test("действие не требует названия, краткое описание необязательно и ограничено 150 символами", () => {
-    assert.deepEqual(newAction([]), { effect: "DAMAGE", description: "", value: 1, speed: 1, weight: 1 });
+    assert.deepEqual(newAction([]), { effect: "DAMAGE", description: "", value: 1, speed: 1 });
     const description = "Я".repeat(150);
     const draft = normalizeDraft({ ...mimic, attacks: [
         { ...hit, description: "   " }, { ...block, description: "  " + description + "  " },
@@ -213,27 +213,21 @@ test("подвижному и умному нужен радиус 1–20, ми�
     assert.equal(initialDraft({ mode: "copy", monster: original }).radius, 20);
 });
 
-test("шансы зависят от отношения весов и пересчитываются при добавлении действия", () => {
+test("действия изначально равновероятны", () => {
     assert.deepEqual(actionChances([]), []);
     assert.deepEqual(actionChances([hit]), [100]);
-    assert.deepEqual(actionChances([hit, block]), [75, 25]);
-    assert.deepEqual(actionChances([{ weight: 75 }, { weight: 25 }]), [75, 25]);
-    assert.deepEqual(actionChances([hit, block, newAction([hit, block])]), [60, 20, 20]);
+    assert.deepEqual(actionChances([hit, block]), [50, 50]);
+    assert.deepEqual(actionChances([{ weight: 75 }, { weight: 25 }]), [50, 50]);
+    assert.deepEqual(actionChances([hit, block, newAction([hit, block])]), [100 / 3, 100 / 3, 100 / 3]);
     assert.deepEqual(actionChances([block, block, block]).map(chanceLabel), ["33,33%", "33,33%", "33,33%"]);
     assert.equal(chanceLabel(0), "0%");
     assert.equal(chanceLabel(NaN), "—");
     assert.equal(chanceLabel(0.001), "<0,01%");
 });
 
-test("некорректный вес подсвечивает своё действие, в запрос уходят только целые веса", () => {
+test("редактор не задаёт вес или вероятность вручную", () => {
     const attacks = [{ ...hit, chance: 80 }, { ...block, weight: 100 }];
     const draft = normalizeDraft({ ...mimic, attacks });
-    assert.deepEqual(draft.attacks, [hit, { ...block, weight: 100 }]);
+    assert.deepEqual(draft.attacks, [hit, block]);
     assert.deepEqual(validateDraft(draft), {});
-    for (const weight of [0, 101, -5, 1.1, NaN, true, null, undefined, "1"]) {
-        const invalid = [hit, { ...block, weight }];
-        assert.ok(validateDraft({ ...draft, attacks: invalid }).attacks_1_weight);
-        assert.deepEqual(actionChances(invalid), []);
-        assert.throws(() => readMonster({ ...mimic, attacks: invalid }));
-    }
 });

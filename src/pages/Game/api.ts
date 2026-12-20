@@ -5,16 +5,23 @@ import { withUserAccess } from "../../auth/session.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
 import type { Action, Direction, Queue, Run } from "./model.ts";
 
+export class BusyCellError extends Error {}
+
+export const rewardsKey = (userId: number) => ["solutions", userId];
+
 export type Rewards = {
+    steps: number;
+    coins: number;
     handle: string;
     solved: number;
     multiplier_tenths: number;
     remainder_tenths: number;
     streak: number;
-    today: number;
+    record_days: number;
+    yesterday: number;
+    settled_day: string | null;
     last_sync: string | null;
     pending: boolean;
-    retry_after: number;
     error: string;
     active: boolean;
 };
@@ -33,6 +40,7 @@ export function gameApi(client: QueryClient, userId: number) {
             if (!response.ok || !data) {
                 const message = validationMessages(data?.detail)[0] || validationMessages(data?.item_id)[0]
                     || validationMessages(data?.action)[0] || validationMessages(data?.revision)[0];
+                if (response.status === 409 && data?.code === "busy_cell") throw new BusyCellError(message);
                 throw new Error(message || text.error);
             }
             return data;
@@ -41,16 +49,18 @@ export function gameApi(client: QueryClient, userId: number) {
     return {
         queue: (signal: AbortSignal) => request<Queue>("", signal),
         game: (id: number, signal: AbortSignal) => request<Run>(String(id), signal),
-        move: (id: number, direction: Direction, revision: number) =>
-            request<Run>(`${id}/move`, undefined, { direction, revision }),
+        move: (id: number, direction: Direction, revision: number, confirmed = false) =>
+            request<Run>(`${id}/move`, undefined, { direction, revision, ...(confirmed && { confirmed }) }),
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
-                revision, action: command.action, ...(command.action !== "OPEN" && { item_id: command.item_id }),
+                revision, action: command.action,
+                ...(command.action !== "OPEN" && command.action !== "END_TURN" && "item_id" in command
+                    && { item_id: command.item_id }),
+                ...(command.action === "SWAP" && { hand_id: command.hand_id }),
             }),
         enemyImage: (id: number, signal: AbortSignal) => userImage(client, userId, "game", `${id}/enemy-image`, signal),
         offerImage: (id: number, itemId: number, signal: AbortSignal) =>
             userImage(client, userId, "game", `${id}/offer-image/${itemId}`, signal),
         rewards: (signal: AbortSignal) => request<Rewards>("rewards", signal),
-        sync: () => request<Rewards>("rewards/sync", undefined, {}),
     };
 }

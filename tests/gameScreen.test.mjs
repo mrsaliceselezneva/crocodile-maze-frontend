@@ -22,12 +22,14 @@ test("экран ученика различает сундук, бой, рез�
     const potion = { id: 100, name: "Зелье", speed: 1, value: 2, description: "Настой" };
     const hero = {
         max_health: 10, health: 10, defense: 2, coins: 3, pending: [],
-        potions: [potion, { ...potion, id: 101 }], weapons: [{ ...potion, id: 0, name: "Удар рукой" }],
+        potions: [potion, { ...potion, id: 101 }], weapons: [{ ...potion, id: 5, name: "Кинжал" }],
+        shields: [{ ...potion, id: 8, name: "Щит" }],
+        swaps: [{ item_id: 3, hand_id: 5, incoming: "Меч", outgoing: "Кинжал", to_bag: false }],
     };
     const battle = {
         encounter: { health: 20, kind: "MIMIC", name: "Клык", coins: 7, intelligence: "STATIC", radius: 0, has_image: true,
-            attacks: [{ effect: "DAMAGE", value: 2, speed: 1, weight: 1 }] },
-        battle: { health: 17, defense: 1, remaining: 1, attack_index: 0, chances: [100], learned: false },
+            attacks: [{ effect: "DAMAGE", value: 2, speed: 1 }] },
+        battle: { health: 17, defense: 1, round: 3, remaining: 1, attack_index: 0, chances: [100], learned: false },
     };
     function render(state) {
         const run = {
@@ -51,15 +53,27 @@ test("экран ученика различает сундук, бой, рез�
     const combat = render({ ...battle, hero: { ...hero, health: 5 } });
     assert.match(combat, /Мимик/);
     assert.match(combat, /Клык/);
-    assert.match(combat, /Удар рукой/);
+    assert.doesNotMatch(combat, /Удар рукой/);
+    assert.match(combat, /Кинжал/);
+    assert.match(combat, /data-action="SWAP"/);
+    assert.match(combat, /data-action="GUARD"/);
+    assert.match(combat, /Завершить ход/);
+    assert.match(combat, /Раунд 3 · Твой ход/);
+    assert.match(combat, /Действия 1 \/ 2/);
+    const full = render({ ...battle, hero: { ...hero, health: 5, potions: [{ ...potion, speed: 2 }],
+        weapons: [...hero.weapons, { ...potion, name: "Лук", speed: 2 }] } });
+    assert.match(full, /data-action="USE" disabled/);
+    assert.match(full, /data-action="ATTACK" disabled/);
+    assert.match(full, /Осталось одно действие/);
     assert.doesNotMatch(combat, /passage__arrows|Открыть сундук|Шаги закончились|data-action="USE" disabled/);
     assert.doesNotMatch(combat, /Радиус|сохраняет опыт/);
     const hunt = {
         encounter: { ...battle.encounter, kind: "MONSTER", intelligence: "SMART", radius: 8,
-            attacks: [...battle.encounter.attacks, { effect: "POISON", value: 3, speed: 2, weight: 1 }] },
-        battle: { ...battle.battle, attack_index: 1, chances: [62.5, 37.5], learned: true },
+            attacks: [...battle.encounter.attacks, { effect: "POISON", value: 3, speed: 2 }] },
+        battle: { ...battle.battle, monster_first: true, remaining: 2, attack_index: 1, chances: [62.5, 37.5], learned: true },
     };
     const smart = render(hunt);
+    assert.match(smart, /Монстр догнал тебя/);
     assert.match(smart, /Умный · Радиус 8/);
     assert.match(smart, /сохраняет опыт/);
     assert.match(smart, /Уже выбрано<\/span><strong>Отравление · 3/);
@@ -92,17 +106,15 @@ test("редактор и обе карточки показывают ради�
     for (const behavior of ["MOBILE", "SMART", "STATIC", "MIMIC"]) {
         const roaming = behavior === "MOBILE" || behavior === "SMART";
         const values = { ...defaults, ...behaviorFields(behavior, 11),
-            attacks: [defaults.attacks[0], { ...defaults.attacks[0], effect: "DEFENSE", weight: 3 }] };
+            attacks: [defaults.attacks[0], { ...defaults.attacks[0], effect: "DEFENSE" }] };
         const editor = renderToStaticMarkup(h(Fields, { values, errors: {}, userId: 1, disabled: false }));
         assert.equal(editor.includes('id="monster_radius"'), roaming);
-        assert.match(editor, /id="monster_attacks_1_weight"[^>]+max="100"/);
-        assert.match(editor, /<b>25%<\/b>/);
-        assert.match(editor, /<b>75%<\/b>/);
+        assert.doesNotMatch(editor, /_weight/);
+        assert.equal(editor.split("50%").length - 1, 2);
         for (const compact of [false, true]) {
             const card = renderToStaticMarkup(h(Card, { monster: values, image: null, compact }));
             assert.equal(card.includes("Радиус 11"), roaming);
-            assert.match(card, />25%<\/span>/);
-            assert.match(card, />75%<\/span>/);
+            assert.equal(card.match(/class="monster-card__chance"[^>]*>50%/g)?.length, 2);
         }
     }
 });

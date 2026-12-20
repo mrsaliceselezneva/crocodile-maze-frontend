@@ -1,50 +1,57 @@
-import type { GameItem } from "../../components/ItemCard/item.ts";
+import { hasDefense, type GameItem } from "../../components/ItemCard/item.ts";
 import { inventory as text, items } from "../../i18n/index.ts";
 
 export const hands = ["right_hand", "left_hand"] as const;
 export const pockets = ["pocket_1", "pocket_2"] as const;
-export const equipment = ["armor", "accessory"] as const;
-export const cells = ["bag_1", "bag_2", "bag_3", "bag_4", "bag_5", "bag_6"] as const;
+export const equipment = ["armor_1", "armor_2"] as const;
+export const cells = ["bag_1", "bag_2"] as const;
 export const slots = [...hands, ...pockets, ...equipment, ...cells];
 
 export type Slot = typeof slots[number];
 export type Cell = typeof cells[number];
 export type Entry = { id: number; slot: Slot; item: GameItem; destinations: Slot[] };
 
-export function slotLabel(slot: Slot) {
+export function slotLabel(slot: Slot, large = false) {
+    if (large) {
+        if (atHand(slot)) return text.bothHands;
+        if (isCell(slot)) return text.bothCells;
+        if (isArmor(slot)) return text.bothArmor;
+    }
     return isCell(slot) ? text.cell.replace("{number}", slot.slice(4)) : text.slots[slot];
 }
 
 export function secondHalf(slot: Slot): Slot | undefined {
     if (slot === "right_hand") return "left_hand";
-    if (isCell(slot)) return cells[cells.indexOf(slot) + 1];
+    if (slot === "armor_1") return "armor_2";
+    if (slot === "bag_1") return "bag_2";
 }
 
 export function isCell(slot: Slot): slot is Cell {
-    return slot.startsWith("bag_");
+    return slot === "bag_1" || slot === "bag_2";
 }
 
-export function atHand(slot: Slot) {
+function atHand(slot: Slot) {
     return slot === "right_hand" || slot === "left_hand";
+}
+
+function isArmor(slot: Slot) {
+    return slot === "armor_1" || slot === "armor_2";
 }
 
 export function occupiedSlots({ slot, item }: Pick<Entry, "item" | "slot">): readonly Slot[] {
     if (item.size === "LARGE") {
         if (atHand(slot)) return hands;
-        if (isCell(slot)) {
-            const start = cells.indexOf(slot);
-            return cells.slice(start, start + 2);
-        }
+        if (isArmor(slot)) return equipment;
+        if (isCell(slot)) return cells;
     }
     return [slot];
 }
 
 export function fits(item: GameItem, slot: Slot) {
-    if (isCell(slot)) return item.size === "SMALL" || slot !== "bag_6";
-    if (atHand(slot)) return item.category === "WEAPON";
-    if (slot === "armor") return item.category === "ARMOR";
-    if (slot === "accessory") return item.category === "ACCESSORY";
-    return item.size === "SMALL";
+    if (isCell(slot)) return item.size === "SMALL" || slot === "bag_1";
+    if (atHand(slot)) return item.category === "WEAPON" || item.category === "SHIELD";
+    if (isArmor(slot)) return item.category === "ARMOR";
+    return (slot === "pocket_1" || slot === "pocket_2") && item.size === "SMALL";
 }
 
 export function occupants(entries: Entry[], slot: Slot) {
@@ -52,22 +59,19 @@ export function occupants(entries: Entry[], slot: Slot) {
 }
 
 export function firstFreeCell(entries: Entry[], item: GameItem) {
-    return cells.find(slot => fits(item, slot) &&
+    return [...cells, ...pockets].find(slot => fits(item, slot) &&
         occupiedSlots({ slot, item }).every(cell => !occupants(entries, cell).length));
 }
 
 export function exchangedItems(entries: Entry[], moving: Entry, slot: Slot) {
     const target = occupiedSlots({ slot, item: moving.item });
-    const displaced = entries.filter(entry => entry.id !== moving.id &&
+    return entries.filter(entry => entry.id !== moving.id &&
         occupiedSlots(entry).some(cell => target.includes(cell)));
-    if (pockets.some(p => p === slot) && moving.item.category === "CONSUMABLE"
-        && displaced.length === 1 && displaced[0].item.category === "CONSUMABLE") return [];
-    return displaced;
 }
 
 export function itemStat({ category, damage, defense, effects }: GameItem) {
     if (category === "WEAPON") return text.damage.replace("{value}", String(damage));
-    if (category === "ARMOR") return text.defense.replace("{value}", String(defense));
+    if (hasDefense(category)) return text.defense.replace("{value}", String(defense));
     const effect = effects[0];
     if (!effect) return category && items.categories[category];
     const label = Object.prototype.hasOwnProperty.call(items.effects, effect.code)

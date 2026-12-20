@@ -1,10 +1,12 @@
 import { useState, type DragEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import ItemArtwork from "@/components/ItemCard/ItemArtwork";
+import { sizeHint } from "@/components/ItemCard/item";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
 import { common, inventory as text, items } from "@/i18n";
 import MoveDialog from "./MoveDialog";
 import {
-    atHand, cells, equipment, hands, isCell, itemStat, occupants, pockets, secondHalf, slotLabel, type Entry, type Slot,
+    cells, equipment, hands, itemStat, occupants, pockets, secondHalf, slotLabel, type Entry, type Slot,
 } from "./slots";
 import { useInventory, useInventoryPicture } from "./useInventory";
 import "./InventoryPage.css";
@@ -12,7 +14,7 @@ import "./InventoryPage.css";
 function Marks({ item }: Pick<Entry, "item">) {
     return (
         <span className="gear-marks">
-            <span title={items.sizeHints[item.size]}><Symbols kind="size" double={item.size === "LARGE"} /></span>
+            <span title={sizeHint(item)}><Symbols kind="size" double={item.size === "LARGE"} /></span>
             <span title={items.actionHints[item.action_type]}><Symbols kind="action" double={item.action_type === "FULL"} /></span>
         </span>
     );
@@ -30,35 +32,33 @@ function Section({ title, note, children }: { title: string; note?: ReactNode; c
 type PieceProps = {
     userId: number;
     entry: Entry;
-    label?: string;
-    compact?: boolean;
+    label: string;
     disabled: boolean;
+    draggable: boolean;
     onClick: () => void;
     onDragStart: (event: DragEvent) => void;
     onDragEnd: () => void;
 };
 
-function Piece({ entry, label, userId, compact, ...controls }: PieceProps) {
+function Piece({ entry, label, userId, ...controls }: PieceProps) {
     const item = useInventoryPicture(userId, entry);
     const stat = itemStat(item);
-    const info = [label || slotLabel(entry.slot), item.name, stat, items.sizes[item.size], items.actionHints[item.action_type]];
+    const info = [label, item.name, stat, items.sizes[item.size], items.actionHints[item.action_type]];
     return (
-        <button type="button" className="gear-piece" data-rarity={item.rarity} data-compact={compact || undefined}
-            aria-label={info.join(" · ")} title={item.name} draggable={!controls.disabled} {...controls}>
+        <button type="button" className="gear-piece" data-rarity={item.rarity}
+            aria-label={info.join(" · ")} title={item.name} {...controls}>
             <span className="gear-art"><ItemArtwork item={item} /></span>
-            {!compact && (
-                <span className="gear-description">
-                    {label && <small>{label}</small>}
-                    <strong>{item.name}</strong>
-                    <span className="gear-details"><b>{stat}</b><Marks item={item} /></span>
-                </span>
-            )}
+            <span className="gear-description">
+                <small>{label}</small>
+                <strong>{item.name}</strong>
+                <span className="gear-details"><b>{stat}</b><Marks item={item} /></span>
+            </span>
         </button>
     );
 }
 
 export default function InventoryPage({ userId }: { userId: number }) {
-    const { selected, inspect, move, entries, query, error, busy, announcement } = useInventory(userId);
+    const { selected, inspect, move, entries, inBattle, query, error, busy, announcement } = useInventory(userId);
     const [drag, setDrag] = useState<Entry>();
     const [over, setOver] = useState<Slot>();
 
@@ -69,7 +69,7 @@ export default function InventoryPage({ userId }: { userId: number }) {
 
     function target(slot: Slot, wide = false) {
         const second = wide && secondHalf(slot);
-        const accepts = (cell: Slot) => drag?.destinations.includes(cell);
+        const accepts = (cell: Slot) => !inBattle && drag?.destinations.includes(cell);
         const eligible = accepts(slot) || (second && accepts(second));
         function destination(event: DragEvent) {
             const rect = event.currentTarget.getBoundingClientRect();
@@ -98,10 +98,10 @@ export default function InventoryPage({ userId }: { userId: number }) {
         };
     }
 
-    function piece(entry: Entry, label?: string, compact?: boolean) {
+    function piece(entry: Entry, label: string) {
         return (
-            <Piece key={entry.id} userId={userId} entry={entry} label={label} compact={compact}
-                disabled={busy} onClick={() => inspect(entry.id)}
+            <Piece key={entry.id} userId={userId} entry={entry} label={label}
+                disabled={busy} draggable={!busy && !inBattle} onClick={() => inspect(entry.id)}
                 onDragStart={event => {
                     event.dataTransfer.setData("text/plain", entry.item.name);
                     event.dataTransfer.effectAllowed = "move";
@@ -113,15 +113,14 @@ export default function InventoryPage({ userId }: { userId: number }) {
 
     function gear(slot: Slot) {
         const [entry] = occupants(entries, slot);
-        const spans = entry && (isCell(slot) || atHand(slot)) && entry.item.size === "LARGE";
-        if (spans && isCell(slot) && entry.slot !== slot) return null;
-        if (spans && slot === "left_hand") return null;
-        const label = isCell(slot) ? undefined : spans ? text.bothHands : slotLabel(slot);
+        const spans = entry?.item.size === "LARGE";
+        if (spans && !secondHalf(slot)) return null;
+        const label = slotLabel(slot, spans);
         return (
             <div key={slot} className={entry ? "gear-slot" : "gear-slot gear-empty"}
                 data-wide={spans || undefined} {...target(slot, spans)}>
                 {entry ? piece(entry, label) : (
-                    <span aria-label={slotLabel(slot) + " · " + text.empty}>{label || "—"}</span>
+                    <span aria-label={label + " · " + text.empty}>{label}</span>
                 )}
             </div>
         );
@@ -141,35 +140,28 @@ export default function InventoryPage({ userId }: { userId: number }) {
             )}
             {error && !selected && <p className="maze-error" role="alert">{error.message}</p>}
             {query.data && <>
-                <Section title={text.hands} note={<small className="inventory__hint">{entries.length ? text.hint : text.emptyBag}</small>}>
+                {inBattle && <div className="inventory__battle" role="status">
+                    <p>{text.battleRule}</p>
+                    <Link className="maze-button" to="/game">{text.toGame}</Link>
+                </div>}
+                <Section title={text.hands} note={<small className="inventory__hint">
+                    {!entries.length ? text.emptyBag : inBattle ? text.viewHint : text.hint}
+                </small>}>
                     {hands.map(gear)}
                 </Section>
                 <Section title={text.pockets} note={<small>{text.pocketRule}</small>}>
-                    {pockets.map(slot => {
-                        const content = occupants(entries, slot);
-                        const capacity = !content.length || content[0].item.category === "CONSUMABLE" ? 2 : 1;
-                        const same = content.length === 2 && content[0].item.name === content[1].item.name
-                            && itemStat(content[0].item) === itemStat(content[1].item);
-                        return (
-                            <div className="gear-pocket gear-slot" {...target(slot)} key={slot}>
-                                <div className="gear-pocket__caption">
-                                    {slotLabel(slot)} <b>{content.length}/{capacity}</b>
-                                </div>
-                                <div className="gear-pocket__contents">
-                                    {content.length === 0 && <span>{text.empty}</span>}
-                                    {content.map((entry, index) => piece(entry, undefined, index === 1 && same))}
-                                </div>
-                            </div>
-                        );
-                    })}
+                    {pockets.map(gear)}
                 </Section>
-                <Section title={text.bag} note={<b>{text.capacity.replace("{count}", String(used))}</b>}>
+                <Section title={text.bag} note={<>
+                    {!inBattle && used === cells.length && <small>{text.bagHint}</small>}
+                    <b>{text.capacity.replace("{count}", String(used))}</b>
+                </>}>
                     {cells.map(gear)}
                 </Section>
                 <Section title={text.equipment}>{equipment.map(gear)}</Section>
             </>}
             {selected && <MoveDialog userId={userId} entry={selected} entries={entries} busy={busy}
-                error={error} close={() => inspect()} move={move} />}
+                inBattle={inBattle} error={error} close={() => inspect()} move={move} />}
         </div>
     );
 }

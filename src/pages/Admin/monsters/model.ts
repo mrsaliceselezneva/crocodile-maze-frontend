@@ -1,5 +1,5 @@
 import {
-    behaviorFields, behaviorOf, canRoam, validWeight, type Attack, type GameMonster,
+    behaviorFields, behaviorOf, canRoam, type Attack, type GameMonster,
 } from "../../../components/MonsterCard/monster.ts";
 import { items, monsters as text } from "../../../i18n/index.ts";
 
@@ -26,7 +26,7 @@ export type Filters = {
 export function newAction(attacks: Attack[]): Attack {
     const effects = Object.keys(text.effects) as Attack["effect"][];
     const effect = effects.find(code => !attacks.some(action => action.effect === code)) ?? "DAMAGE";
-    return { effect, description: "", value: 1, speed: 1, weight: 1 };
+    return { effect, description: "", value: 1, speed: 1 };
 }
 
 export function listParams(filter: Filters) {
@@ -70,7 +70,6 @@ export function normalizeDraft(values: GameMonster): Draft {
         health, defense, coins,
         attacks: attacks.map(action => ({
             description: action.description.trim(), effect: action.effect, value: action.value, speed: action.speed,
-            weight: action.weight,
         })),
         drop_item_id: kind === "MIMIC" ? drop_item_id : null,
         drop_chance: kind === "MIMIC" ? drop_chance : 0,
@@ -96,13 +95,12 @@ export function validateDraft(draft: Draft) {
     if (!validStat(draft.defense, 0)) errors.defense = text.defenseHint;
     if (!validStat(draft.coins)) errors.coins = items.statRange;
     if (!draft.attacks.some(action => ["DAMAGE", "COLD_DAMAGE", "POISON", "FIRE"].includes(action.effect))) errors.attacks = text.missingAttack;
-    draft.attacks.forEach(({ description, value, speed, weight, effect }, index) => {
+    draft.attacks.forEach(({ description, value, speed, effect }, index) => {
         const key = `attacks_${index}_`;
         if (description.length > 150) errors[key + "description"] = items.maxName;
         if (!Object.keys(text.effects).includes(effect)) errors[key + "effect"] = items.required;
         if (!validStat(value)) errors[key + "value"] = items.statRange;
         if (speed !== 1 && speed !== 2) errors[key + "speed"] = text.speedHint;
-        if (!validWeight(weight)) errors[key + "weight"] = text.weightHint;
     });
     if (draft.kind === "MIMIC") {
         if (!validId(draft.drop_item_id)) errors.drop_item_id = text.missingItem;

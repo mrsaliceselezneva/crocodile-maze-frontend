@@ -1,0 +1,64 @@
+.student-wallet {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-left: auto;
+    gap: 4px 12px;
+    min-height: 44px;
+    padding: 8px 14px;
+    background: #19201df0;
+    border: 1px solid #485144;
+    border-radius: 15px;
+    color: #f0f0e6;
+    font: 650 18px/1.2 "Maze Sans", var(--sans);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.student-wallet + .account-profile { margin-left: 0; }
+.student-wallet:hover { border-color: var(--color-accent-text); }
+.student-wallet span { display: inline-flex; align-items: center; gap: 5px; }
+.student-wallet svg { font-size: 1.2em; color: #f18a7e; }
+.student-wallet span:nth-child(2) { color: var(--color-accent-text); }
+.student-wallet span:last-child, .student-wallet span:last-child svg { color: #f3cd7d; }
+
+.student-rewards .maze-dialog__body { display: grid; gap: 12px; }
+.student-rewards h3 { font: 650 16px/1.3 "Maze Sans", var(--sans); }
+.student-rewards dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    margin: 0;
+    gap: 5px;
+    padding: 12px 16px;
+    background: #191f1c;
+    border-radius: 12px;
+}
+.student-rewards dd {
+    margin: 0;
+    color: var(--color-accent-text);
+    font-weight: 650;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.student-rewards small { color: #bcc6bc; }
+
+@media (max-width: 760px) {
+    .student-wallet { gap: 3px 8px; padding: 6px 9px; font-size: 15px; }
+    .student-wallet span { gap: 3px; }
+}
+@media (max-width: 625px) {
+    .account__header:has(.student-wallet) .account-logo { display: none; }
+    .account--overlay .account__header:has(.student-wallet) h1 { font-size: 22px; }
+}
+@media (max-width: 475px) {
+    .account--overlay .account__header:has(.student-wallet) { flex-wrap: wrap; }
+    .account--overlay .account__header:has(.student-wallet) h1 {
+        order: 1;
+        width: 100%;
+        text-align: center;
+        pointer-events: none;
+    }
+    .account.account--overlay:has(.student-wallet) { row-gap: 16px; }
+    .student-wallet { max-width: calc(100% - 120px); font-size: 14px; }
+}

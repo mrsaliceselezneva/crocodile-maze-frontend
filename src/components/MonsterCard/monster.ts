@@ -5,7 +5,6 @@ export type Attack = {
     effect: keyof typeof monsters.effects;
     value: number;
     speed: 1 | 2;
-    weight: number;
 };
 
 export type GameMonster = {
@@ -42,15 +41,8 @@ export function behaviorFields(value: Behavior, radius = defaultRadius): Pick<Ga
         : { kind: "MONSTER", intelligence: value, radius: canRoam(value) ? radius : 0 };
 }
 
-export function validWeight(weight: number) {
-    return Number.isInteger(weight) && weight >= 1 && weight <= 100;
-}
-
-// Пока одно из полей пусто или некорректно, у всей группы нет определённой суммы весов.
-export function actionChances(attacks: Pick<Attack, "weight">[]) {
-    if (attacks.some(action => !validWeight(action.weight))) return [];
-    const total = attacks.reduce((sum, action) => sum + action.weight, 0);
-    return attacks.map(action => 100 * action.weight / total);
+export function actionChances(attacks: Attack[]) {
+    return attacks.map(() => 100 / attacks.length);
 }
 
 const percent = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
