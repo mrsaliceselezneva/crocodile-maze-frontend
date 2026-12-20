@@ -16,7 +16,6 @@ const credentials = { username: user.username, password: "example_42" };
 const fields = { ...credentials, first_name: "Иван", last_name: "Иванов" };
 const request = { id: user.id, username: user.username, first_name: fields.first_name, last_name: fields.last_name };
 
-// Изолируем клиент от браузера и Django. Важны порядок и число запросов.
 function mockApi(t, ...responses) {
     globalThis.document = { cookie: "csrftoken=test-token" };
     const calls = [];

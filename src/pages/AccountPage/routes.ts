@@ -1,9 +1,10 @@
 import type { User } from "@/api/auth";
-import { account } from "../../i18n/index.ts";
+import { account, admin } from "../../i18n/index.ts";
 
 export type AccountPageInfo = {
     path: string;
     title: string;
+    adminSection?: "users" | "requests" | "items";
     icon?: "home" | "maze" | "student" | "teacher" | "team" | "bag" | "monster";
 };
 
@@ -34,9 +35,21 @@ export function pagesFor(role: User["role"]) {
     return sections[role];
 }
 
-const allPages = Object.values(sections).flat();
+export const adminRoutes = {
+    users: { path: "/admin/users", title: admin.users, icon: "student", adminSection: "users" },
+    requests: { path: "/admin/requests", title: admin.requests, icon: "student", adminSection: "requests" },
+    items: { path: "/admin/items", title: titles.items, icon: "bag", adminSection: "items" },
+} as const;
 
-// До входа сохраняем ссылку, после входа проверяем права на неё.
+const adminPages = [...sections.ADMIN, ...Object.values(adminRoutes)];
+const adminRoot = { path: "/admin", title: admin.title };
+
+export function allowedPages(role: User["role"]): AccountPageInfo[] {
+    return role === "ADMIN" ? [...adminPages, adminRoot] : sections[role];
+}
+
+const allPages = [...Object.values(sections).flat(), ...Object.values(adminRoutes), adminRoot];
+
 export function destination(value: unknown, allowed = allPages) {
     if (typeof value === "string") {
         const path = value.split(/[?#]/, 1)[0];

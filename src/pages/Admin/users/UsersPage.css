@@ -1,0 +1,339 @@
+.admin-users {
+    container: users / inline-size;
+    min-width: 0;
+}
+
+.admin-users .users-search {
+    min-width: 180px;
+    flex: 1;
+}
+
+.users-filters .ant-select {
+    width: 166px;
+}
+
+.users-state {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    color: var(--color-text-muted);
+    padding: 48px 12px;
+}
+
+.users-table {
+    table-layout: fixed;
+    width: 100%;
+    border-spacing: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.users-table :is(td, th) {
+    padding: 10px 12px;
+    text-align: left;
+}
+
+.users-table thead {
+    color: var(--color-text-muted);
+    background-color: #ffffff04;
+}
+
+.users-table thead th {
+    padding-block: 4px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.users-table thead button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+}
+
+.users-table thead button:hover,
+.users-table [aria-sort]:not([aria-sort="none"]) {
+    color: var(--color-accent-text);
+}
+
+.users-table tbody :is(td, th), .users-pagination {
+    border-top: 1px solid #ffffff12;
+}
+
+.users-table tbody tr:hover {
+    background-color: #b9d68f08;
+}
+
+.users-table .users-cell--id {
+    width: 66px;
+    padding-left: 18px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.users-table .users-cell--first_name {
+    position: relative;
+    width: 20%;
+}
+
+.users-table tbody .users-cell--first_name {
+    padding-left: 60px;
+}
+
+.users-table .dice-avatar, .user-dialog .dice-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 34%;
+}
+
+.users-table .dice-avatar {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+}
+
+.users-cell--username small {
+    display: block;
+    color: var(--color-text-muted);
+}
+
+.users-cell--role { width: 152px; }
+.users-cell--status { width: 174px; }
+
+.users-table .users-cell--actions {
+    width: 106px;
+    text-align: right;
+    padding-right: 18px;
+}
+
+.users-actions {
+    display: flex;
+    justify-content: flex-end;
+    color: var(--color-text-muted);
+}
+
+.users-actions .ant-btn {
+    color: inherit;
+}
+
+.users-actions .ant-btn:last-child {
+    font-size: 22px;
+}
+
+.users-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    border-radius: 20px;
+    color: var(--color-accent-text);
+    background: var(--color-accent-soft);
+}
+
+.users-status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.users-status[data-status="PENDING"] {
+    color: #e9c47d;
+    background: #e9c47d18;
+}
+
+.users-status[data-status="BLOCKED"],
+.users-status[data-status="REJECTED"] {
+    color: #ff9a81;
+    background: #e45b3d1a;
+}
+
+.users-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    font-size: 13px;
+    color: var(--color-text-muted);
+}
+
+.users-mobile-sort, .users-mobile-name {
+    display: none;
+}
+
+.user-dialog {
+    overflow-wrap: anywhere;
+}
+
+.user-dialog .ant-modal-body {
+    max-height: 66dvh;
+    overflow: auto;
+    padding: 8px 3px 4px;
+}
+
+.user-dialog .ant-form-item {
+    margin-bottom: 14px;
+}
+
+.user-dialog form[hidden] {
+    display: none;
+}
+
+.user-dialog .ant-modal-body > p + :is(p, form) {
+    margin-top: 12px;
+}
+
+.user-dialog__names {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.user-dialog__identity {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+}
+
+.user-dialog__identity span:last-child {
+    margin-left: auto;
+    color: var(--color-accent-text);
+}
+
+@container users (max-width: 840px) {
+    .users-filters.admin-toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
+    }
+
+    .users-filters .ant-select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .users-filters .users-search {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .users-mobile-sort {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .users-mobile-sort .ant-select {
+        flex: 1;
+    }
+
+    .users-table thead, .users-table .users-cell--id, .users-table .users-cell--last_name {
+        display: none;
+    }
+
+    .users-table, .users-table tbody {
+        display: block;
+    }
+
+    .users-table tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        position: relative;
+        border-top: 1px solid #ffffff12;
+        padding: 14px;
+    }
+
+    .users-table tbody :is(td, th) {
+        width: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    .users-table tbody .users-cell--first_name {
+        width: 100%;
+        padding-inline: 48px 84px;
+        position: static;
+    }
+
+    .users-table .dice-avatar {
+        top: 14px;
+        left: 14px;
+        transform: none;
+    }
+
+    .users-mobile-name {
+        display: inline;
+    }
+
+    .users-table tbody .users-cell--username {
+        width: 100%;
+        padding: 0 84px 6px 48px;
+    }
+
+    .users-cell--username small {
+        display: inline;
+        margin-left: 8px;
+    }
+
+    .users-table tbody .users-cell--actions {
+        position: absolute;
+        top: 14px;
+        right: 8px;
+    }
+
+    .users-table .users-cell--role {
+        margin-right: auto;
+        font-size: 13px;
+    }
+
+    .users-pagination {
+        padding-inline: 14px;
+    }
+}
+
+@container users (max-width: 590px) {
+    .users-filters.admin-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .users-filters .ant-btn-primary {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        margin-left: 48px;
+        min-width: 0;
+        padding-inline: 8px;
+    }
+
+    .users-filters .ant-btn-default {
+        grid-column: 1;
+        grid-row: 3;
+    }
+
+    .users-filters input {
+        font-size: 16px;
+    }
+
+    .users-pagination {
+        justify-content: center;
+    }
+}

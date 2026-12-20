@@ -10,7 +10,6 @@ export const sessionQuery = {
 
 export type Session = Awaited<ReturnType<typeof loadSession>>;
 
-// Время из JWT задаёт только момент обновления. Права и профиль всегда проверяет сервер.
 export function refreshAt(access: string): number {
     try {
         const parts = access.split(".");
@@ -30,7 +29,6 @@ export function nextSessionCheck(session: Session | undefined, now = Date.now())
     if (!session) return false;
     const interval = session.user.role === "GUEST" ? 10_000 : 15 * 60 * 1000;
     const remaining = refreshAt(session.access) - now;
-    // При расхождении часов избегаем серии запросов без паузы.
     return remaining > 0 ? Math.min(remaining, interval) : interval;
 }
 
@@ -62,13 +60,11 @@ export function withUserAccess<T>(
             return await request(access);
         } catch (error) {
             if (canRefresh && error instanceof SessionExpiredError) {
-                // Одновременные запросы используют один обмен refresh. Перед повтором проверим аккаунт.
                 if (currentAccess() === access) {
                     await client.fetchQuery({ ...sessionQuery, queryFn: () => loadSession() });
                 }
                 return send(false);
             }
-            // При смене роли или отказе с новым токеном сверяем права без повторной отправки действия.
             if ((error instanceof AccessDeniedError || error instanceof SessionExpiredError)
                 && currentAccess() === access) {
                 await client.fetchQuery({ ...sessionQuery, queryFn: () => checkSession(access) });

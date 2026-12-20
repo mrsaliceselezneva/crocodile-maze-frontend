@@ -7,7 +7,6 @@ import {
 type Target = { die: SVGSVGElement; eyes: SVGGElement; pose: Pose; goal: Pose };
 type Action = { name: Gesture; start: number; direction: number };
 
-// Анимация работает только для узлов, которым передан motionRef.
 function createMotionRef(followCursor: boolean, idleAnimation: boolean) {
     const targets = new Set<Target>();
     let pointer: { x: number; y: number } | null = null;
@@ -43,11 +42,9 @@ function createMotionRef(followCursor: boolean, idleAnimation: boolean) {
             action = { name: previous, start: now, direction: Math.random() < .5 ? -1 : 1 };
             pointer = null;
             nextIdle = Infinity;
-            // Начинаем движение из текущего положения без скачка в центр.
             for (const target of targets) target.goal = target.pose;
         }
 
-        // Измеряем неподвижный контейнер только после движения или смены раскладки.
         if (measure && pointer) {
             for (const target of targets) {
                 const box = target.die.parentElement!.getBoundingClientRect();
@@ -58,7 +55,6 @@ function createMotionRef(followCursor: boolean, idleAnimation: boolean) {
 
         const elapsed = action ? now - action.start : 0;
         const idle = action && idlePose(action.name, elapsed / durations[action.name], action.direction);
-        // Глаза догоняют курсор быстрее корпуса. Затухание зависит от времени, а не от частоты кадров.
         const head = idle ? Math.max(0, 1 - elapsed / 220) ** 3 : Math.exp(-dt / 82);
         const eyes = idle ? head ** 2 : Math.exp(-dt / 47);
         let moving = false;
@@ -81,7 +77,6 @@ function createMotionRef(followCursor: boolean, idleAnimation: boolean) {
         if (action || moving) {
             wake();
         } else {
-            // В паузах и при неподвижной мыши не запрашиваем кадры.
             lastFrame = 0;
             if (idleAnimation) timer = window.setTimeout(wake, Math.max(0, nextIdle - now));
         }
@@ -126,7 +121,6 @@ function createMotionRef(followCursor: boolean, idleAnimation: boolean) {
         }
     }
 
-    // React 19 вызывает очистку callback ref при размонтировании и смене режима.
     return (die: SVGSVGElement | null) => {
         const eyes = die?.querySelector<SVGGElement>(".dice-avatar__eyes");
         if (!die || !eyes) return;

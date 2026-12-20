@@ -108,7 +108,6 @@ html:has(.account__shade) {
     backdrop-filter: blur(3px);
 }
 
-/* Размеры слоёв колоды относительно её тени 412 × 510 в макете. */
 .maze-deck {
     position: relative;
     width: min(100%, 412px, 60dvh);

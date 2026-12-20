@@ -28,7 +28,6 @@ export function useRegistrationRequests(user: User, open: boolean) {
     const admin = user.role === "ADMIN";
     const filtered = open && (filter.status !== "PENDING" || filter.page !== 1 || !!filter.search);
 
-    // Первая страница нужна и для счётчика в меню. В фоновом режиме обновляем только один запрос.
     const base = useQuery({
         ...pageQuery(client, user.id, firstPage),
         enabled: query => admin && !(filtered && query.state.data?.paged),
@@ -72,7 +71,10 @@ export function useRegistrationDecision(adminId: number) {
             if (result !== "missing") {
                 client.setQueriesData<RegistrationPage>({ queryKey }, data => data && applyDecision(data, id, result));
             }
-            await client.invalidateQueries({ queryKey });
+            await Promise.all([
+                client.invalidateQueries({ queryKey }),
+                client.invalidateQueries({ queryKey: ["admin-users", adminId] }),
+            ]);
         },
     });
 }

@@ -12,11 +12,12 @@ import "./RegistrationRequests.css";
 type Props = {
     adminId: number;
     requests: ReturnType<typeof useRegistrationRequests>;
+    requestsOnly?: boolean;
 };
 
 const text = account.requests;
 
-export default function RegistrationRequests({ adminId, requests }: Props) {
+export default function RegistrationRequests({ adminId, requests, requestsOnly }: Props) {
     const { filter, setFilter, query, rows, pages, paged } = requests;
     const { status, page } = filter;
     const [search, setSearch] = useState("");
@@ -51,7 +52,7 @@ export default function RegistrationRequests({ adminId, requests }: Props) {
     return (
         <section className="requests" ref={start} aria-label={account.sections.students}>
             <div className="requests__tools">
-                <StudentTabs value={status} onChange={next => {
+                <StudentTabs requestsOnly={requestsOnly} value={status} onChange={next => {
                     if (next === status) return;
                     setSearch("");
                     setFilter({ status: next, search: "", page: 1 });

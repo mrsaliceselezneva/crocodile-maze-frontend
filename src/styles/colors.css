@@ -1,23 +1,19 @@
 :root {
     color-scheme: dark;
 
-    /* Камень */
     --color-bg: #131519;
     --color-surface: #1b1f25;
     --color-surface-raised: #30343b;
     --color-border: #424851;
 
-    /* Текст */
     --color-text: #eeece6;
     --color-text-muted: #afb3bb;
 
-    /* Факел — главное действие */
     --color-primary: #e45b3d;
     --color-primary-hover: #ee7053;
     --color-primary-active: #d95338;
     --color-on-primary: #1b100c;
 
-    /* Мох — навигация и счётчики */
     --color-accent: #88b04b;
     --color-accent-soft: #293422;
     --color-accent-text: #b9d68f;

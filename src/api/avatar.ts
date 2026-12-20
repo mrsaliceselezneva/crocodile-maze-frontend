@@ -5,7 +5,6 @@ export const avatarOptions = {
     frame: ["gold", "ice", "fire", "vine", "stone", "stars", "moss"],
 } as const;
 
-// Пока обновляются серверы, принимаем и прежние коды тех же рисунков.
 const supported = {
     ...avatarOptions,
     accessory: [...avatarOptions.accessory, "curled_mustache"],

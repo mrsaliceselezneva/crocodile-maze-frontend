@@ -1,6 +1,5 @@
 import type { Avatar } from "@/api/avatar";
 
-// От блика на верхней грани до тени в основании. Последний цвет — рёбра.
 type Palette = [string, string, string, string, string, string, string, string, string, string, string];
 
 export const palettes: Record<Avatar["color"], Palette> = {

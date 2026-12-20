@@ -1,6 +1,5 @@
 import { registrationPageSize, type RegistrationFilter, type RegistrationPage, type RegistrationRequest } from "../../api/auth.ts";
 
-// До обновления Django один запрос возвращает всех гостей сразу.
 export function filterGuests(rows: RegistrationRequest[], { status, search, page }: RegistrationFilter) {
     const term = search.toLowerCase();
     const matches = rows.filter(row =>

@@ -99,7 +99,6 @@
     color: #26180e;
 }
 
-/* Верхняя карта совпадает с текущей страницей. Под ней видны два края стопки. */
 .account__nav [inert] .section-link {
     --depth: 2;
     width: var(--folded);
@@ -192,7 +191,6 @@
     font: 800 11px/16px "Maze Sans", var(--sans);
 }
 
-/* В коротком окне продолжаем список соседним столбцом. */
 @media (max-height: 590px) {
     .account--overlay .account__nav { --rows: 4; }
 }

@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "antd";
+import { ControlOutlined } from "@ant-design/icons";
+import { Link } from "react-router";
 import type { User } from "@/api/auth";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { useAvatarMotion } from "@/components/DiceAvatar/useAvatarMotion";
-import { account, errors } from "@/i18n";
+import { account, admin, errors } from "@/i18n";
 import { useAvatarSettings } from "@/stores/avatarSettings";
 import CodeforcesHandle from "./CodeforcesHandle";
+import { adminRoutes } from "./routes";
 import "./AccountMenu.css";
 
 type Props = {
-    user: Pick<User, "id" | "username" | "avatar" | "avatar_settings">;
+    user: User;
+    inAdmin?: boolean;
     checking: boolean;
     onLogout: () => Promise<void>;
     onPin: () => void;
     covered: boolean;
 };
 
-export default function AccountMenu({ user, checking, onLogout, onPin, covered }: Props) {
+export default function AccountMenu({ user, checking, onLogout, onPin, covered, inAdmin }: Props) {
     const [mode, setMode] = useState<"closed" | "preview" | "pinned">("closed");
     const [leaving, setLeaving] = useState(false);
     const [error, setError] = useState("");
@@ -114,6 +118,11 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                     <strong><CodeforcesHandle username={user.username} /></strong>
                 </div>
                 <div className="account-menu__body">
+                    {user.role === "ADMIN" && !inAdmin && (
+                        <Link className="account-menu__admin" to={adminRoutes.users.path} onClick={close}>
+                            <ControlOutlined aria-hidden="true" />{admin.enter}
+                        </Link>
+                    )}
                     <div className="account-menu__motion">
                         {(["followCursor", "idleAnimation"] as const).map(field => (
                             <label key={field}>

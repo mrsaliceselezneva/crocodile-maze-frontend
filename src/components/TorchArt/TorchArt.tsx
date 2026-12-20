@@ -6,14 +6,12 @@ import "./TorchArt.css";
 type Props = { src: string; className?: string; alt?: string };
 type Flame = { x: number; top: number; base: number; radius: number; lean: number };
 
-// В координатах оригиналов. Нижняя граница проходит над чашей факела.
 const flames: Record<string, Flame> = {
     [entrance]: { x: 320, top: 87, base: 145, radius: 16, lean: 2 },
     [mazeArt]: { x: 329, top: 97, base: 148, radius: 13, lean: 2 },
 };
 
 function animateFlame(ctx: CanvasRenderingContext2D, { x, top, base, radius, lean }: Flame) {
-    // Читаем один раз только участок с огнём. Бережём исходный рисунок штрихов.
     const left = x - radius;
     const frame = ctx.getImageData(left, top, radius * 2, base - top);
     const original = frame.data.slice();
@@ -22,7 +20,6 @@ function animateFlame(ctx: CanvasRenderingContext2D, { x, top, base, radius, lea
     function draw(t: number) {
         data.set(original);
         for (let y = 0; y < height; y++) {
-            // Две волны поднимаются с разной скоростью. У основания сдвиг исчезает.
             const h = 1 - y / height;
             const wave = Math.sin(4.2 * t - 4 * h) + 0.48 * Math.sin(8.7 * t - 10 * h);
             const sway = height * 0.039 * wave * h * Math.min(1, y / 6);
@@ -37,7 +34,6 @@ function animateFlame(ctx: CanvasRenderingContext2D, { x, top, base, radius, lea
                 const a = Math.floor(src);
                 const offset = (y * width + a) * 4;
                 const pixel = (y * width + i) * 4;
-                // Если ни пламени, ни его края здесь нет, оставляем камень на месте.
                 if (Math.max(original[pixel], original[offset], original[offset + 4]) < 140) continue;
                 const brightness = 1 + glow * mask * Math.min(1, h * 5);
                 for (let c = 0; c < 3; c++) {

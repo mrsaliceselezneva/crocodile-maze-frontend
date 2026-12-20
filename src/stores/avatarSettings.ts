@@ -34,7 +34,7 @@ export function createAvatarSettingsStore(userId: number) {
         try {
             window.localStorage.setItem(key, JSON.stringify(settings));
         } catch {
-            // При запрете записи изменения всё равно действуют в текущем профиле.
+            // localStorage может быть запрещён, подписчиков всё равно нужно уведомить.
         }
         listeners.forEach(listener => listener());
     }
@@ -58,14 +58,11 @@ export function createAvatarSettingsStore(userId: number) {
 }
 
 export function avatarPreferences(local: SavedMotion, server?: AvatarSettings): AvatarMotion {
-    // У старых профилей настройки были только в браузере. Сохраняем их, пока
-    // на сервере оба флажка по умолчанию и пользователь ещё не изменял их через API.
     if (!server || (!local.synced && server.follow_cursor && server.idle_animation)) return local;
     return { followCursor: server.follow_cursor, idleAnimation: server.idle_animation };
 }
 
 export function motionChanges(server: AvatarSettings, next: AvatarMotion): Partial<AvatarSettings> {
-    // Не затираем второй флажок, если его только что изменили на другом устройстве.
     const changes: Partial<AvatarSettings> = {};
     if (server.follow_cursor !== next.followCursor) changes.follow_cursor = next.followCursor;
     if (server.idle_animation !== next.idleAnimation) changes.idle_animation = next.idleAnimation;
@@ -78,7 +75,6 @@ export function useAvatarSettings({ id: userId, avatar_settings: server }: Pick<
     const local = useSyncExternalStore(store.subscribe, store.getSnapshot);
     const motion = avatarPreferences(local, server);
     useEffect(() => {
-        // Запоминаем и изменения с другого устройства, включая возврат к двум включённым флажкам.
         if (server && (local.synced || !server.follow_cursor || !server.idle_animation)) store.synced(server);
     }, [store, server, local.synced]);
 
@@ -88,7 +84,6 @@ export function useAvatarSettings({ id: userId, avatar_settings: server }: Pick<
         mutationFn: ({ changes }: { changes: Partial<AvatarSettings>; next: AvatarMotion }) =>
             withUserAccess(client, userId, access => saveAvatarSettings(access, changes)),
         async onSuccess(settings) {
-            // Уже начатый GET /me может вернуть старые флажки. Не прерываем ротацию токена.
             const query = client.getQueryCache().find(sessionQuery);
             if (query?.state.fetchStatus === "fetching") await query.promise?.catch(() => undefined);
             store.synced(settings);

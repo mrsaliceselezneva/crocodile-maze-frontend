@@ -64,7 +64,6 @@ function Patch() {
     );
 }
 
-// Центр лица и масштаб деталей в проекции каждой формы.
 const placements: Record<Avatar["dice_type"], [y: number, scale: number]> = {
     D4: [35, .84],
     D6: [37, 1.04],

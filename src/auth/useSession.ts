@@ -38,7 +38,6 @@ export function useSession() {
     async function signIn(fields: LoginFields) {
         const access = await login(fields);
         await client.cancelQueries(sessionQuery);
-        // Публикуем вход только после проверки профиля. Токены между вкладками не передаём.
         const current = await client.fetchQuery({
             ...sessionQuery,
             queryFn: () => loadSession(access),

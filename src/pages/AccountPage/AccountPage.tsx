@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button } from "antd";
 import type { User } from "@/api/auth";
 import { account, common } from "@/i18n";
@@ -12,6 +12,8 @@ import RegistrationRequests from "./RegistrationRequests";
 import { useRegistrationRequests } from "./useRegistrationRequests";
 import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
+
+const AdminLayout = lazy(() => import("../Admin/AdminLayout"));
 
 type Props = {
     page: AccountPageInfo;
@@ -81,7 +83,8 @@ function useNavigation() {
 
 export default function AccountPage({ page, user, onLogout, checking, onCheck }: Props) {
     const guest = user.role === "GUEST";
-    const showRequests = user.role === "ADMIN" && page.icon === "student";
+    const section = user.role === "ADMIN" ? page.adminSection ?? (page.icon === "bag" ? "items" : undefined) : undefined;
+    const showRequests = user.role === "ADMIN" && page.icon === "student" && section !== "users";
     const requests = useRegistrationRequests(user, showRequests);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
@@ -110,13 +113,19 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     user={user}
                     checking={checking}
                     onLogout={onLogout}
+                    inAdmin={!!page.adminSection}
                     covered={overlayOpen}
                     onPin={closeOverlay}
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            <main className={showRequests ? "account__requests" : "account__stage"} inert={overlayOpen}>
-                {showRequests ? (
+            <main className={showRequests || section ? "account__requests" : "account__stage"} inert={overlayOpen}>
+                {section ? (
+                    <Suspense fallback={<p role="status">{common.loading}</p>}>
+                        <AdminLayout key={user.id} user={user} section={section} requests={requests}
+                            showNavigation={!!page.adminSection} />
+                    </Suspense>
+                ) : showRequests ? (
                     <RegistrationRequests key={user.id} adminId={user.id} requests={requests} />
                 ) : (
                     <>

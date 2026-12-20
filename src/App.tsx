@@ -3,7 +3,7 @@ import { Button, Spin } from "antd";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { common, errors } from "@/i18n";
 import { useSession } from "@/auth/useSession";
-import { destination, pagesFor } from "@/pages/AccountPage/routes";
+import { adminRoutes, allowedPages, destination } from "@/pages/AccountPage/routes";
 import CardScene from "@/components/CardScene/CardScene";
 import entrance from "@/assets/maze/entrance.png";
 
@@ -66,7 +66,7 @@ function SessionRoutes() {
         );
     }
 
-    const pages = pagesFor(user.role);
+    const pages = allowedPages(user.role);
     const afterLogin = <Navigate to={destination(state?.from, pages)} replace />;
     return (
         <Routes>
@@ -74,7 +74,7 @@ function SessionRoutes() {
             <Route path="/register" element={afterLogin} />
             {pages.map(page => (
                 <Route key={page.path} path={page.path} element={
-                    <AccountPage
+                    page.path === "/admin" ? <Navigate to={adminRoutes.users.path} replace /> : <AccountPage
                         page={page}
                         user={user}
                         onLogout={signOut}

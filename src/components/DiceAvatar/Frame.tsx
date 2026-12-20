@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { FrameStyle } from "./frameStyle";
 
-// В координатах аватара внешний радиус равен 22. Все слои имеют общие центры скругления.
 function Ring({ color, width, inset = 0 }: { color: string; width: number; inset?: number }) {
     const offset = inset + width / 2;
     const size = 64 - 2 * offset;
@@ -11,7 +10,6 @@ function Ring({ color, width, inset = 0 }: { color: string; width: number; inset
     );
 }
 
-// Повторяем верхнюю сторону с правым скруглением, сохраняя направление узора.
 function Sides({ children }: { children: ReactNode }) {
     return [0, 90, 180, 270].map(angle => (
         <g key={angle} transform={`rotate(${angle} 32 32)`}>{children}</g>

@@ -38,13 +38,13 @@ export class FieldErrors extends Error {
     }
 }
 
-type RequestOptions = RequestInit & { allowMissing?: boolean; query?: URLSearchParams };
+type RequestOptions = RequestInit & { allowMissing?: boolean; query?: URLSearchParams; scope?: "auth" | "admin" };
 
-async function request(path: string, { allowMissing, signal, query, ...options }: RequestOptions = {}) {
+async function request(path: string, { allowMissing, signal, query, scope = "auth", ...options }: RequestOptions = {}) {
     const timeout = AbortSignal.timeout(15000);
     let response: Response;
     try {
-        response = await fetch(`/api/auth/${path}/${query ? `?${query}` : ""}`, {
+        response = await fetch(`/api/${scope}/${path}/${query ? `?${query}` : ""}`, {
             cache: "no-store",
             signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
             ...options,
@@ -93,13 +93,12 @@ async function post(path: "register" | "login" | "refresh" | "logout", fields?: 
     return response;
 }
 
-function validationMessages(raw: unknown) {
+export function validationMessages(raw: unknown) {
     const list: unknown[] = Array.isArray(raw) ? raw : [raw];
     return list.filter((value): value is string => typeof value === "string" && !!value.trim())
         .map(value => translateError(value.trim()));
 }
 
-// Django отдаёт текст вместо кодов ошибок. Незнакомые сообщения сохраняем.
 function translateError(message: string) {
     const { validation } = auth;
     if (djangoMessages.required.includes(message)) return validation.required;
@@ -122,7 +121,6 @@ async function readAccess(response: Response): Promise<string> {
     return data.access;
 }
 
-// Refresh одноразовый. Вкладки одного сайта должны обменивать cookie по очереди.
 async function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
     return navigator.locks ? navigator.locks.request("maze-session", task) : task();
 }
@@ -164,13 +162,16 @@ function accessHeaders(access: string) {
     return { Authorization: `Bearer ${access}` };
 }
 
-async function authorizedRequest(path: string, access: string, options: RequestOptions) {
+export async function authorizedRequest(path: string, access: string, options: RequestOptions) {
     const response = await request(path, {
         ...options,
         headers: { ...options.headers, ...accessHeaders(access) },
     });
     if (response.status === 401) throw new SessionExpiredError(errors.sessionExpired);
-    if (response.status === 403) throw new AccessDeniedError(errors.requestRejected);
+    if (response.status === 403) {
+        const data = options.scope === "admin" ? await response.json().catch(() => null) : null;
+        throw new AccessDeniedError(validationMessages(data?.detail)[0] || errors.requestRejected);
+    }
     return response;
 }
 
@@ -198,7 +199,6 @@ function readRegistrationRequest(value: unknown, status?: RegistrationFilter["st
         throw new Error(errors.registrationRequests);
     }
     const row: RegistrationRequest = { id, username, first_name, last_name, avatar: isAvatar(avatar) ? avatar : null };
-    // Старый API возвращает гостей без статуса. В новой выдаче статус обязан совпадать с вкладкой.
     const expected = status === "APPROVED" ? null : status;
     if (status && registration_status !== expected) throw new Error(errors.registrationRequests);
     if (!status && registration_status !== undefined && !isRegistrationStatus(registration_status)) {
@@ -295,7 +295,6 @@ export async function loadSession(access?: string) {
         const session = await checkSession(access);
         if (session) return session;
     }
-    // После перезагрузки или 401 пробуем обменять refresh только один раз.
     const next = await refresh();
     return next ? checkSession(next) : null;
 }

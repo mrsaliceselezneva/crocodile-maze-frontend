@@ -7,7 +7,6 @@ export type Gesture = keyof typeof durations;
 export const rest = { x: 0, y: 0, roll: 0, gazeX: 0, gazeY: 0, open: 1, lift: 0 };
 export type Pose = typeof rest;
 
-// Вблизи центра направление меняется плавно, вдали амплитуда ограничена.
 export function trackingPose(dx: number, dy: number): Pose {
     const distance = Math.hypot(dx, dy, 135);
     const gaze = Math.hypot(dx, dy, 68);
@@ -41,7 +40,6 @@ export function idlePose(gesture: Gesture, progress: number, direction: number):
     }
 }
 
-// При прерывании оборота возвращаемся к указателю по короткой дуге.
 export function blend(from: Pose, to: Pose, head: number, eyes: number): Pose {
     const angle = from.roll - to.roll;
     const roll = angle - 360 * Math.round(angle / 360);
@@ -62,7 +60,6 @@ export function blend(from: Pose, to: Pose, head: number, eyes: number): Pose {
 
 export function dieTransform({ x, y, roll, lift }: Pose) {
     if (!x && !y && !roll && !lift) return "";
-    // У К4 самый большой радиус при вращении. Оставляем запас и для прыжка.
     const angle = Math.abs(roll - 360 * Math.round(roll / 360));
     const scale = 1 - .12 * Math.min(1, angle / 32) - .104 * lift;
     return `translateY(${-5.8 * lift}%) perspective(160px) rotateZ(${roll}deg) rotateY(${x * 16}deg) rotateX(${-y * 14}deg) scale(${scale})`;

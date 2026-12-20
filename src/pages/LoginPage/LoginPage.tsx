@@ -27,7 +27,6 @@ export default function LoginPage({ register = false, onLogin }: Props) {
     const switchText = register ? auth.login.action : auth.register.action;
 
     useEffect(() => {
-        // Во время запроса поля отключены, поэтому возвращаем фокус после ответа.
         if (!loading && invalidField.current) {
             form.scrollToField(invalidField.current, { focus: true, block: "nearest" });
             invalidField.current = undefined;
@@ -48,13 +47,11 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                     last_name: values.last_name.trim(),
                 });
                 created = true;
-                // Django может нормализовать написание хендла при создании пользователя.
                 if (profile) credentials.username = profile.username;
             }
             await onLogin(credentials);
         } catch (reason) {
             if (created) {
-                // Регистрация и вход — два отдельных запроса. Не отправляем заявку повторно.
                 navigate("/login", {
                     replace: true,
                     state: { from: state?.from, registered: credentials.username },
