@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
-import { byGroup, canPlay, groupPotions, nextMaze, passageIndex, swipe } from "../src/pages/Game/model.ts";
+import {
+    byGroup, canPlay, groupPotions, mapDirection, nextMaze, passageIndex, refreshInterval, swipe,
+} from "../src/pages/Game/model.ts";
 import { gameApi } from "../src/pages/Game/api.ts";
 
 test("очереди независимы, закрытая карта не задерживает следующую", () => {
@@ -26,6 +28,18 @@ test("свайп и короткое касание не путаются, ди�
     assert.equal(swipe(-3, 100), "DOWN");
     assert.equal(swipe(23, 1), undefined);
     assert.equal(swipe(100, -90), undefined);
+});
+
+test("поворот ученика определяет направление шага на карте для всех четырёх стрелок", () => {
+    const relative = ["UP", "RIGHT", "DOWN", "LEFT"];
+    for (const [facing, expected] of Object.entries({
+        UP: ["UP", "RIGHT", "DOWN", "LEFT"],
+        RIGHT: ["RIGHT", "DOWN", "LEFT", "UP"],
+        DOWN: ["DOWN", "LEFT", "UP", "RIGHT"],
+        LEFT: ["LEFT", "UP", "RIGHT", "DOWN"],
+    })) {
+        assert.deepEqual(relative.map(dir => mapDirection(dir, facing)), expected);
+    }
 });
 
 test("для трёх видимых сторон используются восемь разных карточек", () => {
@@ -84,7 +98,10 @@ const hero = {
 const chest = { hero, steps: 1, cell: "CHEST", directions: ["UP"], encounter: null, can_open: true };
 const opened = { ...chest, can_open: false, battle: { remaining: 2 }, encounter: { kind: "MIMIC" } };
 const market = {
-    hero, steps: 0, cell: "MERCHANT", shop: { buy: [{ id: 0, price: 4 }, { id: 1, price: 8 }], sell: [{ id: 2 }] },
+    hero, steps: 0, cell: "MERCHANT", shop: {
+        buy: [{ id: 0, price: 4, remaining: 2 }, { id: 1, price: 8, remaining: 1 }, { id: 2, price: 4, remaining: 0 }],
+        resets_at: "2026-12-21T00:00:00+04:00",
+    },
 };
 const open = { action: "OPEN" };
 const hit = { action: "ATTACK", item_id: 5 };
@@ -96,7 +113,24 @@ const reward = { ...chest, hero: { ...hero, loot: { id: 8 } } };
 const take = { action: "TAKE", item_id: 8, discard_ids: [3, 11] };
 const leave = { action: "LEAVE", item_id: 8 };
 const buy = { action: "BUY", item_id: 0 };
-const sell = { action: "SELL", item_id: 2 };
+const saveCamp = { action: "SAVE_CAMP" };
+const skipCamp = { action: "SKIP_CAMP" };
+
+test("у костра обязателен ответ даже без шагов, после возрождения повторного вопроса нет", () => {
+    const camp = { ...chest, cell: "CAMP", can_open: false, camp_pending: true, position: 4, checkpoint: 0 };
+    for (const command of [saveCamp, skipCamp]) {
+        assert.equal(canPlay({ ...camp, event: "CAMP" }, command), true);
+        assert.equal(canPlay({ ...camp, event: null, steps: 0, directions: [] }, command), true);
+        for (const change of [{ camp_pending: false }, { camp_pending: false, event: "DEATH", checkpoint: 4 },
+            { closed: true }, { locked: true }, { finished_at: "today" }, { cell: "START" }, { encounter: {} }]) {
+            assert.equal(canPlay({ ...camp, ...change }, command), false);
+        }
+    }
+    for (const command of [{ direction: "UP" }, open, potion, buy, hit, leave, take, swap, end]) {
+        assert.equal(canPlay(camp, command), false);
+    }
+    assert.equal(canPlay({ ...camp, camp_pending: false }, { direction: "UP" }), true);
+});
 
 test("сундук можно пропустить или открыть, в бою запрещены даже доступные на карте направления", () => {
     assert.equal(canPlay(chest, { direction: "UP" }), true);
@@ -160,21 +194,28 @@ test("одинаковые зелья группируются по отделе
     assert.ok(!("count" in first));
 });
 
-test("у торговца проверяются предмет, монеты и режим игры, шаги не нужны", () => {
+test("общий ассортимент запрашивается каждые пять секунд и при наступлении полуночи UTC+4", () => {
+    const midnight = Date.parse("2026-12-20T20:00:00Z");
+    assert.equal(refreshInterval(market.shop, midnight - 8_000), 5_000);
+    assert.equal(refreshInterval(market.shop, midnight - 500), 600);
+    assert.equal(refreshInterval(market.shop, midnight + 100), 5_000);
+    assert.equal(refreshInterval(null, midnight), 30_000);
+});
+
+test("у торговца проверяются остатки, монеты и режим игры, шаги не нужны", () => {
     assert.equal(canPlay(market, buy), true);
     assert.equal(canPlay(market, { ...buy, item_id: 1 }), false);
-    assert.equal(canPlay(market, sell), true);
-    assert.equal(canPlay(market, { ...sell, item_id: 0 }), false);
+    assert.equal(canPlay(market, { ...buy, item_id: 2 }), false);
+    assert.equal(canPlay(market, { action: "SELL", item_id: 0 }), false);
     for (const change of [{ cell: "CAMP" }, { encounter: {} }, { shop: null }]) {
         assert.equal(canPlay({ ...market, ...change }, buy), false);
-        assert.equal(canPlay({ ...market, ...change }, sell), false);
     }
 });
 
 test("на закрытой, пройденной и заблокированной карте доступны только результаты", () => {
     for (const end of [{ closed: true }, { finished_at: "today" }, { locked: true }]) {
         for (const [run, action] of [[chest, open], [chest, { direction: "UP" }], [opened, hit],
-            [opened, potion], [market, buy], [market, sell], [reward, take], [reward, leave]]) {
+            [opened, potion], [market, buy], [reward, take], [reward, leave]]) {
             assert.equal(canPlay({ ...run, ...end }, action), false);
         }
     }
@@ -183,7 +224,7 @@ test("на закрытой, пройденной и заблокированн�
 test("команды сохраняют нулевой ID, не отправляют цены и награды, не повторяются после 409", async t => {
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
-    const commands = [open, hit, potion, buy, sell, take, leave, swap, guard, end];
+    const commands = [open, hit, potion, buy, take, leave, swap, guard, end, saveCamp, skipCamp];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "/api/game/12/action/");
@@ -202,12 +243,12 @@ test("команды сохраняют нулевой ID, не отправля
         assert.deepEqual(payloads[revision], { ...command, revision });
     }
     await assert.rejects(api.action(12, buy, 3), /Обнови состояние/);
-    await assert.rejects(gameApi(client, 7).action(12, sell, 6));
+    await assert.rejects(gameApi(client, 7).action(12, buy, 6));
     assert.equal(payloads.length, commands.length + 1);
     client.clear();
 });
 
-test("игровые рисунки загружаются с токеном по назначению, для продажи используется экземпляр рюкзака", async t => {
+test("изображения врага, товара и вещи из рюкзака загружаются с токеном по отдельным адресам", async t => {
     const { inventoryImage } = await import("../src/api/inventory.ts");
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 8, role: "STUDENT" }, access: "valid" });

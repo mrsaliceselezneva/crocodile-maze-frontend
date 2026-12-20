@@ -54,7 +54,8 @@ export function gameApi(client: QueryClient, userId: number) {
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,
-                ...(command.action !== "OPEN" && command.action !== "END_TURN" && "item_id" in command
+                ...(command.action !== "OPEN" && command.action !== "END_TURN"
+                    && command.action !== "SAVE_CAMP" && command.action !== "SKIP_CAMP" && "item_id" in command
                     && { item_id: command.item_id }),
                 ...(command.action === "TAKE" && { discard_ids: command.discard_ids }),
                 ...(command.action === "SWAP" && { hand_id: command.hand_id }),

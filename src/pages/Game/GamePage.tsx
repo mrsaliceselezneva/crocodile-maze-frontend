@@ -13,6 +13,7 @@ import Merchant from "./Merchant";
 import useRun from "./useRun";
 import Passage from "./Passage";
 import Loot from "./Loot";
+import Camp from "./Camp";
 import "./GamePage.css";
 
 type Open = (id?: number) => void;
@@ -70,8 +71,11 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     const controls = { act: play, busy };
     if (run.hero.loot) return <Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
         userId={userId} error={error} {...controls} />;
-    const next = nextMaze(run, queue.results);
     const ended = !!run.finished_at || run.closed;
+    if (run.camp_pending && !ended && !run.encounter && run.cell === "CAMP") {
+        return <Camp checkpoint={run.checkpoint} position={run.position} error={error} {...controls} />;
+    }
+    const next = nextMaze(run, queue.results);
     const fighting = !!run.encounter && !ended;
     const player = !ended && <Player hero={run.hero} battle={run.battle} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
@@ -125,7 +129,8 @@ export default function GamePage({ userId }: { userId: number }) {
         queryFn: ({ signal }) => api.queue(signal),
     });
     const queue = list.data;
-    const id = queue?.loot_assignment_id ?? requested;
+    const pending = queue?.loot_assignment_id ?? queue?.camp_assignment_id;
+    const id = pending ?? requested;
     useEffect(() => {
         if (id !== requested && id > 0) setParams({ run: String(id) }, { replace: true });
     }, [id, requested, setParams]);
@@ -135,7 +140,7 @@ export default function GamePage({ userId }: { userId: number }) {
         window.scrollTo({ top: 0 });
     };
     return <div className="game-page">
-        {id > 0 && !queue?.loot_assignment_id && <div className="game-tools">
+        {id > 0 && !pending && <div className="game-tools">
             <button type="button" className="maze-button" onClick={() => open()} aria-label={text.back}>
                 <Icon name="back" /><span>{mazes.back}</span>
             </button>

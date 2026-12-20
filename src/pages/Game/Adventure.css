@@ -110,34 +110,37 @@
 }
 .game-journal[data-event="DEATH"] { color: #ffac95; border-color: #92533f; background: #382826; }
 
-.game-market { --dialog-width: 835px; }
+.game-market { --dialog-width: 1060px; }
 .game-market__tools {
     position: sticky;
     top: -8px;
     z-index: 1;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
+    display: grid;
     gap: 8px;
     padding: 8px 0 12px;
     background: #232927;
+    color: var(--color-text-muted);
 }
-.game-market__tools .maze-search { flex: 1 1 170px; }
-.game-market__tools [aria-pressed="true"] { color: var(--color-accent-text); border-color: var(--color-accent); }
-.game-market__tools p { flex-basis: 100%; }
 .game-market__tools [role="status"] { color: var(--color-accent-text); }
 .game-market__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
 }
-.game-market__grid .item-card footer { align-items: center; flex-wrap: wrap; gap: 5px; padding: 10px; }
-.game-market__slot { color: var(--color-text-muted); margin-right: auto; }
+.game-market__grid .item-card footer { min-height: 85px; align-items: center; flex-direction: column; gap: 6px; padding: 10px; }
+.game-market__stock { font-size: 13px; color: var(--color-text-muted); }
+.game-market__grid .maze-button { width: 100%; }
 .game-market .maze-dialog__footer .game-coins { margin-right: auto; font-size: 18px; }
+@media (max-width: 925px) {
+    .game-market__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 466px) {
+    .game-market__grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 680px) {
     .game-player, .game-enemy, .game-journal { padding: 13px; }
     .game-enemy__heading { gap: 10px; }
     .game-player .game-choice { padding: 7px 10px; }
     .game-market__grid .item-card__art { height: 96px; }
-    .game-market__grid .item-art { height: 80px; }
+    .game-market__grid .item-card__art .item-art { height: 80px; }
 }

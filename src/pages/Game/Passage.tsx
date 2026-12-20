@@ -8,9 +8,10 @@ import leftUp from "@/assets/maze/left-straight.png";
 import rightUp from "@/assets/maze/straight-right.png";
 import crossroads from "@/assets/maze/left-straight-right.png";
 import entrance from "@/assets/maze/entrance.png";
+import merchant from "@/assets/maze/merchant.png";
 import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
-import { directions, keys, passageIndex, swipe, type Direction, type Run } from "./model";
+import { directions, keys, mapDirection, passageIndex, swipe, type Direction, type Run } from "./model";
 
 const artwork = [deadEnd, left, straight, leftUp, right, across, rightUp, crossroads];
 type Gesture = { id: number; x: number; y: number; revision: number };
@@ -24,7 +25,7 @@ export default function Passage({ run, busy, onMove }: {
     const card = useRef<HTMLDivElement>(null);
     const ended = !!run.finished_at || run.closed;
     const enabled = !ended && !busy && run.steps > 0;
-    const exits = run.directions;
+    const exits = directions.filter(dir => run.directions.includes(mapDirection(dir, run.facing)));
     const src = run.finished_at ? entrance : artwork[passageIndex(exits)];
     const cell = run.cell === "EMPTY" ? text.corridor : mazes.types[run.cell];
 
@@ -41,7 +42,7 @@ export default function Passage({ run, busy, onMove }: {
                 { transform: `translate(${offset[direction]})`, opacity: .35 }, { transform: "none" }],
             { duration: 260, easing: "ease-out" });
         }
-        onMove(direction);
+        onMove(mapDirection(direction, run.facing));
     }
 
     useEffect(() => {
@@ -84,9 +85,11 @@ export default function Passage({ run, busy, onMove }: {
                     if (direction) attempt(direction);
                 }}>
                 <img className="maze-deck__art" src={src} draggable={false} alt={cell} />
+                {!ended && run.cell === "MERCHANT" &&
+                    <img className="maze-deck__art passage__merchant" src={merchant} draggable={false} alt="" />}
                 {blocked && <span className="passage__warning" role="status">{text.blocked}</span>}
             </div>
-            {!ended && directions.filter(dir => exits.includes(dir)).map(dir =>
+            {!ended && exits.map(dir =>
                 <button type="button" className="passage__arrow" key={dir} data-direction={dir}
                     aria-label={text.directions[dir]} disabled={!enabled}
                     onMouseEnter={() => setTilt(dir)} onMouseLeave={() => setTilt(undefined)}

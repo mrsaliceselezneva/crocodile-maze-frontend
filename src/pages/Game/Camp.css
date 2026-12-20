@@ -1,0 +1,17 @@
+.game-camp .maze-dialog__body {
+    display: grid;
+    gap: 10px;
+}
+
+.game-camp .maze-dialog__body p:first-child {
+    color: var(--color-accent-text);
+}
+
+.game-camp .maze-dialog__body svg {
+    vertical-align: middle;
+    font-size: 20px;
+}
+
+.game-camp .maze-dialog__footer button {
+    flex: 1;
+}

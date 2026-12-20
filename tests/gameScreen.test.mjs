@@ -33,21 +33,21 @@ test("экран ученика различает проход, сундук, �
             attacks: [{ effect: "DAMAGE", value: 2, speed: 1 }] },
         battle: { health: 17, defense: 1, round: 3, remaining: 1, attack_index: 0, chances: [100], learned: false },
     };
-    function render(state) {
+    function render(state, queue = {}, url = "/game?run=1") {
         const run = {
             id: 1, group_id: 7, group_name: "А", code: "MZ-0001", width: 4, height: 3, moves: 3, revision: 3,
             steps: 0, log: [], cell: "CHEST", hero, visited: [0], visited_exits: [1], directions: ["UP"],
-            position: 0, checkpoint: null, ...state,
+            position: 0, checkpoint: null, camp_pending: false, facing: "UP", ...state,
         };
         const client = new QueryClient();
-        client.setQueryData(["game", 1, "list"], { steps: run.steps, results: [run] });
+        client.setQueryData(["game", 1, "list"], { steps: run.steps, results: [run], ...queue });
         client.setQueryData(["game", 1, 1], run);
         const html = renderToStaticMarkup(h(QueryClientProvider, { client },
-            h(MemoryRouter, { initialEntries: ["/game?run=1"] }, h(Game, { userId: 1 }))));
+            h(MemoryRouter, { initialEntries: [url] }, h(Game, { userId: 1 }))));
         client.clear();
         return html;
     }
-    for (const exits of [{ LEFT: "Влево", UP: "Вверх", DOWN: "Вниз" }, { RIGHT: "Вправо" }]) {
+    for (const exits of [{ LEFT: "Влево", UP: "Вперёд", DOWN: "Назад" }, { RIGHT: "Вправо" }]) {
         const passage = render({ cell: "EMPTY", steps: 4, position: 5, directions: Object.keys(exits) });
         assert.doesNotMatch(passage, /Открытая часть карты|Открыто клеток|Твоя позиция|Твои показатели|Смахни/);
         assert.doesNotMatch(passage, />\s*Проход\s*</);
@@ -109,11 +109,38 @@ test("экран ученика различает проход, сундук, �
     assert.match(victory, /Победа!/);
     assert.match(victory, /Получено 7 мон/);
     assert.doesNotMatch(victory, /Отложенные награды|Забрать позже/);
-    assert.match(render({ cell: "CAMP", event: "CAMP", checkpoint: 0 }), /Костёр зажжён/);
+    const camp = { cell: "CAMP", camp_pending: true, event: "CAMP", position: 4, directions: [] };
+    const queue = { camp_assignment_id: 1 };
+    const first = render(camp, queue);
+    const restored = render({ ...camp, event: null, checkpoint: 0 }, queue, "/game?run=2");
+    const same = render({ ...camp, checkpoint: 4 }, queue, "/game");
+    for (const html of [first, restored, same]) {
+        assert.match(html, /<dialog\b.*Сохраниться у костра\?/s);
+        assert.match(html, /Здоровье восстановлено/);
+        assert.match(html, /<button\b(?![^>]*disabled)[^>]*>Да<\/button>/);
+        assert.match(html, /<button\b(?![^>]*disabled)[^>]*>Нет<\/button>/);
+        assert.doesNotMatch(html, /Все лабиринты|Закрыть|data-direction=|Шаги закончились/);
+    }
+    assert.match(first, /со старта/);
+    assert.match(restored, /ранее сохранённому костру/);
+    assert.match(same, /уже служит точкой возрождения/);
+    for (const event of ["SAVE_CAMP", "SKIP_CAMP", "DEATH", null]) {
+        const answered = render({ ...camp, event, camp_pending: false, checkpoint: 4, steps: 1, directions: ["UP"] });
+        assert.doesNotMatch(answered, /Сохраниться у костра/);
+        assert.match(answered, /data-direction="UP"/);
+    }
+    assert.doesNotMatch(render({ ...camp, closed: true }), /Сохраниться у костра/);
     const death = render({ cell: "START", event: "DEATH", log: ["Возвращение на старт."] });
     assert.match(death, /Поражение/);
     assert.match(death, /Возвращение на старт/);
-    assert.match(render({ cell: "MERCHANT", shop: { buy: [], sell: [] } }), /Торговать/);
+    const turned = { steps: 4, facing: "RIGHT", directions: ["UP", "RIGHT", "LEFT"] };
+    const shop = render({ ...turned, cell: "MERCHANT", shop: { buy: [] } });
+    assert.match(shop, /Торговать/);
+    assert.match(shop, /left-straight\.png.*passage__merchant.*merchant\.png/s);
+    assert.doesNotMatch(shop, /data-direction="RIGHT"|Продать/);
+    for (const dir of ["UP", "LEFT", "DOWN"]) assert.ok(shop.includes('data-direction="' + dir + '"'));
+    assert.doesNotMatch(render({ ...turned, cell: "EMPTY" }), /passage__merchant/);
+    assert.doesNotMatch(render({ ...turned, cell: "MERCHANT", closed: true }), /passage__merchant/);
     assert.doesNotMatch(render({ ...battle, closed: true }), /Атаковать|Выпить|Торговать|Открыть сундук|Забрать/);
 });
 
@@ -140,23 +167,39 @@ test("редактор и обе карточки показывают ради�
     }
 });
 
-test("на главной видны правила, только у админа есть публикация, а у ученика переход в игру", async t => {
+test("правила закреплены, админ управляет всеми постами, ученик видит переход в игру", async t => {
     const component = await components(t);
     const Posts = await component("/src/pages/Posts/Posts.tsx");
-    const rules = { id: 1, title: "Правила лабиринта", body: "Добро пожаловать!\n\nЛечение\nОдно действие.",
+    const rules = { id: 1, revision: 2, title: "Правила лабиринта", body: "Добро пожаловать!\n\nЛечение\nОдно действие.",
         author: null, is_rules: true, created_at: "2026-12-21T01:00:00Z" };
     const message = { ...rules, id: 2, title: "Объявление", body: "<b>Привет</b>\nВторая строка", author: "owl", is_rules: false };
     for (const role of ["ADMIN", "TEACHER", "STUDENT"]) {
         const client = new QueryClient();
-        client.setQueryData(["posts", 9, 1], { count: 2, results: [message, rules] });
+        client.setQueryData(["posts", 9, 1], { count: 2, results: [rules, message] });
         const html = renderToStaticMarkup(h(QueryClientProvider, { client },
             h(MemoryRouter, null, h(Posts, { user: { id: 9, role } }))));
         assert.match(html, /Правила лабиринта/);
         assert.match(html, /Лечение/);
         assert.match(html, /&lt;b&gt;Привет&lt;\/b&gt;/);
-        assert.ok(html.indexOf("Объявление") < html.indexOf("Правила лабиринта"));
+        assert.ok(html.indexOf("Правила лабиринта") < html.indexOf("Объявление"));
+        assert.equal(html.match(/Закреплено/g)?.length, 1);
+        for (const { title } of [rules, message]) {
+            for (const label of ["Редактировать", "Удалить"]) {
+                assert.equal(html.includes(label + " «" + title + "»"), role === "ADMIN");
+            }
+        }
         assert.equal(html.includes("Новый пост"), role === "ADMIN");
         assert.equal(html.includes('href="/game"'), role === "STUDENT");
         client.clear();
     }
+    const client = new QueryClient();
+    const body = "Важные изменения <b>здесь</b>\n\n  Произвольный абзац\n\n\nКонец.";
+    client.setQueryData(["posts", 9, 1], { count: 1, results: [{ ...rules, title: "Обновление", body }] });
+    const html = renderToStaticMarkup(h(QueryClientProvider, { client },
+        h(MemoryRouter, null, h(Posts, { user: { id: 9, role: "STUDENT" } }))));
+    assert.match(html, /Обновление/);
+    assert.match(html, /Закреплено/);
+    assert.match(html, /Важные изменения &lt;b&gt;здесь&lt;\/b&gt;\n\n  Произвольный абзац\n\n\nКонец\./);
+    assert.match(html, /href="\/game"/);
+    client.clear();
 });

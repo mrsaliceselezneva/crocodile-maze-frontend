@@ -101,6 +101,11 @@
 .passage__card[data-active="true"] { cursor: grab; touch-action: none; }
 .passage__card[data-active="true"]:active { cursor: grabbing; }
 .passage__card::after, .passage__card > * { pointer-events: none; }
+.passage__card .passage__merchant {
+    object-fit: contain;
+    object-position: center bottom;
+    padding-inline: 8%;
+}
 .passage__card[data-tilt="LEFT"] { transform: translateX(-6px) rotate(-3deg); }
 .passage__card[data-tilt="RIGHT"] { transform: translateX(6px) rotate(3deg); }
 .passage__card[data-tilt="UP"] { transform: translateY(-7px) perspective(800px) rotateX(7deg); }

@@ -3,8 +3,14 @@ import type { GameMonster } from "../../components/MonsterCard/monster.ts";
 import type { GameItem } from "../../components/ItemCard/item.ts";
 import type { Cell, Slot } from "../Inventory/slots.ts";
 
-export const directions = ["LEFT", "UP", "DOWN", "RIGHT"] as const;
+// По часовой стрелке. Каждый поворот сдвигает направление на четверть круга.
+export const directions = ["UP", "RIGHT", "DOWN", "LEFT"] as const;
 export type Direction = typeof directions[number];
+
+export function mapDirection(relative: Direction, facing: Direction = "UP"): Direction {
+    return directions[(directions.indexOf(relative) + directions.indexOf(facing)) % 4];
+}
+
 export const keys: Record<string, Direction> = {
     ArrowLeft: "LEFT", ArrowUp: "UP", ArrowDown: "DOWN", ArrowRight: "RIGHT",
 };
@@ -59,9 +65,18 @@ export type Battle = {
 };
 export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot: Slot | ""; has_image: boolean };
 export type Loot = Offer;
-export type Shop = { buy: Offer[]; sell: Offer[] };
-export type Action = { action: "OPEN" | "END_TURN" }
-    | { action: "ATTACK" | "GUARD" | "USE" | "BUY" | "SELL"; item_id: number }
+export type Shop = { buy: (Offer & { remaining: number })[]; resets_at: string };
+
+// Подгружаем новый ассортимент к полуночи сервера, даже если окно магазина открыто.
+export function refreshInterval(shop?: Shop | null, now = Date.now()) {
+    if (!shop) return 30_000;
+    const untilReset = Date.parse(shop.resets_at) - now;
+    // У торговца другие ученики могут забрать последний товар.
+    return untilReset > 0 ? Math.min(5_000, untilReset + 100) : 5_000;
+}
+
+export type Action = { action: "OPEN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
+    | { action: "ATTACK" | "GUARD" | "USE" | "BUY"; item_id: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] }
     | { action: "SWAP"; item_id: number; hand_id: number };
@@ -72,6 +87,8 @@ export type Run = Assignment & {
     revision: number;
     position: number;
     checkpoint: number | null;
+    camp_pending: boolean;
+    facing: Direction;
     directions: Direction[];
     cell: keyof typeof mazes.types;
     visited: number[];
@@ -85,7 +102,7 @@ export type Run = Assignment & {
     log: string[];
 };
 
-export type Queue = { loot_assignment_id?: number; steps: number; results: Assignment[] };
+export type Queue = { loot_assignment_id?: number; camp_assignment_id?: number; steps: number; results: Assignment[] };
 
 // Игрок выбирает, где освободить место. Внутри каждого отделения расходуем один экземпляр.
 export function groupPotions(potions: Potion[]) {
@@ -103,6 +120,10 @@ export function groupPotions(potions: Potion[]) {
 // Баланс шагов ограничивает только перемещение. Состав действий определяет сервер.
 export function canPlay(run: Run, command: Command): boolean {
     if (run.finished_at || run.closed || run.locked) return false;
+    if (run.camp_pending) {
+        return run.cell === "CAMP" && !run.encounter && !run.hero.loot && "action" in command
+            && (command.action === "SAVE_CAMP" || command.action === "SKIP_CAMP");
+    }
     if (run.hero?.loot) {
         if (!("action" in command) || (command.action !== "TAKE" && command.action !== "LEAVE")
             || command.item_id !== run.hero.loot.id) return false;
@@ -130,8 +151,8 @@ export function canPlay(run: Run, command: Command): boolean {
         case "TAKE":
         case "LEAVE": return false;
         case "BUY": return run.cell === "MERCHANT" && !!run.shop?.buy.some(
-            item => item.id === command.item_id && item.price <= run.hero.coins);
-        case "SELL": return run.cell === "MERCHANT" && !!run.shop?.sell.some(item => item.id === command.item_id);
+            item => item.id === command.item_id && item.remaining > 0 && item.price <= run.hero.coins);
+        default: return false;
     }
 }
 

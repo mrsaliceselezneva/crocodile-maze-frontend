@@ -9,7 +9,7 @@ type Props = {
     className?: string;
     children: ReactNode;
     footer: ReactNode;
-    onClose: () => void;
+    onClose?: () => void;
     busy?: boolean;
     closeOnBackdrop?: boolean;
 };
@@ -30,30 +30,30 @@ export default function Dialog({
         return () => dialog.close();
     }, []);
 
-    return createPortal(
+    const dialog = (
         <dialog
             ref={ref} className={`maze-dialog ${className}`} aria-labelledby={titleId} aria-busy={busy}
             onCancel={event => {
                 event.preventDefault();
-                if (!busy) onClose();
+                if (!busy) onClose?.();
             }}
             onPointerDown={event => { backdrop.current = event.target === event.currentTarget; }}
             onClick={event => {
-                if (backdrop.current && event.target === event.currentTarget && closeOnBackdrop && !busy) onClose();
+                if (backdrop.current && event.target === event.currentTarget && closeOnBackdrop && !busy) onClose?.();
             }}
         >
             <header className="maze-dialog__header">
                 <h2 id={titleId}>{title}</h2>
-                <button
+                {onClose && <button
                     className="maze-button maze-button--icon maze-button--quiet" type="button"
                     aria-label={common.close} disabled={busy} onClick={onClose}
                 >
                     <Icon name="close" />
-                </button>
+                </button>}
             </header>
             <div className="maze-dialog__body">{children}</div>
             <footer className="maze-dialog__footer">{footer}</footer>
-        </dialog>,
-        document.body,
+        </dialog>
     );
+    return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }

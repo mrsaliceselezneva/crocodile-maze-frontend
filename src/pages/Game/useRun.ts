@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BusyCellError, gameApi, rewardsKey, type Rewards } from "./api";
-import { canPlay, type Action, type Command, type Queue } from "./model";
+import { canPlay, refreshInterval, type Action, type Command, type Queue, type Run } from "./model";
 
 export type Controls = { busy: boolean; act: (action: Action) => void };
 
@@ -14,8 +14,9 @@ export default function useRun(userId: number, id: number) {
     const balanceKey = rewardsKey(userId);
     const inventoryKey = ["inventory", userId];
     const sending = useRef(false);
-    const query = useQuery({
-        queryKey: key, retry: false, gcTime: 0, refetchInterval: 30000,
+    const query = useQuery<Run>({
+        queryKey: key, retry: false, gcTime: 0,
+        refetchInterval: query => refreshInterval(query.state.data?.shop),
         queryFn: ({ signal }) => api.game(id, signal),
     });
     const mutation = useMutation({
@@ -32,6 +33,7 @@ export default function useRun(userId: number, id: number) {
             client.setQueryData(key, run);
             client.setQueryData<Queue>(queueKey, data => data && {
                 loot_assignment_id: run.hero.loot ? id : undefined,
+                camp_assignment_id: run.camp_pending ? id : undefined,
                 steps: run.steps, results: data.results.map(row => row.id === id
                     ? { ...row, moves: run.moves, finished_at: run.finished_at, winner: run.winner,
                         closed: run.closed, won_at: run.won_at, closes_at: run.closes_at } : row),

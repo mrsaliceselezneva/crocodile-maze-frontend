@@ -8,7 +8,7 @@
     font: 16px/1.6 "Maze Sans", var(--sans);
     overflow-wrap: anywhere;
 }
-.post-tools, .post-feed nav, .post-byline, .post-rules h3 {
+.post-tools, .post-feed nav, .post-byline, .post-meta, .post-actions, .post-pin, .post-rules h3 {
     display: flex;
     align-items: center;
     gap: 10px 16px;
@@ -28,8 +28,25 @@
 .post h2 { margin: 15px 0 10px; font: 650 clamp(23px, 2.4vw, 30px)/1.2 var(--serif); }
 .post p { margin: 0; color: #d6dcd2; white-space: pre-wrap; }
 .post p + p { margin-top: 10px; }
-.post-byline { flex-wrap: wrap; color: #b6c1b6; font-size: 13px; gap: 3px 14px; }
+.post-byline { justify-content: space-between; gap: 8px; }
+.post-meta { flex-wrap: wrap; color: #b6c1b6; font-size: 13px; gap: 5px 14px; }
 .post-byline strong { color: var(--color-accent-text); font-size: 14px; }
+.post-pin {
+    gap: 5px;
+    padding: 3px 9px;
+    color: #f5d399;
+    background: #373121;
+    border: 1px solid #6c5935;
+    border-radius: 30px;
+    font-weight: 650;
+}
+.post-actions { flex: none; gap: 6px; }
+.post-actions button:last-child { color: #efad9a; }
+.post-actions button:last-child:enabled:is(:hover, :focus-visible) {
+    color: #ffcab9;
+    border-color: #e78369;
+    background: #452b26;
+}
 .post-rules header {
     background:
         linear-gradient(90deg, #19221c 30%, #19221cfa 52%, #19221c50 78%, #19221c00),
@@ -37,20 +54,29 @@
     padding: var(--pad);
     border-bottom: 1px solid #444d42;
 }
-.post-rules header h2 { font-size: clamp(29px, 3.3vw, 40px); }
+.post-rules header h2 { max-width: 68%; font-size: clamp(29px, 3.3vw, 40px); }
 .post-rules header p { max-width: 62%; text-wrap: pretty; }
-.post-rules header .maze-button { margin-top: 20px; text-decoration: none; }
+.post-rules header > .maze-button { margin-top: 20px; text-decoration: none; }
 .post-rules__content { padding: 0 var(--pad); }
-.post-rules__content section { padding-block: 22px; }
+.post-rules__content section, .post-rules__content > p { padding-block: 22px; }
 .post-rules__content section + section { border-top: 1px solid #3b443b; }
 .post-rules h3 { font: 650 20px/1.3 "Maze Sans", var(--sans); margin: 0 0 8px; gap: 10px; }
 .post-rules h3 svg { color: var(--color-accent-text); font-size: 22px; flex: none; }
 .post-rules section:nth-child(3) svg { color: #ffa392; }
 .post-rules section:nth-child(4) svg { color: #c6adff; }
 .post-rules section:nth-child(5) svg { color: #ffd285; }
-.post-dialog { --dialog-width: 620px; }
+.post-dialog { --dialog-width: 620px; --pad: 18px; --serif: "Maze Serif", Georgia, serif; }
 .post-dialog form { display: grid; gap: 18px; }
 .post-dialog textarea { padding: 12px 14px; height: clamp(130px, 33dvh, 360px); resize: vertical; line-height: 1.5; }
+.post-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.post-label small { font-variant-numeric: tabular-nums; }
+.post-label small, .post-hint { color: #c4c9bf; font-size: 13px; font-weight: 400; }
+.post-dialog .maze-error { flex-basis: 100%; }
+.post-delete .maze-error { margin-top: 10px; }
+.post-preview summary { cursor: pointer; color: var(--color-accent-text); }
+.post-preview .post { margin-top: 12px; }
+.post-preview .post h2 { font-size: 24px; }
+.post-preview .post h3 { font-size: 17px; }
 @media (max-width: 650px) {
     .post-feed { font-size: 15px; gap: 14px; }
     .post { border-radius: 17px; }
@@ -61,8 +87,8 @@
             linear-gradient(90deg, #19221c50, transparent, #19221c50),
             url("@/assets/maze/entrance.png") center 36% / cover no-repeat, #19221c;
     }
-    .post-rules header p { max-width: none; }
+    .post-rules header p, .post-rules header h2 { max-width: none; }
     .post-rules h3 { font-size: 18px; }
-    .post-rules__content section { padding-block: 18px; }
+    .post-rules__content section, .post-rules__content > p { padding-block: 18px; }
     .post-feed nav .maze-button { flex: 1; white-space: normal; }
 }

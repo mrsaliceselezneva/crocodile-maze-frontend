@@ -17,13 +17,29 @@
     color: #f0f0e6;
 }
 
+html:has(.account) {
+    scroll-padding-top: 120px;
+}
+
 .account__header {
-    position: relative;
+    position: sticky;
+    top: var(--page-y);
     grid-column: 1 / -1;
     z-index: 3;
     display: flex;
     align-items: center;
     gap: 24px;
+}
+
+.account__header::before {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    inset: calc(-1 * var(--page-y)) calc(-1 * var(--page-x)) -24px;
+    background: rgb(16 21 20 / 85%);
+    backdrop-filter: blur(12px);
+    mask-image: linear-gradient(black calc(100% - 20px), transparent);
+    pointer-events: none;
 }
 
 .account__header h1 {
@@ -188,6 +204,10 @@ html:has(.account__shade) {
 
 .account--overlay:has(.account__nav) {
     row-gap: 32px;
+}
+
+.account--overlay .account__header:has(.account__nav)::before {
+    bottom: -42px;
 }
 
 .account--overlay .account__header {
