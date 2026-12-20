@@ -1,5 +1,7 @@
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
+import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
+export { imageRequest } from "../catalog/requests.ts";
 
 export type Item = GameItem & { id: number; is_archived: boolean; updated_at: string };
 export type Editor = { mode: "create" } | { mode: "copy" | "edit"; item: Item };
@@ -107,25 +109,11 @@ export function validateDraft(draft: Draft) {
     return errors;
 }
 
-export type SavedTemplate = { id: number; draft: Draft };
-
-export function templateRequest(editor: Editor, draft: Draft, saved?: SavedTemplate) {
-    if (saved && JSON.stringify(saved.draft) === JSON.stringify(draft)) return null;
+export function templateRequest(editor: Editor, draft: Draft, saved?: SavedTemplate<Draft>) {
     const original = editor.mode === "edit" ? editor.item : undefined;
-    const id = saved?.id ?? original?.id;
-    if (!id) return { method: "POST" as const, path: "items/", body: draft };
-    const body: Partial<Draft> = { ...draft };
-    if (draft.rarity === (saved?.draft ?? original)?.rarity) delete body.rarity;
-    return { method: "PATCH" as const, path: `items/${id}/`, body };
-}
-
-export function imageRequest(editor: Editor, file: File | null | undefined, source?: Blob) {
-    if (file === null) return editor.mode === "edit" && editor.item.image ? { method: "DELETE" as const } : null;
-    const copying = editor.mode === "copy" && editor.item.image;
-    if (!file && !copying) return null;
-    const blob = file ?? source;
-    if (!blob) throw new Error(text.imageFailed);
-    const body = new FormData();
-    body.set("image", blob, file?.name ?? `image.${blob.type.split("/")[1]}`);
-    return { method: "PUT" as const, body };
+    const request = catalogRequest("items", editor, draft, saved);
+    if (request?.method === "PATCH" && draft.rarity === (saved?.draft ?? original)?.rarity) {
+        delete request.body.rarity;
+    }
+    return request;
 }

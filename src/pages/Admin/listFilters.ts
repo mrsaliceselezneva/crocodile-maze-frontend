@@ -1,7 +1,8 @@
 import type { RegistrationFilter } from "../../api/auth.ts";
-import { adminUsers, items } from "../../i18n/index.ts";
+import { adminUsers, items, monsters } from "../../i18n/index.ts";
 import { defaultPageSize, readPageSize } from "../../pagination.ts";
 import { initialFilter, type UserFilter } from "./users/users.ts";
+import type { Filters as MonsterFilter } from "./monsters/model.ts";
 import { initialFilters, type Filters as ItemFilter } from "./items/model.ts";
 
 function choice<T extends string>(labels: Record<T, string>, value: string | null): T | undefined {
@@ -39,6 +40,18 @@ export function readItemFilter(params: URLSearchParams): ItemFilter {
     };
 }
 
+export function readMonsterFilter(params: URLSearchParams): MonsterFilter {
+    const sort = params.get("sort") ?? "";
+    return {
+        ...readPage(params, 300),
+        kind: choice(monsters.kinds, params.get("kind")),
+        intelligence: choice(monsters.intelligence, params.get("intelligence")),
+        archived: params.get("archived") === "1",
+        sort: choice(monsters.columns, sort.replace(/^-/, "")),
+        descending: sort.startsWith("-"),
+    };
+}
+
 export function readStudentTab(params: URLSearchParams): RegistrationFilter["status"] {
     const tab = params.get("tab");
     return tab === "pending" ? "PENDING" : tab === "rejected" ? "REJECTED" : "APPROVED";
@@ -48,7 +61,7 @@ export function readRequests(params: URLSearchParams): RegistrationFilter {
     return { ...readPage(params, 301), status: readStudentTab(params) };
 }
 
-export function listUrl(filter: ItemFilter | UserFilter | RegistrationFilter) {
+export function listUrl(filter: ItemFilter | MonsterFilter | UserFilter | RegistrationFilter) {
     const params = new URLSearchParams();
     let defaultSize = defaultPageSize;
     if ("status" in filter) {
@@ -57,6 +70,11 @@ export function listUrl(filter: ItemFilter | UserFilter | RegistrationFilter) {
         if (filter.role) params.set("role", filter.role);
         params.set("sort", filter.order);
         params.set("order", filter.descending ? "desc" : "asc");
+    } else if ("sort" in filter) {
+        if (filter.kind) params.set("kind", filter.kind);
+        if (filter.intelligence) params.set("intelligence", filter.intelligence);
+        if (filter.archived) params.set("archived", "1");
+        if (filter.sort) params.set("sort", (filter.descending ? "-" : "") + filter.sort);
     } else {
         defaultSize = initialFilters.size;
         if (filter.category) params.set("category", filter.category);

@@ -6,19 +6,23 @@ import type { useRegistrationRequests } from "../AccountPage/useRegistrationRequ
 import "./AdminLayout.css";
 
 const UsersPage = lazy(() => import("./users/UsersPage"));
+const MonstersPage = lazy(() => import("./monsters/MonstersPage"));
 const ItemsPage = lazy(() => import("./items/ItemsPage"));
 
 type Props = {
     user: User;
+    monsterHeading?: HTMLDivElement | null;
     requests?: ReturnType<typeof useRegistrationRequests>;
 };
 
-export default function AdminLayout({ user, requests }: Props) {
+export default function AdminLayout({ user, requests, monsterHeading }: Props) {
     return (
         <ToastProvider>
             <div className="admin-content">
                 <Suspense fallback={<div className="admin-loading" role="status">{common.loading}</div>}>
-                    {requests ? <UsersPage user={user} requests={requests} /> : <ItemsPage user={user} />}
+                    {requests ? <UsersPage user={user} requests={requests} />
+                        : monsterHeading === undefined ? <ItemsPage user={user} />
+                        : monsterHeading && <MonstersPage user={user} heading={monsterHeading} />}
                 </Suspense>
             </div>
         </ToastProvider>

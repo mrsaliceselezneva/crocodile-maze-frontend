@@ -4,15 +4,14 @@ import Pagination from "@/components/Controls/Pagination";
 import Search from "@/components/Controls/Search";
 import Select from "@/components/Controls/Select";
 import { useToast } from "@/components/Controls/useToast";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { adminRequest } from "@/api/admin";
+import { useCatalogChange } from "../catalog/useCatalogChange";
 import type { User } from "@/api/auth";
 import { common, items as text } from "@/i18n";
 import { readItemFilter } from "../listFilters";
 import { optionsFor } from "../options";
 import { useAdminList } from "../useAdminList";
 import ItemEditor from "./ItemEditor";
-import ItemList, { type ItemAction } from "./ItemList";
+import ItemList from "./ItemList";
 import { listParams, readItem, type Editor } from "./model";
 import "./ItemsPage.css";
 
@@ -20,43 +19,20 @@ const categories = [{ value: undefined, label: text.allCategories }, ...optionsF
 const rarities = [{ value: undefined, label: text.allRarities }, ...optionsFor(text.rarities)];
 
 export default function ItemsPage({ user }: { user: User }) {
-    const client = useQueryClient();
+    const { change: changeItem, refresh } = useCatalogChange("items", user.id);
     const notify = useToast();
     const [editor, setEditor] = useState<Editor>();
-    const { top, key, query, filter, search, setSearch, searching, update, reset, changePage } =
+    const { top, query, filter, search, setSearch, searching, update, reset, changePage } =
         useAdminList(user.id, "items", readItemFilter, listParams, readItem);
     const data = query.data;
     const filtered = !!(filter.search || filter.category || filter.rarity);
     const empty = filtered ? text.notFound : filter.archived ? text.archiveEmpty : text.empty;
 
-    const changeItem = useMutation({
-        retry: false,
-        networkMode: "always",
-        mutationFn: async ({ item, action }: ItemAction) => {
-            const path = `items/${item.id}/`;
-            if (action === "remove") {
-                await adminRequest(client, user.id, path + "permanent", { method: "DELETE" });
-                return;
-            }
-            await adminRequest(client, user.id, path + action, { method: "POST" });
-            if (action === "restore" && "is_active" in item) {
-                try {
-                    await adminRequest(client, user.id, path, { method: "PATCH", body: { is_active: true } });
-                } catch {
-                    throw new Error(text.restorePartial);
-                }
-            }
-        },
-        onSuccess: (_, { action }) => notify(text[`${action}Done`]),
-        onError: error => notify(error.message, "error"),
-        onSettled: () => client.invalidateQueries({ queryKey: key }),
-    });
-
     function onSaved() {
         if (editor?.mode !== "edit") reset();
         setEditor(undefined);
         notify(text.saved);
-        void client.invalidateQueries({ queryKey: key });
+        void refresh();
     }
 
     return (

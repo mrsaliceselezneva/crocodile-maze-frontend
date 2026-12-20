@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminImage } from "@/api/admin";
-import type { Item } from "./model";
+import type { CatalogResource, StoredTemplate } from "./requests";
 
-export function useStoredImage(userId: number, item?: Item) {
+export function useStoredImage(resource: CatalogResource, userId: number, item?: StoredTemplate) {
     const client = useQueryClient();
     const [url, setUrl] = useState<string | null>(null);
     const query = useQuery({
-        queryKey: ["admin-item-image", userId, item?.id, item?.updated_at],
+        queryKey: [`admin-${resource}-image`, userId, item?.id, item?.updated_at],
         enabled: !!item?.image,
-        queryFn: ({ signal }) => adminImage(client, userId, `items/${item?.id}/image`, signal),
+        queryFn: ({ signal }) => adminImage(client, userId, `${resource}/${item?.id}/image`, signal),
         networkMode: "always",
         staleTime: Infinity,
         gcTime: 15_000,
@@ -25,8 +25,8 @@ export function useStoredImage(userId: number, item?: Item) {
     return { ...query, url: query.data ? url : null };
 }
 
-export function useItemImage(userId: number, item?: Item) {
-    const original = useStoredImage(userId, item);
+export function useCatalogImage(resource: CatalogResource, userId: number, item?: StoredTemplate) {
+    const original = useStoredImage(resource, userId, item);
     const [file, setFile] = useState<File | null>();
     const [url, setUrl] = useState<string | null>(null);
     const [invalid, setInvalid] = useState(false);

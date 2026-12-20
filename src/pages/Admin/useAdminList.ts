@@ -4,12 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminRequest, type AdminPage } from "@/api/admin";
 import { pageCount } from "@/pagination";
 import type { Filters as ItemFilter } from "./items/model";
+import type { Filters as MonsterFilter } from "./monsters/model";
 import type { UserFilter } from "./users/users";
 import { listUrl } from "./listFilters";
 import { useSearchDelay } from "./useSearchDelay";
 
-export function useAdminList<F extends UserFilter | ItemFilter, Row>(
-    userId: number, resource: "users" | "items", readFilter: (params: URLSearchParams) => F,
+export function useAdminList<F extends UserFilter | ItemFilter | MonsterFilter, Row>(
+    userId: number, resource: "users" | "items" | "monsters", readFilter: (params: URLSearchParams) => F,
     params: (filter: F) => URLSearchParams, readRow: (row: Row) => Row, enabled = true,
 ) {
     const client = useQueryClient();

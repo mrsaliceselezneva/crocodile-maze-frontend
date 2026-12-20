@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import Icon from "./Icon";
 import { usePopover } from "./usePopover";
 
@@ -6,7 +6,7 @@ type Props<T> = {
     id?: string;
     label: string;
     value: T;
-    options: { value: T; label: string }[];
+    options: { value: T; label: string; icon?: ReactNode }[];
     disabled?: boolean;
     onChange: (value: T) => void;
 };
@@ -17,7 +17,7 @@ export default function Select<T extends string | number | undefined>({
     const menu = usePopover();
     const selected = Math.max(0, options.findIndex(item => item.value === value));
     const [active, setActive] = useState(selected);
-    const current = options[selected]?.label;
+    const current = options[selected];
     const popup = menu.popup;
     useLayoutEffect(() => {
         if (menu.open) popup.current?.children[active]?.scrollIntoView({ block: "nearest" });
@@ -66,7 +66,7 @@ export default function Select<T extends string | number | undefined>({
                 aria-expanded={menu.open} aria-controls={menu.open ? menu.id : undefined}
                 aria-activedescendant={menu.open ? menu.id + active : undefined}
                 onClick={toggle} onKeyDown={onKey}>
-                <span>{current}</span><Icon name="chevron" />
+                <span>{current?.icon}{current?.label}</span><Icon name="chevron" />
             </button>
             {menu.open && (
                 <div ref={popup} popover="manual" id={menu.id} className="maze-popup" role="listbox" aria-label={label}>
@@ -74,7 +74,7 @@ export default function Select<T extends string | number | undefined>({
                         <div key={item.value ?? ""} id={menu.id + index} role="option" aria-selected={selected === index}
                             data-active={index === active} onPointerMove={() => setActive(index)}
                             onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}>
-                            {item.label}{selected === index && <Icon name="check" />}
+                            <span>{item.icon}{item.label}</span>{selected === index && <Icon name="check" />}
                         </div>
                     ))}
                 </div>

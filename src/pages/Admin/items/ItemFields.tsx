@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { items as text } from "@/i18n";
@@ -16,10 +16,8 @@ type Props = {
     values: Draft;
     errors: Record<string, string>;
     disabled: boolean;
-    hasImage: boolean;
-    imageError?: string;
+    imageField: ReactNode;
     onChange: (patch: Partial<Draft>) => void;
-    onImage: (file: File | null) => void;
 };
 
 function Field({ name, label, children, error }: { name: string; label?: string; children: ReactNode; error?: string }) {
@@ -32,8 +30,7 @@ function Field({ name, label, children, error }: { name: string; label?: string;
     );
 }
 
-export default function ItemFields({ values, errors, disabled, hasImage, imageError, onChange, onImage }: Props) {
-    const file = useRef<HTMLInputElement>(null);
+export default function ItemFields({ values, errors, disabled, imageField, onChange }: Props) {
     const { effects } = values;
     const selected = new Set(effects.map(effect => effect.code));
     const remaining = effectTypes.filter(option => !selected.has(option.value));
@@ -88,25 +85,7 @@ export default function ItemFields({ values, errors, disabled, hasImage, imageEr
                 <textarea {...input("description", fields.description)} rows={2} value={values.description}
                     onChange={event => onChange({ description: event.target.value })} />
             </Field>
-            <Field name="image" label={fields.image} error={imageError}>
-                <div className="item-editor__upload">
-                    <input type="file" ref={file} hidden accept="image/png,image/jpeg,image/webp" onChange={event => {
-                        const next = event.target.files?.[0];
-                        if (next) onImage(next);
-                        event.target.value = "";
-                    }} />
-                    <button id="item_image" className="maze-button" type="button" onClick={() => file.current?.click()}>
-                        <Icon name="upload" />{hasImage ? text.replace : text.upload}
-                    </button>
-                    {(hasImage || imageError) && (
-                        <button className="maze-button maze-button--quiet maze-button--icon" type="button"
-                            title={text.removeImage} aria-label={text.removeImage} onClick={() => onImage(null)}>
-                            <Icon name="trash" />
-                        </button>
-                    )}
-                    <span>{text.formats}</span>
-                </div>
-            </Field>
+            {imageField}
             <div className="item-editor__stats">
                 <Field name="size" label={fields.size} error={errors.size}>
                     <Select id="item_size" label={fields.size} value={values.size}

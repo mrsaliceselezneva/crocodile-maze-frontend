@@ -5,5 +5,6 @@ import errors from "./errors.json" with { type: "json" };
 import admin from "./admin.json" with { type: "json" };
 import adminUsers from "./adminUsers.json" with { type: "json" };
 import items from "./items.json" with { type: "json" };
+import monsters from "./monsters.json" with { type: "json" };
 
-export default { common, account, auth, errors, admin, adminUsers, items };
+export default { common, account, auth, errors, admin, adminUsers, items, monsters };
