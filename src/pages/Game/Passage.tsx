@@ -8,16 +8,11 @@ import leftUp from "@/assets/maze/left-straight.png";
 import rightUp from "@/assets/maze/straight-right.png";
 import crossroads from "@/assets/maze/left-straight-right.png";
 import entrance from "@/assets/maze/entrance.png";
-import Icon from "@/components/Controls/Icon";
 import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { directions, keys, passageIndex, swipe, type Direction, type Run } from "./model";
 
 const artwork = [deadEnd, left, straight, leftUp, right, across, rightUp, crossroads];
-const symbols = {
-    START: "start", FINISH: "finish", MERCHANT: "merchant", MONSTER: "beast",
-    CHEST: "treasure", CAMP: "camp", EMPTY: "forward",
-} as const;
 type Gesture = { id: number; x: number; y: number; revision: number };
 
 export default function Passage({ run, busy, onMove }: {
@@ -89,24 +84,15 @@ export default function Passage({ run, busy, onMove }: {
                     if (direction) attempt(direction);
                 }}>
                 <img className="maze-deck__art" src={src} draggable={false} alt={cell} />
-                <span className="passage__label" data-cell={run.cell} aria-live="polite">
-                    <Icon name={symbols[run.cell]} />{cell}
-                </span>
                 {blocked && <span className="passage__warning" role="status">{text.blocked}</span>}
             </div>
-            {!ended && <>
-                <div className="passage__arrows">
-                    {directions.map(dir => {
-                        const open = exits.includes(dir);
-                        return <button type="button" className="maze-button" key={dir} data-direction={dir}
-                            title={open ? text.directions[dir] : text.blocked}
-                            aria-label={text.directions[dir]} disabled={!enabled || !open}
-                            onMouseEnter={() => open && setTilt(dir)} onMouseLeave={() => setTilt(undefined)}
-                            onClick={() => attempt(dir)}><Icon name="forward" /></button>;
-                    })}
-                </div>
-                <p className="game-note">{run.steps ? text.swipe : text.noSteps}</p>
-            </>}
+            {!ended && directions.filter(dir => exits.includes(dir)).map(dir =>
+                <button type="button" className="passage__arrow" key={dir} data-direction={dir}
+                    aria-label={text.directions[dir]} disabled={!enabled}
+                    onMouseEnter={() => setTilt(dir)} onMouseLeave={() => setTilt(undefined)}
+                    onClick={() => attempt(dir)} />
+            )}
+            {!ended && !run.steps && <p className="game-note" role="status">{text.noSteps}</p>}
         </div>
     );
 }

@@ -114,6 +114,35 @@ test("авторизованный запрос передаёт только н
     assert.equal(calls.length, 2);
 });
 
+test("выбрасывание отправляет только id выбранного экземпляра и возвращает остаток рюкзака", async t => {
+    const remaining = [entry(8, "pocket_1", potion), entry(6, "left_hand")];
+    const { client, calls } = api(t, Response.json({ items: remaining }));
+    const discard = { ...entry(9, "pocket_2", potion), discard: true };
+    assert.deepEqual(await inventoryRequest(client, 8, discard), { items: remaining });
+    assert.equal(calls[0].url, "/api/inventory/discard/");
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[0].headers.Authorization, "Bearer valid");
+    assert.deepEqual(JSON.parse(calls[0].body), { id: 9 });
+    await assert.rejects(inventoryRequest(client, 12, discard));
+    assert.equal(calls.length, 1);
+    client.clear();
+});
+
+test("при запрете выбрасывания клиент возвращает причину и не повторяет POST", async t => {
+    const messages = ["Нельзя выбросить последнее оружие.", "Идёт бой. Рюкзак доступен только для просмотра."];
+    const { client, calls } = api(t,
+        ...messages.map(detail => Response.json({ detail }, { status: 409 })),
+        Response.json({ id: ["Предмет уже выброшен."] }, { status: 400 }),
+        Response.json({}, { status: 500 }));
+    const command = { id: 3, discard: true };
+    for (const message of [...messages, "Предмет уже выброшен.", inventory.discardError]) {
+        await assert.rejects(inventoryRequest(client, 8, command), { message });
+    }
+    assert.equal(calls.length, 4);
+    assert.ok(calls.every(call => call.url === "/api/inventory/discard/" && call.method === "POST"));
+    client.clear();
+});
+
 test("клиент показывает ответ сервера при конфликте и отклоняет несовместимые места", async t => {
     const message = "Освободи две соседние ячейки для двуручного оружия.";
     const bad = [

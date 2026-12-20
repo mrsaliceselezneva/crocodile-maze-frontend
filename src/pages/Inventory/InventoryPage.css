@@ -169,6 +169,14 @@
 .move-dialog .maze-dialog__footer:empty { padding: 0 0 12px; }
 .move-dialog .maze-dialog__footer .maze-button { flex: 1; }
 .move-dialog .maze-dialog__footer .maze-error { flex-basis: 100%; }
+.move-dialog .move-discard { color: #ffad95; border-color: #805146; }
+.move-dialog .move-discard:enabled:is(:hover, :focus-visible) { color: #ffcab9; border-color: #ffad95; background: #482e29; }
+.discard-confirm .maze-button--accent { background: var(--color-primary); color: var(--color-on-primary); }
+.discard-confirm .maze-button--accent:enabled:is(:hover, :focus-visible) {
+    background: var(--color-primary-hover);
+    color: var(--color-on-primary);
+}
+.discard-confirm p + p { margin-top: 8px; color: #c4c9bf; }
 .move-options { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
 .move-options .maze-button { display: grid; padding: 8px 5px; gap: 3px; white-space: normal; }
 .move-options .maze-button:last-child:nth-child(odd) { grid-column: 1 / -1; }

@@ -42,7 +42,7 @@ export type Hero = {
     shields: Option[];
     swaps: { item_id: number; hand_id: number; incoming: string; outgoing: string; to_bag: boolean }[];
     potions: Option[];
-    pending: { id: number; name: string }[];
+    loot: Loot | null;
 };
 export type Battle = {
     health: number;
@@ -55,9 +55,12 @@ export type Battle = {
     learned: boolean;
 };
 export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot: Slot | ""; has_image: boolean };
+export type Loot = Offer;
 export type Shop = { buy: Offer[]; sell: Offer[] };
 export type Action = { action: "OPEN" | "END_TURN" }
-    | { action: "ATTACK" | "GUARD" | "USE" | "BUY" | "SELL" | "CLAIM"; item_id: number }
+    | { action: "ATTACK" | "GUARD" | "USE" | "BUY" | "SELL"; item_id: number }
+    | { action: "LEAVE"; item_id: number }
+    | { action: "TAKE"; item_id: number; discard_ids: number[] }
     | { action: "SWAP"; item_id: number; hand_id: number };
 export type Command = { direction: Direction; confirmed?: boolean } | Action;
 
@@ -79,7 +82,7 @@ export type Run = Assignment & {
     log: string[];
 };
 
-export type Queue = { steps: number; results: Assignment[] };
+export type Queue = { loot_assignment_id?: number; steps: number; results: Assignment[] };
 
 // В запросе нужен ID ровно одного экземпляра, даже если в двух карманах одинаковые зелья.
 export function groupPotions(potions: Option[]) {
@@ -96,6 +99,14 @@ export function groupPotions(potions: Option[]) {
 // Баланс шагов ограничивает только перемещение. Состав действий определяет сервер.
 export function canPlay(run: Run, command: Command): boolean {
     if (run.finished_at || run.closed || run.locked) return false;
+    if (run.hero?.loot) {
+        if (!("action" in command) || (command.action !== "TAKE" && command.action !== "LEAVE")
+            || command.item_id !== run.hero.loot.id) return false;
+        if (command.action === "LEAVE") return true;
+        const ids = command.discard_ids;
+        return Array.isArray(ids) && ids.length <= 2 && new Set(ids).size === ids.length
+            && ids.every(id => Number.isSafeInteger(id) && id > 0);
+    }
     if ("direction" in command) {
         return !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
     }
@@ -112,7 +123,8 @@ export function canPlay(run: Run, command: Command): boolean {
     if (run.encounter) return false;
     switch (command.action) {
         case "OPEN": return run.cell === "CHEST" && run.can_open;
-        case "CLAIM": return run.hero.pending.some(item => item.id === command.item_id);
+        case "TAKE":
+        case "LEAVE": return false;
         case "BUY": return run.cell === "MERCHANT" && !!run.shop?.buy.some(
             item => item.id === command.item_id && item.price <= run.hero.coins);
         case "SELL": return run.cell === "MERCHANT" && !!run.shop?.sell.some(item => item.id === command.item_id);
@@ -145,28 +157,4 @@ export function swipe(x: number, y: number): Direction | undefined {
 // На рисунке видны три стороны. Проход за спиной обозначен нижней стрелкой.
 export function passageIndex(exits: Direction[]) {
     return Number(exits.includes("LEFT")) + 2 * Number(exits.includes("UP")) + 4 * Number(exits.includes("RIGHT"));
-}
-
-export function point(cell: number, width: number) {
-    return { x: cell % width, y: Math.floor(cell / width) };
-}
-
-export function coordinates(cell: number, width: number) {
-    const { x, y } = point(cell, width);
-    return `${x + 1} · ${y + 1}`;
-}
-
-// Ось Y карты направлена вверх. Кодируем в один путь только уже видимые проходы.
-export function corridors(run: Pick<Run, "width" | "visited" | "visited_exits">) {
-    const lines: string[] = [];
-    run.visited.forEach((cell, index) => {
-        const { x, y } = point(cell, run.width);
-        const mask = run.visited_exits[index];
-        const move = `M${x} ${-y}`;
-        if (mask & 1) lines.push(move + "v-.5");
-        if (mask & 2) lines.push(move + "v.5");
-        if (mask & 4) lines.push(move + "h-.5");
-        if (mask & 8) lines.push(move + "h.5");
-    });
-    return lines.join("");
 }

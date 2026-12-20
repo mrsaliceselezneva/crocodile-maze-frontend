@@ -1,4 +1,7 @@
+import { useState } from "react";
+import Confirm from "@/components/Controls/Confirm";
 import Dialog from "@/components/Controls/Dialog";
+import Icon from "@/components/Controls/Icon";
 import ItemCard from "@/components/ItemCard/ItemCard";
 import { inventory as text } from "@/i18n";
 import { cells, equipment, firstFreeCell, hands, isCell, exchangedItems, pockets,
@@ -14,10 +17,15 @@ type Props = {
     error: Error | null;
     close: () => void;
     move: (entry: Entry, slot: Slot) => void;
+    onDiscard?: (entry: Entry) => void;
 };
 
-export default function MoveDialog({ userId, entry, entries, busy, inBattle, error, close, move }: Props) {
+export default function MoveDialog({ userId, entry, entries, busy, inBattle, error, close, move, onDiscard }: Props) {
     const item = useInventoryPicture(userId, entry);
+    const [confirming, setConfirming] = useState<Entry>();
+    const discard = !inBattle && onDiscard;
+    const lastWeapon = item.category === "WEAPON"
+        && !entries.some(other => other.id !== entry.id && other.item.category === "WEAPON");
     const available = inBattle ? [] : entry.destinations;
     const free = !isCell(entry.slot) && firstFreeCell(entries, item);
     const large = item.size === "LARGE";
@@ -40,10 +48,15 @@ export default function MoveDialog({ userId, entry, entries, busy, inBattle, err
         );
     }
 
-    return (
+    return <>
         <Dialog className="move-dialog" title={inBattle ? text.inspect : text.choose} busy={busy} onClose={close}
             footer={<>
                 {error && <p className="maze-error" role="alert">{error.message}</p>}
+                {discard && lastWeapon && <span className="move-dialog__heading">{text.lastWeapon}</span>}
+                {discard && <button className="maze-button move-discard" type="button" disabled={busy || lastWeapon}
+                    onClick={() => setConfirming(entry)} aria-haspopup="dialog">
+                    <Icon name="trash" />{text.discard}
+                </button>}
                 {quickMove && (
                     <button className="maze-button maze-button--accent" type="button" disabled={busy}
                         onClick={() => move(entry, free)}>
@@ -59,5 +72,14 @@ export default function MoveDialog({ userId, entry, entries, busy, inBattle, err
             </>}
             {!showBag && !choices.length && <p className="move-dialog__heading">{inBattle ? text.battleRule : text.full}</p>}
         </Dialog>
-    );
+        {discard && confirming === entry && <Confirm className="discard-confirm"
+            title={text.discardTitle.replace("{name}", () => item.name)}
+            description={text.discardHint} label={text.discard} disabled={busy}
+            onClose={() => setConfirming(undefined)} onConfirm={() => {
+                setConfirming(undefined);
+                discard(entry);
+            }}>
+            <p>{slotLabel(entry.slot, large)}</p>
+        </Confirm>}
+    </>;
 }

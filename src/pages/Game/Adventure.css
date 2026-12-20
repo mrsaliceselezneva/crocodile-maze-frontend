@@ -1,4 +1,4 @@
-.game-player, .game-enemy, .game-pending {
+.game-player, .game-enemy {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
@@ -32,8 +32,6 @@
 .game-player .game-choice[data-action="ATTACK"] { background: #382826; border-color: #67443d; }
 .game-choice[data-action="ATTACK"] b { color: #ffaf92; }
 .game-player .game-choice:enabled:hover { border-color: currentColor; }
-.game-pending { border-top: 1px solid var(--edge); padding-top: 13px; }
-.game-pending h3 svg { color: #ffd980; }
 .game-vitals { --health: #acd779; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
 .game-vitals > div, .game-vitals span, .game-coins, .game-speed {
     display: inline-flex;

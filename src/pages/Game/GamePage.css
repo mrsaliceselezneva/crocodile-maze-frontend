@@ -23,15 +23,14 @@
     box-shadow: 0 10px 24px #060e0e29;
 }
 
-.game-tools, .game-group h2, .game-stats, .game-stats span,
-.game-camp, .game-result h2, .game-failure {
+.game-tools, .game-group h2, .game-result h2, .game-failure {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 .game-tools { flex-wrap: wrap; gap: 16px; }
 .game-tools h2 span { display: block; }
-.game-stats strong, .game-camp, .game-order { color: var(--color-accent-text); }
+.game-order { color: var(--color-accent-text); }
 
 .game-group h2 { margin-bottom: 12px; }
 .game-group h2 svg { color: var(--color-accent-text); font-size: 22px; flex: none; }
@@ -62,33 +61,43 @@
 .game-empty { text-align: center; color: var(--faint); }
 .game-empty .maze-deck { width: min(300px, 40dvh, 85%); }
 .game-play {
-    grid-template-columns: minmax(250px, 435px) minmax(248px, 315px);
+    grid-template-columns: minmax(0, 532px);
     align-items: start;
     justify-content: center;
-    gap: clamp(20px, 5vw, 75px);
     margin-top: clamp(0px, 4dvh - 26px, 30px);
 }
-.game-play aside, .game-result, .game-turn, .travel-log {
+.game-play[data-battle="true"]:has(aside), .game-play:has(.game-result) {
+    grid-template-columns: minmax(250px, 435px) minmax(248px, 315px);
+    gap: clamp(20px, 5vw, 75px);
+}
+.game-play aside, .game-result, .game-turn {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
 }
-.game-play aside, .game-turn, .passage { width: 100%; min-width: 0; }
+.game-play aside, .game-turn { width: 100%; min-width: 0; }
 .game-result { border-color: #9eb881; background: #2b382d; }
 .game-result h2 svg { flex: none; color: #ff8c77; }
-.game-stats { justify-content: space-between; font-size: 16px; font-variant-numeric: tabular-nums; }
-.game-stats svg { color: #d7ddc9; font-size: 19px; }
-.travel-map {
-    width: 100%;
-    height: min(27dvh, 230px);
-    border-radius: 11px;
-    background: #131916;
-    padding: 12px;
+.passage {
+    --edge-space: clamp(44px, 5vw, 60px);
+    grid-template-columns: var(--edge-space) minmax(0, 412px) var(--edge-space);
+    grid-template-rows: var(--edge-space) auto var(--edge-space);
+    gap: 0;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    /* Резервируем место под сундук и торговца, чтобы стрелки не прыгали между ходами. */
+    width: min(100%, max(245px, 80dvh - 216px));
 }
-.travel-log .game-note { text-align: center; }
-.passage { gap: 9px; }
-.passage > .game-note { text-align: center; max-width: 310px; }
-.passage__card { user-select: none; -webkit-touch-callout: none; transition: transform .18s ease; }
+.game-turn:not(:has(.game-interact)) > .passage:first-child { margin-top: 58px; }
+.passage > .game-note { grid-column: 1 / -1; text-align: center; max-width: 310px; }
+.passage .passage__card {
+    grid-area: 2 / 2;
+    width: 100%;
+    user-select: none;
+    -webkit-touch-callout: none;
+    transition: transform .18s ease;
+}
 .passage__card[data-active="true"] { cursor: grab; touch-action: none; }
 .passage__card[data-active="true"]:active { cursor: grabbing; }
 .passage__card::after, .passage__card > * { pointer-events: none; }
@@ -97,36 +106,48 @@
 .passage__card[data-tilt="UP"] { transform: translateY(-7px) perspective(800px) rotateX(7deg); }
 .passage__card[data-tilt="DOWN"] { transform: translateY(7px) perspective(800px) rotateX(-7deg); }
 .passage__card[data-blocked="true"]::after { box-shadow: inset 0 0 45px 10px #d83131c7; }
-.passage__label, .passage__warning {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+.passage__warning {
     position: absolute;
-    bottom: 13%;
+    bottom: 45%;
     left: 50%;
     transform: translateX(-50%);
     border-radius: 12px;
-    background: #141a16ed;
-    border: 1px solid #e8eee52b;
+    background: #902f27;
     padding: 8px 15px;
     font-size: 16px;
     font-weight: 600;
     white-space: nowrap;
 }
-.passage__warning { bottom: 45%; background: #902f27; }
-.passage__label svg { font-size: 23px; }
-.passage__label:is([data-cell="START"], [data-cell="FINISH"]) svg { color: #ff7169; }
-.passage__label[data-cell="CHEST"] svg { color: #d09b6a; }
-.passage__label[data-cell="MERCHANT"] svg { color: #ffd05e; }
-.passage__label[data-cell="MONSTER"] svg { color: #c390ff; }
-.passage__label[data-cell="CAMP"] svg { color: #88db8e; }
-.passage__arrows { display: flex; gap: 10px; }
-.passage__arrows button { width: clamp(49px, 6vw, 62px); height: 48px; color: var(--color-accent-text); }
-.passage__arrows button svg { font-size: 25px; }
-.passage__arrows button:disabled { opacity: .43; color: var(--faint); }
-.passage__arrows [data-direction="LEFT"] svg { transform: rotate(180deg); }
-.passage__arrows [data-direction="UP"] svg { transform: rotate(-90deg); }
-.passage__arrows [data-direction="DOWN"] svg { transform: rotate(90deg); }
+.passage__arrow {
+    width: 100%;
+    height: 100%;
+    max-height: 130px;
+    max-width: 130px;
+    position: relative;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 10px;
+}
+.passage__arrow::before {
+    content: "";
+    position: absolute;
+    width: 110px;
+    height: 28px;
+    left: 50%;
+    top: 50%;
+    background: url("@/assets/account/icons/swipe.svg") center / contain no-repeat;
+    transform: translate(-50%, -50%) rotate(var(--angle));
+    transition: filter .15s;
+    pointer-events: none;
+}
+.passage__arrow:enabled:is(:hover, :focus-visible)::before { filter: brightness(1.45); }
+.passage__arrow:disabled { opacity: .4; cursor: default; }
+.passage__arrow[data-direction="LEFT"] { grid-area: 2 / 1; --angle: 90deg; }
+.passage__arrow[data-direction="RIGHT"] { grid-area: 2 / 3; --angle: -90deg; }
+.passage__arrow[data-direction="UP"] { grid-area: 1 / 2; --angle: 180deg; }
+.passage__arrow[data-direction="DOWN"] { grid-area: 3 / 2; --angle: 0deg; }
 
 @media (max-width: 1080px) {
     .game-tools { gap: 10px; }
@@ -134,8 +155,11 @@
 }
 @media (max-width: 680px) {
     .game-page { gap: 15px; }
-    .game-play { grid-template-columns: minmax(0, 1fr); margin: 0; }
-    .passage__card { width: min(100%, 41dvh, 325px); }
+    .game-play, .game-play[data-battle="true"]:has(aside), .game-play:has(.game-result) {
+        grid-template-columns: minmax(0, 1fr);
+        margin: 0;
+        gap: 12px;
+    }
     .game-play:has(.game-result) aside { grid-row: 1; }
     .game-play:has(.game-result) .game-turn { display: none; }
     .game-tools > button span { display: none; }

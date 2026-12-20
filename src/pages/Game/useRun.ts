@@ -31,6 +31,7 @@ export default function useRun(userId: number, id: number) {
             if (!balance) void client.invalidateQueries({ queryKey: balanceKey });
             client.setQueryData(key, run);
             client.setQueryData<Queue>(queueKey, data => data && {
+                loot_assignment_id: run.hero.loot ? id : undefined,
                 steps: run.steps, results: data.results.map(row => row.id === id
                     ? { ...row, moves: run.moves, finished_at: run.finished_at, winner: run.winner,
                         closed: run.closed, won_at: run.won_at, closes_at: run.closes_at } : row),

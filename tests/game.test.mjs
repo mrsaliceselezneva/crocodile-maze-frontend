@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
-import { byGroup, canPlay, corridors, groupPotions, nextMaze, passageIndex, swipe, coordinates } from "../src/pages/Game/model.ts";
+import { byGroup, canPlay, groupPotions, nextMaze, passageIndex, swipe } from "../src/pages/Game/model.ts";
 import { gameApi } from "../src/pages/Game/api.ts";
 
 test("очереди независимы, закрытая карта не задерживает следующую", () => {
@@ -38,12 +38,6 @@ test("для трёх видимых сторон используются во�
     }
     assert.equal(codes.size, 8);
     assert.equal(passageIndex(["DOWN"]), 0);
-});
-
-test("следы используют координаты редактора, рисуются только известные проходы", () => {
-    assert.equal(coordinates(0, 3), "1 · 1");
-    assert.equal(coordinates(5, 3), "3 · 2");
-    assert.equal(corridors({ width: 3, visited: [0, 3], visited_exits: [1, 10] }), "M0 0v-.5M0 -1v.5M0 -1h.5");
 });
 
 test("ход отправляет только направление и ревизию, при конфликте запрос не повторяется", async t => {
@@ -83,7 +77,7 @@ test("предупреждение о бое не подтверждает пе�
 });
 
 const hero = {
-    health: 6, max_health: 10, coins: 4, pending: [{ id: 8 }], weapons: [{ id: 5, speed: 2 }, { id: 9, speed: 1 }],
+    health: 6, max_health: 10, coins: 4, loot: null, weapons: [{ id: 5, speed: 2 }, { id: 9, speed: 1 }],
     potions: [{ id: 3, speed: 2 }], shields: [{ id: 4, speed: 1 }], swaps: [{ item_id: 11, hand_id: 5 }],
 };
 const chest = { hero, steps: 1, cell: "CHEST", directions: ["UP"], encounter: null, can_open: true };
@@ -97,7 +91,9 @@ const guard = { action: "GUARD", item_id: 4 };
 const swap = { action: "SWAP", item_id: 11, hand_id: 5 };
 const end = { action: "END_TURN" };
 const potion = { action: "USE", item_id: 3 };
-const claim = { action: "CLAIM", item_id: 8 };
+const reward = { ...chest, hero: { ...hero, loot: { id: 8 } } };
+const take = { action: "TAKE", item_id: 8, discard_ids: [3, 11] };
+const leave = { action: "LEAVE", item_id: 8 };
 const buy = { action: "BUY", item_id: 0 };
 const sell = { action: "SELL", item_id: 2 };
 
@@ -109,9 +105,22 @@ test("сундук можно пропустить или открыть, в б�
     assert.equal(canPlay(chest, hit), false);
     assert.equal(canPlay(opened, open), false);
     assert.equal(canPlay(opened, { direction: "UP" }), false);
-    assert.equal(canPlay(opened, claim), false);
-    assert.equal(canPlay(chest, claim), true);
-    assert.equal(canPlay(chest, { ...claim, item_id: 88 }), false);
+});
+
+test("добычу можно забрать или оставить только сразу после победы", () => {
+    for (const command of [take, leave, { ...take, discard_ids: [] }]) {
+        assert.equal(canPlay(reward, command), true);
+        assert.equal(canPlay(chest, command), false);
+        assert.equal(canPlay(opened, command), false);
+        assert.equal(canPlay(reward, { ...command, item_id: 77 }), false);
+    }
+    for (const command of [{ direction: "UP" }, open, potion, buy, hit]) {
+        assert.equal(canPlay(reward, command), false);
+    }
+    for (const discard_ids of [undefined, [1, 1], [1, 2, 3], [0], [-4], [1.1]]) {
+        assert.equal(canPlay(reward, { ...take, discard_ids }), false);
+    }
+
 });
 
 test("без шагов доступны оружие в руке и зелье из кармана", () => {
@@ -159,7 +168,7 @@ test("у торговца проверяются предмет, монеты и
 test("на закрытой, пройденной и заблокированной карте доступны только результаты", () => {
     for (const end of [{ closed: true }, { finished_at: "today" }, { locked: true }]) {
         for (const [run, action] of [[chest, open], [chest, { direction: "UP" }], [opened, hit],
-            [opened, potion], [market, buy], [market, sell], [chest, claim]]) {
+            [opened, potion], [market, buy], [market, sell], [reward, take], [reward, leave]]) {
             assert.equal(canPlay({ ...run, ...end }, action), false);
         }
     }
@@ -168,7 +177,7 @@ test("на закрытой, пройденной и заблокированн�
 test("команды сохраняют нулевой ID, не отправляют цены и награды, не повторяются после 409", async t => {
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
-    const commands = [open, hit, potion, buy, sell, claim, swap, guard, end];
+    const commands = [open, hit, potion, buy, sell, take, leave, swap, guard, end];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "/api/game/12/action/");

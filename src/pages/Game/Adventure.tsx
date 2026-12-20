@@ -115,19 +115,24 @@ function Choices({ options, action, busy, act, remaining = 2 }: Controls & {
 }
 
 export function Player({ hero, battle, ...controls }: Controls & { hero: Hero; battle: Battle | null }) {
-    const fighting = !!battle;
     const full = hero.health >= hero.max_health;
+    if (!battle) {
+        if (full || !hero.potions.length) return null;
+        return <div className="game-player game-potions">
+            <Choices options={groupPotions(hero.potions)} action="USE" {...controls} />
+        </div>;
+    }
     return <section className="game-panel game-player">
-        {battle ? <div className="game-round" role="status">
+        <div className="game-round" role="status">
             <h3>{text.round} {battle.round} · {text.you}</h3>
             <strong>{text.points} {battle.remaining} / 2 <Speed speed={battle.remaining} /></strong>
-        </div> : <h3>{text.hero}</h3>}
+        </div>
         <Vitals hp={hero.health} max={hero.max_health} defense={hero.defense} coins={hero.coins} />
-        {battle && <span className="game-note">{battle.remaining === 1 ? text.quickOnly :
-            battle.monster_first ? text.monsterFirst : text.playerFirst}</span>}
-        {battle && <Choices remaining={battle.remaining} options={hero.weapons} action="ATTACK" {...controls} />}
-        {battle && <Choices remaining={battle.remaining} options={hero.shields} action="GUARD" {...controls} />}
-        {battle && hero.swaps.length > 0 && <>
+        <span className="game-note">{battle.remaining === 1 ? text.quickOnly :
+            battle.monster_first ? text.monsterFirst : text.playerFirst}</span>
+        <Choices remaining={battle.remaining} options={hero.weapons} action="ATTACK" {...controls} />
+        <Choices remaining={battle.remaining} options={hero.shields} action="GUARD" {...controls} />
+        {hero.swaps.length > 0 && <>
             <span className="game-note">{text.equip}</span>
             {hero.swaps.map(swap => <button key={swap.item_id + "-" + swap.hand_id}
                 className="maze-button game-choice" type="button" data-action="SWAP" disabled={controls.busy}
@@ -143,21 +148,11 @@ export function Player({ hero, battle, ...controls }: Controls & { hero: Hero; b
         </>}
         {hero.potions.length > 0 && <>
             <span className="game-note">{text.pockets}{full && <> · {text.fullHealth}</>}</span>
-            <Choices remaining={battle?.remaining} options={groupPotions(hero.potions)} action="USE" {...controls} busy={full || controls.busy} />
+            <Choices remaining={battle.remaining} options={groupPotions(hero.potions)} action="USE" {...controls} busy={full || controls.busy} />
         </>}
-        {!fighting && hero.pending.length > 0 && <div className="game-pending">
-            <h3><Icon name="treasure" /> {text.pending}</h3>
-            <p className="game-note">{text.pendingHint}</p>
-            {hero.pending.map(item => (
-                <button key={item.id} className="maze-button" type="button" disabled={controls.busy}
-                    onClick={() => controls.act({ action: "CLAIM", item_id: item.id })}>
-                    {text.claim} · {item.name}
-                </button>
-            ))}
-        </div>}
-        {battle?.remaining === 1 && <button className="maze-button maze-button--quiet" type="button"
+        {battle.remaining === 1 && <button className="maze-button maze-button--quiet" type="button"
             onClick={() => controls.act({ action: "END_TURN" })} disabled={controls.busy}>{text.endTurn}</button>}
-        <Link to="/backpack">{battle ? text.viewGear : text.changeGear}</Link>
+        <Link to="/backpack">{text.viewGear}</Link>
     </section>;
 }
 

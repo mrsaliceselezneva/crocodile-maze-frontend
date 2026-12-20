@@ -16,12 +16,12 @@ async function components(t) {
     return async path => (await vite.ssrLoadModule(path)).default;
 }
 
-test("экран ученика различает сундук, бой, результат, торговца и закрытую карту", async t => {
+test("экран ученика различает проход, сундук, бой, результат, торговца и закрытую карту", async t => {
     const component = await components(t);
     const Game = await component("/src/pages/Game/GamePage.tsx");
     const potion = { id: 100, name: "Зелье", speed: 1, value: 2, description: "Настой" };
     const hero = {
-        max_health: 10, health: 10, defense: 2, coins: 3, pending: [],
+        max_health: 10, health: 10, defense: 2, coins: 3, loot: null,
         potions: [potion, { ...potion, id: 101 }], weapons: [{ ...potion, id: 5, name: "Кинжал" }],
         shields: [{ ...potion, id: 8, name: "Щит" }],
         swaps: [{ item_id: 3, hand_id: 5, incoming: "Меч", outgoing: "Кинжал", to_bag: false }],
@@ -45,11 +45,25 @@ test("экран ученика различает сундук, бой, рез�
         client.clear();
         return html;
     }
+    for (const exits of [{ LEFT: "Влево", UP: "Вверх", DOWN: "Вниз" }, { RIGHT: "Вправо" }]) {
+        const passage = render({ cell: "EMPTY", steps: 4, position: 5, directions: Object.keys(exits) });
+        assert.doesNotMatch(passage, /Открытая часть карты|Открыто клеток|Твоя позиция|Твои показатели|Смахни/);
+        assert.doesNotMatch(passage, />\s*Проход\s*</);
+        const arrows = (passage.match(/<button\b[^>]*>/g) ?? [])
+            .filter(button => button.includes("data-direction=") && !button.includes("disabled"));
+        assert.equal(arrows.length, Object.keys(exits).length);
+        for (const [direction, label] of Object.entries(exits)) {
+            assert.ok(arrows.some(button => button.includes('data-direction="' + direction + '"')
+                && button.includes('aria-label="' + label + '"')), label);
+        }
+    }
     const chest = render({ can_open: true });
     assert.match(chest, /Открыть сундук/);
-    assert.doesNotMatch(chest, /Мимик|Клык/);
-    assert.match(chest, /Зелье ×2/);
-    assert.match(chest, /data-action="USE" disabled/);
+    assert.doesNotMatch(chest, /Мимик|Клык|>\s*Сундук\s*<|Твои показатели|Зелье ×2|data-action="USE"/);
+    const wounded = render({ cell: "EMPTY", hero: { ...hero, health: 5 } });
+    assert.match(wounded, /Зелье ×2/);
+    assert.match(wounded, /<button\b(?![^>]*disabled)[^>]*data-action="USE"/);
+    assert.doesNotMatch(wounded, /Твои показатели/);
     const combat = render({ ...battle, hero: { ...hero, health: 5 } });
     assert.match(combat, /Мимик/);
     assert.match(combat, /Клык/);
@@ -65,7 +79,7 @@ test("экран ученика различает сундук, бой, рез�
     assert.match(full, /data-action="USE" disabled/);
     assert.match(full, /data-action="ATTACK" disabled/);
     assert.match(full, /Осталось одно действие/);
-    assert.doesNotMatch(combat, /passage__arrows|Открыть сундук|Шаги закончились|data-action="USE" disabled/);
+    assert.doesNotMatch(combat, /data-direction=|Открыть сундук|Шаги закончились|data-action="USE" disabled/);
     assert.doesNotMatch(combat, /Радиус|сохраняет опыт/);
     const hunt = {
         encounter: { ...battle.encounter, kind: "MONSTER", intelligence: "SMART", radius: 8,
@@ -83,11 +97,10 @@ test("экран ученика различает сундук, бой, рез�
     assert.doesNotMatch(render({ ...hunt, battle: { ...hunt.battle, learned: false } }), /сохраняет опыт/);
     const victory = render({
         cell: "EMPTY", event: "VICTORY", log: ["Получено 7 мон."],
-        hero: { ...hero, pending: [{ id: 7, name: "Перстень" }] },
     });
     assert.match(victory, /Победа!/);
     assert.match(victory, /Получено 7 мон/);
-    assert.match(victory, /Забрать · Перстень/);
+    assert.doesNotMatch(victory, /Отложенные награды|Забрать позже/);
     assert.match(render({ cell: "CAMP", event: "CAMP", checkpoint: 0 }), /Костёр зажжён/);
     const death = render({ cell: "START", event: "DEATH", log: ["Возвращение на старт."] });
     assert.match(death, /Поражение/);

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import Dialog from "@/components/Controls/Dialog";
@@ -11,7 +12,7 @@ import { Enemy, Journal, Player } from "./Adventure";
 import Merchant from "./Merchant";
 import useRun from "./useRun";
 import Passage from "./Passage";
-import TravelLog from "./TravelLog";
+import Loot from "./Loot";
 import "./GamePage.css";
 
 type Open = (id?: number) => void;
@@ -66,14 +67,16 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     const run = query.data;
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
     if (!run) return <p role="status">{common.loading}</p>;
+    const controls = { act: play, busy };
+    if (run.hero.loot) return <Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
+        userId={userId} error={error} {...controls} />;
     const next = nextMaze(run, queue.results);
     const ended = !!run.finished_at || run.closed;
     const fighting = !!run.encounter && !ended;
-    const controls = { act: play, busy };
     const player = !ended && <Player hero={run.hero} battle={run.battle} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
 
-    return <div className="game-play">
+    return <div className="game-play" data-battle={fighting}>
         {warning && <Dialog title={text.busyTitle} onClose={dismiss} footer={<>
             <button type="button" className="maze-button" onClick={dismiss}>{text.stay}</button>
             <button type="button" className="maze-button maze-button--accent"
@@ -87,7 +90,6 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 <Enemy enemy={run.encounter} battle={run.battle} userId={userId} assignment={id} position={run.position} />
                 {player}
             </> : <>
-                {journal}
                 {!ended && run.can_open && <button className="maze-button maze-button--accent game-interact"
                     type="button" disabled={busy} onClick={() => play({ action: "OPEN" })}>
                     <Icon name="treasure" /> {text.open}
@@ -95,10 +97,12 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {!ended && run.shop && run.cell === "MERCHANT" && <Merchant shop={run.shop} userId={userId} assignment={id}
                     coins={run.hero.coins} log={run.log} error={error} {...controls} />}
                 <Passage run={run} busy={busy} onMove={direction => play({ direction })} />
+                {player}
+                {journal}
             </>}
         </div>
-        <aside>
-            {fighting ? journal : player}
+        {(ended || run.winner || (fighting && run.log.length > 0)) && <aside>
+            {fighting && journal}
             {ended && <section className="game-panel game-result" role="status">
                 <h2><Icon name="finish" /> {run.finished_at ? text.completed : text.late}</h2>
                 <Result maze={run} />
@@ -107,14 +111,13 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 </button> : <button className="maze-button" onClick={() => open()}>{text.back}</button>}
             </section>}
             {!ended && <Result maze={run} />}
-            <TravelLog run={run} />
-        </aside>
+        </aside>}
     </div>;
 }
 
 export default function GamePage({ userId }: { userId: number }) {
     const [params, setParams] = useSearchParams();
-    const id = Number(params.get("run"));
+    const requested = Number(params.get("run"));
     const client = useQueryClient();
     const api = gameApi(client, userId);
     const list = useQuery({
@@ -122,13 +125,17 @@ export default function GamePage({ userId }: { userId: number }) {
         queryFn: ({ signal }) => api.queue(signal),
     });
     const queue = list.data;
+    const id = queue?.loot_assignment_id ?? requested;
+    useEffect(() => {
+        if (id !== requested && id > 0) setParams({ run: String(id) }, { replace: true });
+    }, [id, requested, setParams]);
     const current = queue?.results.find(row => row.id === id);
     const open: Open = value => {
         setParams(value ? { run: String(value) } : {});
         window.scrollTo({ top: 0 });
     };
     return <div className="game-page">
-        {id > 0 && <div className="game-tools">
+        {id > 0 && !queue?.loot_assignment_id && <div className="game-tools">
             <button type="button" className="maze-button" onClick={() => open()} aria-label={text.back}>
                 <Icon name="back" /><span>{mazes.back}</span>
             </button>

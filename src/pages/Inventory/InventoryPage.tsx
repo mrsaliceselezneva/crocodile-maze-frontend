@@ -58,7 +58,7 @@ function Piece({ entry, label, userId, ...controls }: PieceProps) {
 }
 
 export default function InventoryPage({ userId }: { userId: number }) {
-    const { selected, inspect, move, entries, inBattle, query, error, busy, announcement } = useInventory(userId);
+    const { selected, inspect, move, discard, entries, inBattle, query, error, busy, announcement } = useInventory(userId);
     const [drag, setDrag] = useState<Entry>();
     const [over, setOver] = useState<Slot>();
 
@@ -160,8 +160,9 @@ export default function InventoryPage({ userId }: { userId: number }) {
                 </Section>
                 <Section title={text.equipment}>{equipment.map(gear)}</Section>
             </>}
-            {selected && <MoveDialog userId={userId} entry={selected} entries={entries} busy={busy}
-                inBattle={inBattle} error={error} close={() => inspect()} move={move} />}
+            {selected && <MoveDialog key={selected.id + "-" + inBattle} userId={userId} entry={selected}
+                entries={entries} busy={busy} inBattle={inBattle} error={error} close={() => inspect()}
+                move={move} onDiscard={discard} />}
         </div>
     );
 }

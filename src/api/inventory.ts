@@ -6,7 +6,7 @@ import { fits, occupants, slots, type Entry } from "../pages/Inventory/slots.ts"
 import { authorizedRequest, validationMessages } from "./auth.ts";
 import { userImage } from "./userImage.ts";
 
-export type Move = Pick<Entry, "id" | "slot">;
+export type InventoryCommand = { id: number; slot: Entry["slot"]; discard?: false } | { id: number; discard: true };
 
 type Inventory = { items: Entry[]; in_battle?: boolean };
 
@@ -34,20 +34,22 @@ function readInventory(data: Inventory): Inventory {
     return data;
 }
 
-export function inventoryRequest(client: QueryClient, userId: number, move?: Move, signal?: AbortSignal) {
+export function inventoryRequest(client: QueryClient, userId: number, command?: InventoryCommand, signal?: AbortSignal) {
     return withUserAccess(client, userId, async access => {
-        const response = await authorizedRequest(move ? "move" : "", access, {
+        const discard = command?.discard === true;
+        const response = await authorizedRequest(discard ? "discard" : command ? "move" : "", access, {
             scope: "inventory", signal, allowMissing: true,
-            ...(move && {
+            ...(command && {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ id: move.id, slot: move.slot }),
+                body: JSON.stringify(command.discard ? { id: command.id } : { id: command.id, slot: command.slot }),
             }),
         });
         const data = await response.json().catch(() => null);
         signal?.throwIfAborted();
         if (!response.ok) {
-            const message = validationMessages(data?.detail)[0] || validationMessages(data?.slot)[0];
-            throw new Error(message || (move ? text.moveError : text.loadError));
+            const message = validationMessages(data?.detail)[0] || validationMessages(data?.slot)[0]
+                || validationMessages(data?.id)[0];
+            throw new Error(message || (discard ? text.discardError : command ? text.moveError : text.loadError));
         }
         return readInventory(data);
     });
