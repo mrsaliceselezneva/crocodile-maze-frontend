@@ -2,26 +2,17 @@
     container: users / inline-size;
 }
 
-.users-filters, .users-order, .users-actions {
+.users-filters, .users-actions {
     display: flex;
-    gap: 10px;
     align-items: center;
 }
 
+.users-filters {
+    gap: 10px;
+}
+
 .users-filters > .ant-select {
-    width: 172px;
-}
-
-.users-order .ant-select {
-    width: 138px;
-}
-
-.users-order {
-    gap: 6px;
-}
-
-.users-filters .ant-btn-primary {
-    margin-left: auto;
+    width: 194px;
 }
 
 .users-filters :is(.ant-btn, .ant-select) {
@@ -29,22 +20,71 @@
     min-width: 0;
 }
 
-.users-reset {
-    justify-self: start;
-    height: auto;
-    padding: 0;
+.users-filters .ant-btn-icon-only {
+    width: 42px;
+}
+
+.users-filters .ant-btn-primary {
+    margin-left: auto;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: 0 2px 0 #50241d;
+}
+
+.admin-users .users-filters .ant-btn.ant-btn-primary:enabled:hover {
+    background: var(--color-primary-hover);
+    color: var(--color-on-primary);
+}
+
+.admin-users .users-filters .ant-btn.ant-btn-primary:enabled:active {
+    background: var(--color-primary-active);
 }
 
 .requests .users-table tr > :last-child {
     width: 116px;
 }
 
-.users-table tr > :nth-child(3) {
-    width: 178px;
+.users-table tr > :nth-child(4) {
+    width: 184px;
 }
 
-.users-table tr > :nth-child(4) {
-    width: 190px;
+.users-table thead th:has(button) {
+    padding-block: 0;
+}
+
+.users-sort {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    width: 100%;
+    min-height: 48px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.users-sort > span {
+    display: grid;
+    font-size: 10px;
+    color: #818d81;
+}
+
+.users-sort .anticon + .anticon {
+    margin-top: -2px;
+}
+
+.users-sort:is(:hover, :focus-visible),
+th[aria-sort] .users-sort,
+th[aria-sort="ascending"] .users-sort .anticon-caret-up,
+th[aria-sort="descending"] .users-sort .anticon-caret-down {
+    color: var(--color-accent-text);
+}
+
+.users-surname {
+    font-weight: 700;
 }
 
 .users-table .requests__handle small {
@@ -53,7 +93,6 @@
 }
 
 .users-actions {
-    gap: 0;
     justify-content: flex-end;
     color: var(--secondary);
 }
@@ -64,27 +103,6 @@
 
 .users-actions .ant-btn:last-child {
     font-size: 22px;
-}
-
-.users-status {
-    display: inline-block;
-    padding: 4px 9px;
-    border-radius: 8px;
-    white-space: nowrap;
-    font-size: 13px;
-    font-weight: 650;
-    color: var(--color-accent-text);
-    background: #b9d68f14;
-}
-
-.users-status[data-status="PENDING"] {
-    color: #e9c47d;
-    background: #e9c47d18;
-}
-
-.users-status:is([data-status="BLOCKED"], [data-status="REJECTED"]) {
-    color: #ffa08a;
-    background: #e45b3d1a;
 }
 
 .user-dialog {
@@ -130,67 +148,90 @@
     color: var(--color-accent-text);
 }
 
-@container users (max-width: 860px) {
-    .users-filters {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+@container users (min-width: 681px) and (max-width: 860px) {
+    .users-table :is(th, td) {
+        padding-inline: 10px;
+        font-size: 14px;
     }
 
-    .users-filters > .ant-select, .users-order .ant-select {
-        width: 100%;
+    .users-table tr > :nth-child(4) {
+        width: 144px;
     }
 
-    .users-order .ant-btn {
-        flex: none;
+    .requests .users-table tr > :last-child {
+        width: 100px;
     }
+}
 
+@container users (max-width: 680px) {
     .users-table, .users-table tbody {
         display: block;
     }
 
     .users-table thead {
+        display: block;
+        position: static;
+        clip-path: none;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        border-bottom: 1px solid var(--rim);
+    }
+
+    .users-table thead tr {
+        display: flex;
+        justify-content: space-around;
+        padding-inline: 8px;
+    }
+
+    .users-table thead th:last-child {
         display: none;
     }
 
-    .users-table tbody tr {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        position: relative;
-        padding: 14px 16px;
-        align-items: center;
-        gap: 5px;
-    }
-
-    .users-table tbody tr + tr {
-        border-top: 1px solid var(--rim);
-    }
-
-    .requests .users-table tbody tr > :is(td, th) {
+    .requests .users-table tr > :is(td, th) {
         width: auto;
         padding: 0;
         border: 0;
         font-size: 14px;
     }
 
-    .users-table .requests__student {
-        position: relative;
-        padding-left: calc(var(--avatar) + 12px);
+    .users-sort {
+        gap: 4px;
+        min-height: 44px;
+        padding-inline: 4px;
     }
 
-    .users-table tbody th, .users-table tbody .requests__handle {
-        grid-column: 1 / -1;
-        margin-right: 72px;
+    .users-table tbody tr {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 4px;
+        padding: 14px 86px 14px calc(var(--avatar) + 28px);
+    }
+
+    .users-table tbody tr + tr {
+        border-top: 1px solid var(--rim);
+    }
+
+    .users-table .requests__student {
+        position: static;
+        padding-left: 0;
     }
 
     .users-table .requests__student .dice-avatar {
         position: absolute;
-        top: 0;
-        left: 0;
+        top: 16px;
+        left: 16px;
     }
 
-    .users-table tbody .requests__handle {
-        margin-left: calc(var(--avatar) + 12px);
-        margin-bottom: 10px;
+    .users-table tbody td.requests__handle {
+        margin: 0;
+        width: 100%;
+    }
+
+    .users-table tbody tr > :nth-child(4) {
+        flex-basis: 100%;
+        color: var(--secondary);
     }
 
     .users-table tbody tr > :last-child {
@@ -198,19 +239,34 @@
         top: 14px;
         right: 8px;
     }
-
-    .users-table tbody tr > :nth-child(4) {
-        text-align: right;
-    }
 }
 
 @container users (max-width: 470px) {
-    .users-filters .ant-btn-primary, .users-order {
-        grid-column: 1 / -1;
+    .users-filters {
+        flex-wrap: wrap;
+    }
+
+    .users-filters > .ant-select {
+        flex: 1;
+    }
+
+    .users-filters .ant-btn-primary {
         width: 100%;
     }
 
     .requests__pages {
         gap: 10px;
+    }
+}
+
+@container users (max-width: 340px) {
+    .users-table thead tr {
+        padding-inline: 3px;
+    }
+
+    .users-table thead .users-sort {
+        gap: 2px;
+        padding-inline: 2px;
+        font-size: 13px;
     }
 }

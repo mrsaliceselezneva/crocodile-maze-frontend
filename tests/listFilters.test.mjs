@@ -6,14 +6,35 @@ import { listParams } from "../src/pages/Admin/items/model.ts";
 
 test("фильтры пользователей, сортировка, размер и номер страницы переживают переход по ссылке", () => {
     const filter = {
-        role: "STUDENT", status: "BLOCKED", search: "Вася & +fox", page: 2, size: 25,
+        role: "STUDENT", search: "Вася & +fox", page: 2, size: 25,
         order: "last_name", descending: true,
     };
     const restored = readUserFilter(new URLSearchParams(listUrl(filter).toString()));
     assert.deepEqual(restored, filter);
     assert.deepEqual(Object.fromEntries(userParams(restored)), {
-        role: "STUDENT", is_active: "false", search: filter.search, page: "2", page_size: "25", ordering: "-last_name",
+        role: "STUDENT", search: filter.search, page: "2", page_size: "25", ordering: "-last_name",
     });
+});
+
+test("ссылки на сортировку по заголовкам меняют порядок на сервере", () => {
+    for (const column of ["first_name", "last_name", "username", "role"]) {
+        for (const direction of ["", "-"]) {
+            const sort = direction + column;
+            const filter = readUserFilter(new URLSearchParams({ sort }));
+            assert.equal(listUrl(filter).get("sort"), sort);
+            assert.equal(userParams(filter).get("ordering"), sort);
+        }
+    }
+});
+
+test("старые ссылки со статусом сохраняют роль и не фильтруют по активности", () => {
+    for (const status of ["ACTIVE", "BLOCKED"]) {
+        const filter = readUserFilter(new URLSearchParams({ status, sort: "-status", role: "GUEST" }));
+        assert.equal(listUrl(filter).toString(), "role=GUEST");
+        assert.deepEqual(Object.fromEntries(userParams(filter)), {
+            page: "1", page_size: "10", role: "GUEST", ordering: "-id",
+        });
+    }
 });
 
 test("у каждой вкладки учеников есть ссылка с собственным поиском", () => {

@@ -166,8 +166,8 @@
 }
 
 .requests__table .requests__reject:is(:hover, :focus-visible) {
-    background: #e45b3d20;
-    color: #ff9a81;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
 }
 
 .requests__confirm {
@@ -178,17 +178,6 @@
 .requests__confirm .ant-btn {
     min-height: 36px;
     padding-inline: 14px;
-    font-size: 14px;
-}
-
-.requests__rejected {
-    display: inline-block;
-    white-space: nowrap;
-    padding: 5px 12px;
-    border-radius: 8px;
-    color: #ffa08a;
-    background: #e45b3d1a;
-    font-weight: 650;
     font-size: 14px;
 }
 
@@ -208,17 +197,6 @@
 .requests__notice .codeforces-handle {
     color: inherit;
     text-decoration-color: currentColor;
-}
-
-.requests__table .requests__accept:not(:disabled),
-:is(.requests__confirm--approve, .requests__confirm--accept) .ant-btn-primary:not(:disabled) {
-    background: var(--color-accent-text);
-    color: var(--color-on-accent);
-}
-
-.requests__table .requests__accept:not(:disabled):hover,
-:is(.requests__confirm--approve, .requests__confirm--accept) .ant-btn-primary:not(:disabled):hover {
-    background: #cae7a1;
 }
 
 .requests__empty {

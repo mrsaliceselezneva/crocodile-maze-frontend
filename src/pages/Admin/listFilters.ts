@@ -18,12 +18,10 @@ function readPage(params: URLSearchParams, maxLength: number) {
 export function readUserFilter(params: URLSearchParams): UserFilter {
     const sort = params.get("sort") ?? "";
     const order = choice(adminUsers.columns, sort.replace(/^-/, ""));
-    const status = params.get("status");
     const size = Number(params.get("size"));
     return {
         ...readPage(params, 301),
         role: choice(adminUsers.roles, params.get("role")),
-        status: status === "ACTIVE" || status === "BLOCKED" ? status : undefined,
         order: order ?? initialFilter.order,
         descending: order ? sort.startsWith("-") : initialFilter.descending,
         size: [10, 25, 50].includes(size) ? size : initialFilter.size,
@@ -55,7 +53,6 @@ export function listUrl(filter: ItemFilter | UserFilter | RegistrationFilter) {
         if (filter.status !== "APPROVED") params.set("tab", filter.status.toLowerCase());
     } else if ("order" in filter) {
         if (filter.role) params.set("role", filter.role);
-        if (filter.status) params.set("status", filter.status);
         if (filter.order !== initialFilter.order || filter.descending !== initialFilter.descending) {
             params.set("sort", (filter.descending ? "-" : "") + filter.order);
         }

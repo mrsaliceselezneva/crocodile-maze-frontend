@@ -33,7 +33,7 @@ export default function RequestActions({ row, decision }: Props) {
                 onConfirm={() => {
                     if (!unavailable && !decision.isPending) decision.mutate({ id, username, action });
                 }}
-                classNames={{ root: `requests__confirm requests__confirm--${action}` }}
+                classNames={{ root: "requests__confirm" }}
             >
                 <Button
                     type={reject ? "text" : "primary"}
@@ -52,12 +52,7 @@ export default function RequestActions({ row, decision }: Props) {
 
     return (
         <div className="requests__actions">
-            {row.registration_status === "REJECTED" ? (
-                <>
-                    <span className="requests__rejected">{account.request.rejected}</span>
-                    {actionButton("accept")}
-                </>
-            ) : (
+            {row.registration_status === "REJECTED" ? actionButton("accept") : (
                 <>
                     {actionButton("approve")}
                     {actionButton("reject")}

@@ -18,12 +18,20 @@ export function useAdminList<F extends UserFilter | ItemFilter, Row>(
     const search = filter.search;
     const searching = useSearchDelay(enabled ? search.trim() : "");
 
-    const key = [`admin-${resource}`, userId];
+    const key = [`admin-${resource}`, userId] as const;
     const query = useQuery({
-        queryKey: [...key, filter],
+        queryKey: [...key, filter] as const,
         queryFn: async ({ signal }) => {
             const page = await adminRequest<AdminPage<Row>>(client, userId, resource, { query: params(filter), signal });
             return { count: page.count, results: page.results.map(readRow) };
+        },
+        placeholderData: (data, previous) => {
+            if (!enabled || !previous || !("order" in filter)) return;
+            const [, owner, last] = previous.queryKey;
+            if (owner === userId && "order" in last && last.role === filter.role && last.search === search
+                && last.size === filter.size && (last.order !== filter.order || last.descending !== filter.descending)) {
+                return data;
+            }
         },
         enabled: enabled && !searching,
         retry: false,

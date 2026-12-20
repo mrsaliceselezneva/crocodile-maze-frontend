@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
-    ArrowDownOutlined, ArrowUpOutlined, LeftOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SearchOutlined,
+    ClearOutlined, LeftOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SearchOutlined,
 } from "@ant-design/icons";
-import { App, Button, Input, Select } from "antd";
+import { App, Button, Input, Select, Tooltip } from "antd";
 import type { User } from "@/api/auth";
 import { account, common, adminUsers as text } from "@/i18n";
 import StudentTabs from "../../AccountPage/StudentTabs";
@@ -17,8 +17,6 @@ import { initialFilter, readAdminUser, userParams, type UserDialogState } from "
 import "./UsersPage.css";
 
 const roles = optionsFor(text.roles);
-const statuses = optionsFor({ ACTIVE: text.statuses.ACTIVE, BLOCKED: text.statuses.BLOCKED });
-const columns = optionsFor(text.columns);
 const labels = account.requests;
 type Props = { user: User; requests: ReturnType<typeof useRegistrationRequests> };
 
@@ -34,8 +32,8 @@ export default function UsersPage({ user, requests }: Props) {
     const { page, search } = users ? filter : requests.filter;
     const data = list.query.data;
     const pages = users ? Math.ceil((data?.count ?? 0) / filter.size) : requests.pages;
-    const filtered = !!(search || filter.role || filter.status);
-    const reverse = filter.descending ? text.ascending : text.descending;
+    const filtered = !!(search || filter.role);
+    const canReset = filtered || filter.order !== initialFilter.order || filter.descending !== initialFilter.descending;
 
     function changePage(next: number) {
         if (users) list.changePage(next, filter.size);
@@ -59,27 +57,20 @@ export default function UsersPage({ user, requests }: Props) {
                 <Button aria-label={labels.refresh} title={labels.refresh} icon={<ReloadOutlined />}
                     disabled={query.isFetching || decision.isPending || searching} onClick={() => void query.refetch()} />
             </div>
-            <div id="students-panel" className="requests__panel" role="tabpanel" aria-labelledby={`students-${tab}`}>
+            <div id="students-panel" className="requests__panel" role="tabpanel" aria-busy={query.isFetching} aria-labelledby={`students-${tab}`}>
                 {users && (
                     <div className="users-filters" role="group" aria-label={text.toolbar}>
                         <Select allowClear aria-label={text.columns.role} placeholder={text.allRoles}
                             value={filter.role} options={roles} onChange={role => update({ role })} />
-                        <Select allowClear aria-label={text.columns.status} placeholder={text.allStatuses}
-                            value={filter.status} options={statuses} onChange={status => update({ status })} />
-                        <div className="users-order">
-                            <Select aria-label={text.sort} value={filter.order} options={columns}
-                                onChange={order => update({ order, descending: false })} />
-                            <Button icon={filter.descending ? <ArrowDownOutlined /> : <ArrowUpOutlined />}
-                                title={reverse} aria-label={reverse}
-                                onClick={() => update({ descending: !filter.descending })} />
-                        </div>
+                        {canReset && (
+                            <Tooltip title={text.reset}>
+                                <Button icon={<ClearOutlined />} aria-label={text.reset} onClick={reset} />
+                            </Tooltip>
+                        )}
                         <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={() => open({ action: "create" })}>
                             {text.action.create}
                         </Button>
                     </div>
-                )}
-                {users && (filtered || filter.order !== initialFilter.order || !filter.descending) && (
-                    <Button className="users-reset" type="link" onClick={reset}>{text.reset}</Button>
                 )}
                 {query.error && !searching && (
                     <p className="requests__error" role="alert">
@@ -92,7 +83,11 @@ export default function UsersPage({ user, requests }: Props) {
                 {!searching && users && data && (data.count === 0 ? (
                     <p className="requests__empty" role="status">{filtered ? text.noMatches : text.noUsers}</p>
                 ) : (
-                    <UsersTable rows={data.results} adminId={user.id} onOpen={open} />
+                    <UsersTable
+                        rows={data.results} adminId={user.id} onOpen={open}
+                        order={filter.order} descending={filter.descending}
+                        onSort={order => update({ order, descending: filter.order === order && !filter.descending })}
+                    />
                 ))}
                 {!searching && (pages > 1 || (users && data && data.count > 10)) && (
                     <nav className="requests__pages" aria-label={labels.pagination}>

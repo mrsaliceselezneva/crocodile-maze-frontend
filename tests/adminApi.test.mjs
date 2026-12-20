@@ -62,17 +62,17 @@ test("административная операция повторяется �
     t.after(() => { delete globalThis.document; });
     const { client, calls } = api(t, new Response(null, { status: 401 }), Response.json({ access: "second" }),
         Response.json(user), new Response(null, { status: 204 }));
-    await adminRequest(client, 8, "users/2/block", { method: "POST" });
-    assert.deepEqual(calls.map(c => c.url), ["/api/admin/users/2/block/", "/api/auth/refresh/",
-        "/api/auth/me/", "/api/admin/users/2/block/"]);
+    await adminRequest(client, 8, "users/2/return-to-guest", { method: "POST" });
+    assert.deepEqual(calls.map(c => c.url), ["/api/admin/users/2/return-to-guest/", "/api/auth/refresh/",
+        "/api/auth/me/", "/api/admin/users/2/return-to-guest/"]);
     assert.equal(calls[3].headers.Authorization, "Bearer second");
 });
 
 test("после отзыва прав запрос не повторяется, новые обращения блокируются", async t => {
     const { client, calls } = api(t, Response.json({ detail: "Отказано" }, { status: 403 }),
         Response.json({ ...user, role: "STUDENT" }));
-    await assert.rejects(adminRequest(client, 8, "users/2/unblock", { method: "POST" }), AccessDeniedError);
+    await assert.rejects(adminRequest(client, 8, "users/2/approve", { method: "POST" }), AccessDeniedError);
     await assert.rejects(adminRequest(client, 8, "users"), SessionExpiredError);
     await assert.rejects(adminImage(client, 8, "items/2/image"), SessionExpiredError);
-    assert.deepEqual(calls.map(c => c.url), ["/api/admin/users/2/unblock/", "/api/auth/me/"]);
+    assert.deepEqual(calls.map(c => c.url), ["/api/admin/users/2/approve/", "/api/auth/me/"]);
 });

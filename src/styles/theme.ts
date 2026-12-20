@@ -1,7 +1,7 @@
 import { theme, type ThemeConfig } from "antd";
 
 const styles = getComputedStyle(document.documentElement);
-const color = (name: string) => styles.getPropertyValue(`--color-${name}`).trim();
+export const color = (name: string) => styles.getPropertyValue(`--color-${name}`).trim();
 
 export const appTheme: ThemeConfig = {
     algorithm: theme.darkAlgorithm,

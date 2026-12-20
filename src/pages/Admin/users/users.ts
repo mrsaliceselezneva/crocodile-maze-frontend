@@ -5,13 +5,11 @@ import { adminUsers as text } from "../../../i18n/index.ts";
 export type AdminUser = User & {
     first_name: string;
     last_name: string;
-    is_active: boolean;
 };
 export type SortColumn = keyof typeof text.columns;
 export type UserFilter = {
     search: string;
     role?: User["role"];
-    status?: "ACTIVE" | "BLOCKED";
     order: SortColumn;
     descending: boolean;
     page: number;
@@ -24,32 +22,26 @@ export type UserDialogState = { action: "create"; row?: never } | {
     row: AdminUser;
 };
 
-export function userParams({ search, role, status, order, descending, page, size }: UserFilter) {
-    const column = order === "status" ? "is_active" : order;
+export function userParams({ search, role, order, descending, page, size }: UserFilter) {
     const params = new URLSearchParams({
         page: String(page),
         page_size: String(size),
-        ordering: descending ? `-${column}` : column,
+        ordering: descending ? `-${order}` : order,
     });
     const term = search.trim().replace(/^@+/, "");
     if (term) params.set("search", term);
     if (role) params.set("role", role);
-    if (status) params.set("is_active", String(status === "ACTIVE"));
     return params;
 }
 
 export function readAdminUser(row: AdminUser): AdminUser {
     if (!row || !Number.isSafeInteger(row.id) || row.id < 1 || typeof row.username !== "string"
         || !row.username.trim() || typeof row.first_name !== "string" || typeof row.last_name !== "string"
-        || typeof row.is_active !== "boolean" || !Object.keys(text.roles).includes(row.role)
+        || !Object.keys(text.roles).includes(row.role)
         || (row.registration_status != null && (row.role !== "GUEST"
             || !["PENDING", "REJECTED"].includes(row.registration_status)))) throw new Error(text.invalidResponse);
-    const { id, username, first_name, last_name, role, registration_status, is_active, avatar } = row;
-    return { id, username, first_name, last_name, role, registration_status, is_active, avatar: isAvatar(avatar) ? avatar : null };
-}
-
-export function userStatus(row: AdminUser) {
-    return row.is_active ? row.registration_status ?? "ACTIVE" : "BLOCKED";
+    const { id, username, first_name, last_name, role, registration_status, avatar } = row;
+    return { id, username, first_name, last_name, role, registration_status, avatar: isAvatar(avatar) ? avatar : null };
 }
 
 export function rowActions(row: AdminUser, adminId: number) {
@@ -60,6 +52,5 @@ export function rowActions(row: AdminUser, adminId: number) {
         if (row.registration_status === "REJECTED") actions.push("accept");
     }
     actions.push("password");
-    if (row.id !== adminId) actions.push(row.is_active ? "block" : "unblock");
     return actions;
 }

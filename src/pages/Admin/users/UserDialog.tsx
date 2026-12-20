@@ -127,7 +127,6 @@ export default function UserDialog({ adminId, dialog: { action, row }, onClose, 
                 </div>
             )}
             {(confirming || action === "create") && <p>{consequence}</p>}
-            {nextRole && row && !row.is_active && <p>{text.staysBlocked}</p>}
             <Form<Values>
                 name="admin-user" layout="vertical" form={form}
                 hidden={confirming}

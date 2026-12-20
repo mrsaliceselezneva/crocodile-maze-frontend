@@ -1,14 +1,14 @@
 import {
-    CheckOutlined, EditOutlined, EllipsisOutlined,
-    KeyOutlined, LockOutlined, SwapOutlined, UnlockOutlined,
+    CaretDownOutlined, CaretUpOutlined, CheckOutlined, EditOutlined, EllipsisOutlined, KeyOutlined, SwapOutlined,
 } from "@ant-design/icons";
 import { Button, Dropdown, Tooltip } from "antd";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, adminUsers as text } from "@/i18n";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
-import { rowActions, userStatus, type AdminUser, type UserDialogState } from "./users";
+import { rowActions, type AdminUser, type SortColumn, type UserDialogState, type UserFilter } from "./users";
 
-type Props = {
+type Props = Pick<UserFilter, "order" | "descending"> & {
+    onSort: (column: SortColumn) => void;
     rows: AdminUser[];
     adminId: number;
     onOpen: (dialog: UserDialogState) => void;
@@ -17,8 +17,6 @@ type Props = {
 const icons = {
     role: <SwapOutlined aria-hidden="true" />,
     password: <KeyOutlined aria-hidden="true" />,
-    block: <LockOutlined aria-hidden="true" />,
-    unblock: <UnlockOutlined aria-hidden="true" />,
     approve: <CheckOutlined aria-hidden="true" />,
     accept: <CheckOutlined aria-hidden="true" />,
 };
@@ -28,7 +26,6 @@ function RowActions({ row, adminId, onOpen }: Pick<Props, "adminId" | "onOpen"> 
         key: action,
         icon: icons[action],
         label: text.action[action],
-        danger: action === "block",
         onClick: () => onOpen({ action, row }),
     }));
     return (
@@ -48,15 +45,25 @@ function RowActions({ row, adminId, onOpen }: Pick<Props, "adminId" | "onOpen"> 
     );
 }
 
-export default function UsersTable({ rows, adminId, onOpen }: Props) {
+const columns = ["first_name", "last_name", "username", "role"] as const;
+
+export default function UsersTable({ rows, adminId, onOpen, order, descending, onSort }: Props) {
     return (
         <table className="requests__table users-table" aria-label={text.title}>
             <thead>
                 <tr>
-                    <th scope="col">{account.requests.student}</th>
-                    <th scope="col">{account.profile.codeforces}</th>
-                    <th scope="col">{text.columns.role}</th>
-                    <th scope="col">{text.columns.status}</th>
+                    {columns.map(column => (
+                        <th key={column} scope="col"
+                            aria-sort={order === column ? (descending ? "descending" : "ascending") : undefined}>
+                            <button type="button" className="users-sort" onClick={() => onSort(column)}>
+                                {text.columns[column]}
+                                <span aria-hidden="true">
+                                    <CaretUpOutlined />
+                                    <CaretDownOutlined />
+                                </span>
+                            </button>
+                        </th>
+                    ))}
                     <th scope="col">{text.actions}</th>
                 </tr>
             </thead>
@@ -66,17 +73,15 @@ export default function UsersTable({ rows, adminId, onOpen }: Props) {
                         <th scope="row">
                             <div className="requests__student">
                                 <DiceAvatar avatar={row.avatar} />
-                                <span>{[row.first_name, row.last_name].filter(Boolean).join(" ") || account.requests.unnamed}</span>
+                                <span>{row.first_name || (!row.last_name && account.requests.unnamed)}</span>
                             </div>
                         </th>
+                        <td className="users-surname">{row.last_name}</td>
                         <td className="requests__handle">
                             <CodeforcesHandle username={row.username} />
                             {row.id === adminId && <small>{text.self}</small>}
                         </td>
                         <td>{text.roles[row.role]}</td>
-                        <td>
-                            <span className="users-status" data-status={userStatus(row)}>{text.statuses[userStatus(row)]}</span>
-                        </td>
                         <td><RowActions row={row} onOpen={onOpen} adminId={adminId} /></td>
                     </tr>
                 ))}
