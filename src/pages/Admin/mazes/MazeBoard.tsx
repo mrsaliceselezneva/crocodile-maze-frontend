@@ -77,11 +77,16 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
     const objects = useMemo(() => new Map(grid.objects.map(obj => [obj.index, obj])), [grid.objects]);
     const cell = objects.get(selected);
     const editable = !!onChange;
+    function selectCell(index: number) {
+        onSelect(index);
+        if (full && editable && objects.get(index)?.monster_id) setPanel(true);
+    }
+
     const { hover, setHover, handlers } = useBoardNavigation({
         field, grid, area, gutter, view, move,
         onPick: onChange && !pan ? hit => {
             if (hit.edge) onChange(toggleWall(grid, hit.edge));
-            else onSelect(hit.index);
+            else selectCell(hit.index);
         } : undefined,
     });
     const zoom = (factor: number) => {
@@ -135,7 +140,7 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
             return;
         }
         const index = selected + { Left: -1, Right: 1, Up: grid.width, Down: -grid.width }[side];
-        onSelect(index);
+        selectCell(index);
         const x = index % grid.width, y = screenRow(index, grid);
         if (x < view.left || x + 1 > view.left + view.cols || y < view.top || y + 1 > view.top + view.rows) {
             move({ x: x + .5, y: y + .5, scale: view.scale });

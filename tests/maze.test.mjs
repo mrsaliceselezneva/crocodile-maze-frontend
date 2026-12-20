@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mazes } from "../src/i18n/index.ts";
 import {
-    bindChests, coordinates, edgeAt, emptyMaze, mazeActions, readGrid, readMaze, readyError, saveRequest, setCell, toggleWall,
+    bindChests, coordinates, edgeAt, emptyMaze, mazeActions, monsterForCell, readGrid, readMaze, readyError, saveRequest,
+    setCell, toggleWall,
 } from "../src/pages/Admin/mazes/model.ts";
 import {
     edgeVelocity, hitTest, maxScale, panBy, sameTarget, screenRow, viewport, wheelPixels, zoomAt,
@@ -63,6 +64,32 @@ test("правка сгенерированной карты сохраняет 
         assert.deepEqual(body.walls, [2, 0, 0, 0, 0, 0]);
         assert.deepEqual(grid, original);
     }
+});
+
+test("карточка берёт характеристики выбранного вида по ID, в том числе при замене и отмене", () => {
+    const guard = { id: 8, name: "Страж", kind: "MONSTER", health: 9, defense: 0, coins: 3,
+        attacks: [{ effect: "DAMAGE", value: 4, speed: 2, description: "Укус" }] };
+    const other = { ...guard, id: 9, health: 20 };
+    const mimic = { ...guard, id: 10, kind: "MIMIC", drop_item_name: "Ключ", drop_chance: 35 };
+    const catalog = [other, mimic, guard];
+    const first = setCell(emptyMaze(3, 2), 1, "MONSTER", guard.id);
+    const changed = setCell(first, 1, "MONSTER", other.id);
+    const chest = setCell(changed, 1, "CHEST", mimic.id);
+    const selected = grid => monsterForCell(grid.objects.find(cell => cell.index === 1), catalog);
+    assert.equal(selected(first), guard);
+    assert.equal(selected(changed), other);
+    assert.equal(selected(chest), mimic);
+    assert.equal(selected(first), guard);
+    assert.equal(selected(setCell(chest, 1, "CAMP")), undefined);
+    assert.equal(selected(setCell(chest, 1, "EMPTY")), undefined);
+});
+
+test("старый сундук, удалённый или сменивший тип монстр не показывают чужие статы", () => {
+    const catalog = [{ id: 8, kind: "MONSTER" }, { id: 9, kind: "MIMIC" }];
+    assert.equal(monsterForCell({ type: "CHEST", index: 0 }, catalog), undefined);
+    assert.equal(monsterForCell({ type: "MONSTER", index: 0, monster_id: 7 }, catalog), undefined);
+    assert.equal(monsterForCell({ type: "CHEST", index: 1, monster_id: 8 }, catalog), undefined);
+    assert.equal(monsterForCell({ type: "MONSTER", index: 2, monster_id: 9 }, catalog), undefined);
 });
 
 test("сундук требует мимика, смена типа клетки сбрасывает предыдущую привязку", () => {

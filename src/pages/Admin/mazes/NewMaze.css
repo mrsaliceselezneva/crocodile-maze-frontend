@@ -122,6 +122,7 @@
 
 .new-maze__monsters h2 { display: flex; align-items: center; gap: 10px; }
 .new-maze__monsters h2 svg { color: var(--color-accent-text); }
+.new-maze__monster .monster-card { grid-column: 1 / -1; }
 .new-maze__add { justify-self: start; padding-inline: 5px; }
 .new-maze__monsters p:not(.maze-error) { color: var(--secondary); }
 .new-maze__object { justify-content: space-between; gap: 6px; }

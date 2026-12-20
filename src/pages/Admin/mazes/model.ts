@@ -1,4 +1,5 @@
 import { mazes as text } from "../../../i18n/index.ts";
+import type { Monster } from "../monsters/model.ts";
 
 export type MazeStatus = keyof typeof text.status;
 const editableActions = ["view", "edit", "copy", "remove"] as const;
@@ -144,6 +145,13 @@ export function setCell(grid: MazeGrid, index: number, type: CellType, monsterId
     const objects = grid.objects.filter(c => c.index !== index && !(unique && c.type === type));
     if (type !== "EMPTY") objects.push({ index, type });
     return { ...grid, objects };
+}
+
+// Пока карта открыта, шаблон могут превратить из обычного монстра в мимика и наоборот.
+export function monsterForCell(cell: MazeObject | undefined, catalog: Monster[]) {
+    if (!cell?.monster_id) return;
+    const kind = cell.type === "CHEST" ? "MIMIC" : "MONSTER";
+    return catalog.find(m => m.id === cell.monster_id && m.kind === kind);
 }
 
 export function unboundChest(cell: MazeObject) {

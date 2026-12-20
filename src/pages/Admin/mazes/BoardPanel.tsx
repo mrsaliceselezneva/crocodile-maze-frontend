@@ -3,8 +3,11 @@ import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { account, common, mazes as text } from "@/i18n";
+import MazeMonsterCard from "./MazeMonsterCard";
 import NoMimics from "./NoMimics";
-import { bindChests, coordinates, cellIcons, setCell, unboundChest, type CellType, type MazeGrid, type SavedMaze } from "./model";
+import {
+    bindChests, coordinates, cellIcons, monsterForCell, setCell, unboundChest, type CellType, type MazeGrid, type SavedMaze,
+} from "./model";
 import { cellColors } from "./palette";
 import { useMazeMonsters } from "./useMazeMonsters";
 import "./BoardPanel.css";
@@ -25,11 +28,11 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
     const current = cell?.type ?? "EMPTY";
     const monsters = useMazeMonsters(userId);
     const [picker, setPicker] = useState<"cell" | "unbound">();
-    const options = (monsters.data ?? []).filter(m => m.kind === "MONSTER")
+    const catalog = monsters.data ?? [];
+    const monster = monsterForCell(cell, catalog);
+    const options = catalog.filter(m => m.kind === "MONSTER")
         .map(m => ({ label: m.name, value: m.id, icon: <CellIcon type="MONSTER" /> }));
-    const missing = cell?.type === "MONSTER" && !options.some(o => o.value === cell.monster_id);
-    const mimics = (monsters.data ?? []).filter(m => m.kind === "MIMIC");
-    const mimic = cell?.type === "CHEST" ? mimics.find(m => m.id === cell.monster_id) : undefined;
+    const mimics = catalog.filter(m => m.kind === "MIMIC");
     const unbound = grid.objects.filter(unboundChest).length;
 
     function choose(type: CellType) {
@@ -59,22 +62,25 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
             </div>
             {monsters.error ? <p className="maze-error" role="alert">{monsters.error.message}
                 <button className="maze-button" type="button" onClick={() => void monsters.refetch()}>{common.retry}</button>
-            </p> : monsters.isPending ? null : cell?.type === "CHEST" ? (
-                <div className="board-mimic">
-                    {cell.monster_id && !mimic && <p className="maze-error" role="alert">{text.missingMimic}</p>}
-                    <button className="maze-button" type="button" aria-haspopup="dialog"
-                        aria-label={mimic ? text.mimic + " · " + mimic.name : text.chooseMimic} onClick={() => setPicker("cell")}>
-                        <CellIcon type="CHEST" />
-                        <span>{mimic?.name ?? text.chooseMimic}</span><Icon name="edit" />
-                    </button>
+            </p> : monsters.isPending ? null : cell?.type === "CHEST" || cell?.type === "MONSTER" ? (
+                <div className="board-encounter" aria-live="polite">
+                    {cell.type === "CHEST" ? <div className="board-mimic">
+                        {cell.monster_id && !monster && <p className="maze-error" role="alert">{text.missingMimic}</p>}
+                        <button className="maze-button" type="button" aria-haspopup="dialog"
+                            aria-label={monster ? text.mimic + " · " + monster.name : text.chooseMimic}
+                            onClick={() => setPicker("cell")}>
+                            <CellIcon type="CHEST" />
+                            <span>{monster?.name ?? text.chooseMimic}</span><Icon name="edit" />
+                        </button>
+                    </div> : <>
+                        {!monster && <p className="maze-error" role="alert">{text.missingMonster}</p>}
+                        <Select label={text.monsterType} value={cell.monster_id} disabled={!options.length}
+                            options={monster ? options : [{ label: text.monsterType, value: cell.monster_id }, ...options]}
+                            onChange={id => change(setCell(grid, selected, "MONSTER", id))} />
+                    </>}
+                    {monster && <MazeMonsterCard key={monster.id} userId={userId} monster={monster} />}
                 </div>
-            ) : !options.length ? <p>{text.noMonsters}</p>
-                : cell?.type === "MONSTER" && <>
-                    {missing && <p className="maze-error" role="alert">{text.missingMonster}</p>}
-                    <Select label={text.monsterType} value={cell.monster_id}
-                        options={missing ? [{ label: text.monsterType, value: cell.monster_id }, ...options] : options}
-                        onChange={id => change(setCell(grid, selected, "MONSTER", id))} />
-                </>}
+            ) : !options.length && <p>{text.noMonsters}</p>}
             {unbound > 0 && (
                 <div className="board-mimic board-mimic--legacy">
                     <span>{text.withoutMimic} · {unbound}</span>
@@ -96,11 +102,11 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
                                 onClick={() => void monsters.refetch()}><Icon name="refresh" />{text.refreshMonsters}</button>
                         </> : mimics.map(m => (
                             <button key={m.id} type="button" className="maze-button"
-                                aria-pressed={picker === "cell" && m.id === mimic?.id} onClick={() => placeMimic(m.id)}>
+                                aria-pressed={picker === "cell" && m.id === monster?.id} onClick={() => placeMimic(m.id)}>
                                 <CellIcon type="CHEST" />
                                 <span>{m.name}<small>{m.drop_item_available
                                     ? m.drop_item_name + " · " + m.drop_chance + "%" : text.dropUnavailable}</small></span>
-                                {picker === "cell" && m.id === mimic?.id && <Icon name="check" />}
+                                {picker === "cell" && m.id === monster?.id && <Icon name="check" />}
                             </button>
                         ))}
                 </Dialog>

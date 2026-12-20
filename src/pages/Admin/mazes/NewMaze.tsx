@@ -4,6 +4,7 @@ import { AdminApiError, adminRequest } from "@/api/admin";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { common, newMaze as text } from "@/i18n";
+import MazeMonsterCard from "./MazeMonsterCard";
 import NoMimics from "./NoMimics";
 import { emptyMaze, readGrid, type MazeGrid } from "./model";
 import { useMazeMonsters } from "./useMazeMonsters";
@@ -56,8 +57,8 @@ function MonsterCounts({ userId, kind, max, rows, onChange }: MonsterProps) {
     const mimic = kind === "MIMIC";
     const label = mimic ? text.mimicType : text.monsterType;
     const selected = new Set(rows.map(row => row.monster_id));
-    const options = (query.data ?? []).filter(option => option.kind === kind)
-        .map(({ id, name }) => ({ value: id, label: name }));
+    const catalog = (query.data ?? []).filter(monster => monster.kind === kind);
+    const options = catalog.map(({ id, name }) => ({ value: id, label: name }));
     const next = options.find(option => !selected.has(option.value));
 
     function update(index: number, patch: Partial<MonsterCount>) {
@@ -74,7 +75,8 @@ function MonsterCounts({ userId, kind, max, rows, onChange }: MonsterProps) {
                 </p> : !options.length && (mimic ? <NoMimics /> : <p>{text.emptyCatalog}</p>)}
             {rows.map(({ monster_id, count }, index) => {
                 const available = options.filter(option => option.value === monster_id || !selected.has(option.value));
-                const name = available.find(option => option.value === monster_id)?.label;
+                const monster = catalog.find(m => m.id === monster_id);
+                const name = monster?.name;
                 if (!name) available.unshift({ value: monster_id, label: text.missingType });
                 return (
                     <div className="new-maze__monster" key={index}>
@@ -87,6 +89,7 @@ function MonsterCounts({ userId, kind, max, rows, onChange }: MonsterProps) {
                             onClick={() => onChange(rows.filter((_, i) => index !== i))}>
                             <Icon name="trash" />
                         </button>
+                        {monster && <MazeMonsterCard key={monster.id} userId={userId} monster={monster} />}
                     </div>
                 );
             })}

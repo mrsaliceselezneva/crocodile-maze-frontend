@@ -41,3 +41,26 @@
 .monster-card__loot svg, .monster-card__loot b { color: var(--rarity); }
 .monster-card__loot b { margin-left: auto; }
 .monster-card footer { flex-wrap: wrap; align-items: center; }
+
+/* Рядом с выбором вида имя уже есть в списке. Под ним оставляем портрет и боевые параметры. */
+.monster-card--compact {
+    position: relative;
+    border-radius: 12px;
+    border-color: color-mix(in srgb, var(--rarity) 36%, transparent);
+    box-shadow: none;
+    background: #171d1c;
+}
+.monster-card--compact .item-card__art {
+    position: absolute;
+    inset: 9px auto auto 9px;
+    width: 48px;
+    height: 48px;
+    border-radius: 9px;
+    overflow: hidden;
+}
+.monster-card--compact .item-art { width: 42px; height: 42px; }
+.monster-card--compact .item-card__content { padding: 10px; }
+.monster-card--compact .item-card__meta,
+.monster-card--compact .monster-card__stats { padding-left: 57px; }
+.monster-card--compact .monster-card__stats { margin-top: 5px; gap: 3px 12px; font-size: 14px; }
+.monster-card--compact .item-card__content ul { margin-top: 11px; }

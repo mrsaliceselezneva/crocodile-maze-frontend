@@ -10,13 +10,14 @@ import "./MonsterCard.css";
 
 const stat = (value: number) => Number.isFinite(value) ? value : "—";
 
-type Props = { monster: GameMonster; image: string | null; footer?: ReactNode };
+type Props = { monster: GameMonster; image: string | null; footer?: ReactNode; compact?: boolean };
 
-export default function MonsterCard({ monster, image, footer }: Props) {
+export default function MonsterCard({ monster, image, footer, compact }: Props) {
     const { name, description, kind, intelligence, health, coins, defense, attacks } = monster;
     const mimic = kind === "MIMIC";
     return (
-        <article className="item-card monster-card" data-kind={kind}>
+        <article className={"item-card monster-card" + (compact ? " monster-card--compact" : "")}
+            data-kind={kind} aria-label={compact ? name : undefined}>
             <div className="item-card__art">
                 <MonsterArt image={image} kind={kind} intelligence={intelligence} />
             </div>
@@ -25,12 +26,15 @@ export default function MonsterCard({ monster, image, footer }: Props) {
                     <span><Intelligence value={behaviorOf(monster)} />{mimic ? text.kinds.MIMIC : text.intelligence[intelligence]}</span>
                     {mimic && <span>{text.intelligence.STATIC}</span>}
                 </div>
-                <h3>{name.trim() || text.untitled}</h3>
-                {description && <p>{description}</p>}
+                {!compact && <h3>{name.trim() || text.untitled}</h3>}
+                {!compact && description && <p>{description}</p>}
                 <div className="monster-card__stats">
-                    <span title={text.fields.health}><Icon name="heart" />{stat(health)}</span>
-                    <span title={text.fields.defense}><Icon name="shield" />{stat(defense)}</span>
-                    <span title={text.fields.coins}><Icon name="coin" />{stat(coins)}</span>
+                    <span title={text.fields.health} role="img" aria-label={text.fields.health + " " + stat(health)}>
+                        <Icon name="heart" />{stat(health)}</span>
+                    <span title={text.fields.defense} role="img" aria-label={text.fields.defense + " " + stat(defense)}>
+                        <Icon name="shield" />{stat(defense)}</span>
+                    <span title={text.fields.coins} role="img" aria-label={text.fields.coins + " " + stat(coins)}>
+                        <Icon name="coin" />{stat(coins)}</span>
                 </div>
                 <ul>
                     {attacks.map(({ effect, value, speed, description }, index) => {

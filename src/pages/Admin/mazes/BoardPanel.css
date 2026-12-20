@@ -12,10 +12,36 @@
 
 .board-side .maze-popup .board-symbol { margin-right: 7px; }
 
-.board-mimic, .maze-mimics .maze-dialog__body {
+.board-encounter, .board-mimic, .maze-mimics .maze-dialog__body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+}
+
+/* Выбор монстра не должен менять размер поля и сдвигать клетку под курсором. */
+.board-side:has(.board-cells) { gap: 12px; }
+.board-side:has(.board-encounter) .board-mini { grid-template-columns: auto 1fr; align-items: center; }
+.board-side:has(.board-encounter) .board-mini > div { max-height: 104px; }
+@media (min-width: 911px) {
+    .maze-board:not(.maze-board--full) .board-side:has(.board-cells) {
+        contain: size;
+        overflow-y: auto;
+    }
+}
+@media (min-width: 911px) and (max-height: 870px) {
+    .board-side:has(.board-cells) { padding: 12px; gap: 8px; }
+    .board-side .board-cells { gap: 5px; }
+    .board-side .board-cells .maze-button { min-height: 36px; }
+    .board-side:has(.board-cells) .board-mini { padding-top: 8px; }
+    .board-side:has(.board-encounter) .board-mini {
+        grid-template-rows: minmax(0, 1fr);
+        min-height: 58px;
+    }
+    .board-side:has(.board-encounter) .board-mini > div { max-height: 100%; }
+}
+@media (max-width: 910px) {
+    .board-side:has(.board-encounter) > h2 { order: -2; }
+    .board-encounter { order: -1; }
 }
 
 .board-mimic--legacy {
