@@ -13,7 +13,7 @@ const sword = {
     action_type: "FULL", size: "SMALL", damage: 2, defense: null, effects: [],
 };
 const staff = { ...sword, name: "Посох", size: "LARGE" };
-const potion = { ...sword, name: "Зелье", category: "CONSUMABLE", damage: null };
+const potion = { ...sword, name: "Зелье", category: "CONSUMABLE", action_type: "QUICK", damage: null };
 const armor = { ...staff, name: "Броня", category: "ARMOR", damage: null, defense: 2 };
 const vest = { ...armor, name: "Жилет", size: "SMALL" };
 const shield = { ...vest, name: "Щит", category: "SHIELD" };
@@ -159,6 +159,16 @@ test("клиент показывает ответ сервера при кон�
     await assert.rejects(inventoryRequest(client, 8, entry(1, "bag_1")), { message });
     for (const _ of bad) await assert.rejects(inventoryRequest(client, 8), { message: inventory.invalid });
     assert.deepEqual(await inventoryRequest(client, 8), { items: good });
+});
+
+test("зелья старого образца в рюкзаке и кармане занимают одно действие", async t => {
+    const legacy = { ...potion, action_type: "FULL" };
+    const old = [entry(1, "bag_1", { ...legacy, size: "LARGE" }), entry(2, "pocket_2", legacy)];
+    const { client } = api(t, Response.json({ items: old }));
+    const { items } = await inventoryRequest(client, 8);
+    assert.deepEqual(items.map(({ item }) => item.action_type), ["QUICK", "QUICK"]);
+    assert.deepEqual(items.map(({ item }) => item.size), ["LARGE", "SMALL"]);
+    client.clear();
 });
 
 test("добыча из старого каталога не мешает открывать рюкзак", async t => {

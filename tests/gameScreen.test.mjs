@@ -22,7 +22,9 @@ test("экран ученика различает проход, сундук, �
     const potion = { id: 100, name: "Зелье", speed: 1, value: 2, description: "Настой" };
     const hero = {
         max_health: 10, health: 10, defense: 2, coins: 3, loot: null,
-        potions: [potion, { ...potion, id: 101 }], weapons: [{ ...potion, id: 5, name: "Кинжал" }],
+        potions: [{ ...potion, slot: "pocket_1" }, { ...potion, id: 101, slot: "pocket_2" },
+            { ...potion, id: 102, slot: "bag_1", speed: 2 }],
+        weapons: [{ ...potion, id: 5, name: "Кинжал" }],
         shields: [{ ...potion, id: 8, name: "Щит" }],
         swaps: [{ item_id: 3, hand_id: 5, incoming: "Меч", outgoing: "Кинжал", to_bag: false }],
     };
@@ -61,10 +63,14 @@ test("экран ученика различает проход, сундук, �
     assert.match(chest, /Открыть сундук/);
     assert.doesNotMatch(chest, /Мимик|Клык|>\s*Сундук\s*<|Твои показатели|Зелье ×2|data-action="USE"/);
     const wounded = render({ cell: "EMPTY", hero: { ...hero, health: 5 } });
-    assert.match(wounded, /Зелье ×2/);
-    assert.match(wounded, /<button\b(?![^>]*disabled)[^>]*data-action="USE"/);
     assert.doesNotMatch(wounded, /Твои показатели/);
     const combat = render({ ...battle, hero: { ...hero, health: 5 } });
+    for (const html of [wounded, combat]) {
+        assert.match(html, /Зелье ×2/);
+        assert.match(html, /Из кармана · 1 действие/);
+        assert.match(html, /Из рюкзака · 1 действие/);
+        assert.equal(html.match(/<button\b(?![^>]*disabled)[^>]*data-action="USE"/g)?.length, 2);
+    }
     assert.match(combat, /Мимик/);
     assert.match(combat, /Клык/);
     assert.doesNotMatch(combat, /Удар рукой/);
@@ -74,9 +80,11 @@ test("экран ученика различает проход, сундук, �
     assert.match(combat, /Завершить ход/);
     assert.match(combat, /Раунд 3 · Твой ход/);
     assert.match(combat, /Действия 1 \/ 2/);
-    const full = render({ ...battle, hero: { ...hero, health: 5, potions: [{ ...potion, speed: 2 }],
+    const full = render({ ...battle, hero: { ...hero, health: 5, potions: [{ ...potion, speed: 2, slot: "bag_2" }],
         weapons: [...hero.weapons, { ...potion, name: "Лук", speed: 2 }] } });
-    assert.match(full, /data-action="USE" disabled/);
+    assert.match(full, /<button\b(?![^>]*disabled)[^>]*data-action="USE"/);
+    assert.match(full, /Из рюкзака · 1 действие/);
+    assert.match(render(battle), /data-action="USE" disabled/);
     assert.match(full, /data-action="ATTACK" disabled/);
     assert.match(full, /Осталось одно действие/);
     assert.doesNotMatch(combat, /data-direction=|Открыть сундук|Шаги закончились|data-action="USE" disabled/);
@@ -129,5 +137,26 @@ test("редактор и обе карточки показывают ради�
             assert.equal(card.includes("Радиус 11"), roaming);
             assert.equal(card.match(/class="monster-card__chance"[^>]*>50%/g)?.length, 2);
         }
+    }
+});
+
+test("на главной видны правила, только у админа есть публикация, а у ученика переход в игру", async t => {
+    const component = await components(t);
+    const Posts = await component("/src/pages/Posts/Posts.tsx");
+    const rules = { id: 1, title: "Правила лабиринта", body: "Добро пожаловать!\n\nЛечение\nОдно действие.",
+        author: null, is_rules: true, created_at: "2026-12-21T01:00:00Z" };
+    const message = { ...rules, id: 2, title: "Объявление", body: "<b>Привет</b>\nВторая строка", author: "owl", is_rules: false };
+    for (const role of ["ADMIN", "TEACHER", "STUDENT"]) {
+        const client = new QueryClient();
+        client.setQueryData(["posts", 9, 1], { count: 2, results: [message, rules] });
+        const html = renderToStaticMarkup(h(QueryClientProvider, { client },
+            h(MemoryRouter, null, h(Posts, { user: { id: 9, role } }))));
+        assert.match(html, /Правила лабиринта/);
+        assert.match(html, /Лечение/);
+        assert.match(html, /&lt;b&gt;Привет&lt;\/b&gt;/);
+        assert.ok(html.indexOf("Объявление") < html.indexOf("Правила лабиринта"));
+        assert.equal(html.includes("Новый пост"), role === "ADMIN");
+        assert.equal(html.includes('href="/game"'), role === "STUDENT");
+        client.clear();
     }
 });

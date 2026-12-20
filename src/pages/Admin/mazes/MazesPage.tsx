@@ -9,6 +9,7 @@ import { ToastProvider } from "@/components/Controls/Toast";
 import { useToast } from "@/components/Controls/useToast";
 import { account, common, mazes as text } from "@/i18n";
 import { CellPanel, Parameters } from "./BoardPanel";
+import GroupMaze from "./GroupMaze";
 import MazeBoard, { Tool } from "./MazeBoard";
 import MazeList, { MazeBadge } from "./MazeList";
 import NewMaze from "./NewMaze";
@@ -141,6 +142,10 @@ function MazeScreen(props: Props) {
     const [url, setUrl] = useSearchParams();
     const route = url.get("maze");
     const id = Number(route);
+    const groupId = Number(url.get("group"));
+    const assignmentId = Number(url.get("assignment"));
+    const fromGroup = Number.isSafeInteger(groupId) && groupId > 0
+        && Number.isSafeInteger(assignmentId) && assignmentId > 0;
     const existing = Number.isSafeInteger(id) && id > 0;
     const [draft, setDraft] = useState<MazeGrid>();
     // После первого сохранения меняется адрес, но выбранная клетка, история и масштаб остаются.
@@ -176,6 +181,10 @@ function MazeScreen(props: Props) {
 
     if (existing || route === "new") {
         const grid = existing ? query.data : draft;
+        if (fromGroup && existing && query.data) {
+            return <GroupMaze key={[id, groupId, assignmentId].join("-")} userId={userId} header={header}
+                maze={query.data} map={{ groupId, assignmentId, mazeId: id }} />;
+        }
         if (grid) {
             const key = existing && createdId.current !== id ? id : "new";
             const editing = url.has("edit") ? url.get("edit") === "1" : undefined;

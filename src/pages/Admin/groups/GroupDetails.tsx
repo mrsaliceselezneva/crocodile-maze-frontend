@@ -11,6 +11,7 @@ import { defaultPageSize, pageCount } from "@/pagination";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
 import type { GroupDialog } from "./GroupDialogs";
 import StepGrant, { type GrantHandler } from "./StepGrant";
+import { mapLink } from "./positions";
 import { courseFor, fullName, studentResult, type Course, type Group } from "./model";
 
 type Props = {
@@ -97,7 +98,7 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                                     <tr key={map.id} data-selected={map.id === selected?.id}>
                                         <td>{map.number}</td>
                                         <th scope="row">
-                                            <Link to={"/game?maze=" + map.maze_id + "&edit=0"} title={mazes.view}>
+                                            <Link to={mapLink(group.id, map)} title={text.viewPositions}>
                                                 {map.code}
                                             </Link>
                                             {map.closed ? <small>{text.closed}</small> : map.closes_at &&

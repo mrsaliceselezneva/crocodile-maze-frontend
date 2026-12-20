@@ -1,7 +1,7 @@
 import type { mazes } from "../../i18n/index.ts";
 import type { GameMonster } from "../../components/MonsterCard/monster.ts";
 import type { GameItem } from "../../components/ItemCard/item.ts";
-import type { Slot } from "../Inventory/slots.ts";
+import type { Cell, Slot } from "../Inventory/slots.ts";
 
 export const directions = ["LEFT", "UP", "DOWN", "RIGHT"] as const;
 export type Direction = typeof directions[number];
@@ -33,6 +33,9 @@ export type Encounter = Pick<GameMonster,
 };
 
 export type Option = { id: number; name: string; description: string; value: number; speed: 1 | 2 };
+// До появления slot все доступные зелья лежали в карманах.
+export type Potion = Option & { slot?: Cell | "pocket_1" | "pocket_2" };
+export type PotionGroup = Potion & { count: number; source: "bag" | "pocket" };
 export type Hero = {
     health: number;
     max_health: number;
@@ -41,7 +44,7 @@ export type Hero = {
     weapons: Option[];
     shields: Option[];
     swaps: { item_id: number; hand_id: number; incoming: string; outgoing: string; to_bag: boolean }[];
-    potions: Option[];
+    potions: Potion[];
     loot: Loot | null;
 };
 export type Battle = {
@@ -84,14 +87,15 @@ export type Run = Assignment & {
 
 export type Queue = { loot_assignment_id?: number; steps: number; results: Assignment[] };
 
-// В запросе нужен ID ровно одного экземпляра, даже если в двух карманах одинаковые зелья.
-export function groupPotions(potions: Option[]) {
-    const groups: (Option & { count: number })[] = [];
+// Игрок выбирает, где освободить место. Внутри каждого отделения расходуем один экземпляр.
+export function groupPotions(potions: Potion[]) {
+    const groups: PotionGroup[] = [];
     for (const potion of potions) {
+        const source = potion.slot?.startsWith("bag_") ? "bag" : "pocket";
         const same = groups.find(p => p.name === potion.name && p.value === potion.value
-            && p.speed === potion.speed && p.description === potion.description);
+            && p.source === source && p.description === potion.description);
         if (same) same.count++;
-        else groups.push({ ...potion, count: 1 });
+        else groups.push({ ...potion, speed: 1, source, count: 1 });
     }
     return groups;
 }
@@ -111,8 +115,8 @@ export function canPlay(run: Run, command: Command): boolean {
         return !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
     }
     const remaining = run.battle?.remaining ?? 2;
-    if (command.action === "USE") return run.hero.health < run.hero.max_health
-        && run.hero.potions.some(p => p.id === command.item_id && p.speed <= remaining);
+    if (command.action === "USE") return remaining >= 1 && run.hero.health < run.hero.max_health
+        && run.hero.potions.some(p => p.id === command.item_id);
     if (command.action === "ATTACK" || command.action === "GUARD") {
         const options = command.action === "ATTACK" ? run.hero.weapons : run.hero.shields;
         return !!run.battle && options.some(w => w.id === command.item_id && w.speed <= remaining);

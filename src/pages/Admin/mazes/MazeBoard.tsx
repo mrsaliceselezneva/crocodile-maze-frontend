@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import Icon, { type IconName } from "@/components/Controls/Icon";
 import { mazes as text } from "@/i18n";
+import groups from "@/i18n/ru/groups.json";
+import PositionMarkers, { type Tracking } from "./PositionMarkers";
 import { Inspection } from "./BoardPanel";
 import { drawField, drawMini } from "./draw";
 import { baseScale, maxScale, screenRow, viewport, zoomAt, type View, type WindowRect } from "./geometry";
@@ -16,6 +18,7 @@ type Props = {
     onChange?: (grid: MazeGrid) => void;
     children: ReactNode;
     tools?: ReactNode;
+    tracking?: Tracking;
 };
 
 export function Tool({ name, label, action, disabled, pressed }: {
@@ -61,7 +64,7 @@ function MiniMap({ grid, view, move }: { grid: MazeGrid; view: WindowRect; move:
     );
 }
 
-export default function MazeBoard({ userId, grid, selected, onSelect, onChange, children, tools }: Props) {
+export default function MazeBoard({ userId, grid, selected, onSelect, onChange, children, tools, tracking }: Props) {
     const field = useRef<HTMLCanvasElement>(null);
     const board = useRef<HTMLElement>(null);
     const [pan, setPan] = useState(false);
@@ -81,12 +84,29 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
     const cell = objects.get(selected);
     const editable = !!onChange;
     const inspected = !editable && inspecting && isEncounter(cell) ? cell : undefined;
+    const target = tracking?.target?.position;
+    const targetId = tracking?.target?.id;
+
+    // При обновлении списка двигаем камеру только за выбранным учеником.
+    useLayoutEffect(() => {
+        if (target == null) return;
+        setInspecting(false);
+        setPanel(false);
+        move(previous => ({
+            x: target % grid.width + .5, y: screenRow(target, grid) + .5,
+            scale: Math.max(previous.scale || initialScale, 48),
+        }));
+        if (window.matchMedia("(max-width: 910px)").matches) {
+            board.current?.querySelector(".board-main")?.scrollIntoView({ block: "nearest" });
+        }
+    }, [target, targetId, grid, initialScale]);
 
     function selectCell(index: number) {
         onSelect(index);
         const encounter = isEncounter(objects.get(index));
-        if (!editable) setInspecting(encounter);
-        if (full && encounter) setPanel(true);
+        const occupied = tracking?.cells.has(index);
+        if (!editable) setInspecting(encounter && !occupied);
+        if (full && (encounter || occupied)) setPanel(true);
     }
 
     function closeInspection() {
@@ -102,7 +122,8 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
             else selectCell(hit.index);
         },
     });
-    const highlight = editable || (hover && !hover.edge && isEncounter(objects.get(hover.index))) ? hover : null;
+    const highlight = editable || (hover && !hover.edge &&
+        (isEncounter(objects.get(hover.index)) || tracking?.cells.has(hover.index))) ? hover : null;
     const zoom = (factor: number) => {
         setHover(null);
         move(zoomAt(view, view.scale * factor, { x: 0, y: 0 }));
@@ -118,7 +139,8 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
     }, []);
 
     useLayoutEffect(() => {
-        drawField(field.current!, grid, objects, view, editable || inspected ? selected : null, highlight, gutter);
+        drawField(field.current!, grid, objects, view, editable || inspected || tracking?.target || tracking?.cell != null
+            ? selected : null, highlight, gutter);
     });
 
     useLayoutEffect(() => {
@@ -139,7 +161,7 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
     }, [full]);
 
     function keyDown(event: KeyboardEvent<HTMLCanvasElement>) {
-        if (!editable && event.key === "Enter" && isEncounter(cell)) {
+        if (!editable && event.key === "Enter" && (isEncounter(cell) || tracking?.cells.has(selected))) {
             event.preventDefault();
             selectCell(selected);
             return;
@@ -181,7 +203,7 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
                         {tools}
                         <Tool name="pan" label={text.pan} pressed={pan} action={() => { setPan(!pan); setHover(null); }} />
                     </>}
-                    {full && <Tool name="panel" pressed={panel} label={editable ? text.cellType : text.parameters}
+                    {full && <Tool name="panel" pressed={panel} label={editable ? text.cellType : tracking ? groups.students : text.parameters}
                         action={() => setPanel(!panel)} />}
                     <div className="board-zoom">
                         <Tool name="minus" label={text.zoomOut} disabled={view.scale <= Math.min(12, view.fit)}
@@ -201,13 +223,19 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
                         aria-description={editable ? text.keyboard : undefined}
                         style={{ cursor: pan || (!editable && !highlight) ? "grab" : highlight?.edge ? "crosshair" : "pointer" }}
                         {...handlers} onKeyDown={keyDown} />
+                    {tracking && <PositionMarkers tracking={tracking} grid={grid} view={view}
+                        gutter={gutter} objects={objects} hover={hover?.index} />}
                 </div>
             </div>
             {(!full || panel) && (
                 <aside className="admin-panel board-side">
                     {inspected ? <Inspection key={selected} userId={userId} cell={inspected}
                         width={grid.width} close={closeInspection} /> : children}
-                    <MiniMap grid={grid} view={view} move={move} />
+                    {tracking && !inspected && isEncounter(cell) && tracking.cells.has(selected) &&
+                        <button className="maze-button" type="button" onClick={() => setInspecting(true)}>
+                            <Icon name="eye" />{groups.showObject}
+                        </button>}
+                    {!tracking && <MiniMap grid={grid} view={view} move={move} />}
                 </aside>
             )}
         </section>

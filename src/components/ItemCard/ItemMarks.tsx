@@ -1,5 +1,4 @@
-import { items as text } from "@/i18n";
-import { sizeHint, type GameItem } from "./item";
+import { actionHint, itemAction, sizeHint, type GameItem } from "./item";
 import "./ItemMarks.css";
 
 function Pocket() {
@@ -51,11 +50,10 @@ function Mark({ kind, label, double }: MarkProps) {
 type Props = { item: Pick<GameItem, "category" | "size" | "action_type"> };
 
 export default function ItemMarks({ item }: Props) {
-    const { size, action_type } = item;
     return (
         <div className="item-card__marks">
-            <Mark kind="size" label={sizeHint(item)} double={size === "LARGE"} />
-            <Mark kind="action" label={text.actionHints[action_type]} double={action_type === "FULL"} />
+            <Mark kind="size" label={sizeHint(item)} double={item.size === "LARGE"} />
+            <Mark kind="action" label={actionHint(item)} double={itemAction(item) === "FULL"} />
         </div>
     );
 }

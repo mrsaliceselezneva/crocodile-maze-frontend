@@ -144,3 +144,37 @@ test("контроль ответа охватывает чужую группу
         { assignments: [{ ...map, closed: "false" }] },
     ]) assert.throws(() => readGroup({ ...group, ...fields }));
 });
+
+test("карта запрашивает позиции только для своего назначения и проверяет все три идентификатора", async t => {
+    const { fetchPositions, readPositions, mapLink } = await import("../src/pages/Admin/groups/positions.ts");
+    const target = { groupId: group.id, mazeId: map.maze_id, assignmentId: map.id };
+    const roster = { group_id: group.id, group_name: group.name, maze_id: map.maze_id, assignment_id: map.id,
+        closed: false, students: [{ ...student, position: 0, moves: 7, finished_at: null, in_battle: false, locked: false }] };
+    const { client, calls } = api(t, roster);
+    assert.equal(mapLink(group.id, map), "/game?maze=23&edit=0&group=12&assignment=7");
+    assert.deepEqual(await fetchPositions(client, 1, target, 35, new AbortController().signal), roster);
+    assert.equal(calls[0].url, "/api/admin/groups/12/mazes/23/positions/?assignment_id=7");
+    assert.equal(calls[0].method, "GET");
+    for (const change of [{ group_id: 17 }, { maze_id: 54 }, { assignment_id: 9 }, { closed: "нет" },
+        { students: [...roster.students, ...roster.students] }]) {
+        assert.throws(() => readPositions({ ...roster, ...change }, target, 35));
+    }
+    for (const position of [-1, 35, null, 2.2, "2", undefined]) {
+        assert.throws(() => readPositions({ ...roster, students: [{ ...roster.students[0], position }] }, target, 35));
+    }
+});
+
+test("несколько учеников на старте видны вместе, ученик без ходов не получает ложную позицию", async () => {
+    const { positionStatus, studentsByCell } = await import("../src/pages/Admin/groups/positions.ts");
+    const one = { ...student, position: 0, moves: 4, in_battle: true };
+    const two = { ...one, id: 21, in_battle: false };
+    const three = { ...two, id: 22, position: null, moves: 0 };
+    const four = { ...two, id: 23, position: 34, finished_at: "2026-12-21T11:00:00Z" };
+    assert.deepEqual([...studentsByCell([one, two, three, four])], [[0, [one, two]], [34, [four]]]);
+    assert.equal(positionStatus(one, false), "В бою");
+    assert.equal(positionStatus(two, false), "В пути");
+    assert.equal(positionStatus(three, false), "Не начат");
+    assert.equal(positionStatus({ ...three, locked: true }, false), "Пока закрыт");
+    assert.equal(positionStatus(two, true), "Закрыт");
+    assert.equal(positionStatus(four, true), "Финиш");
+});

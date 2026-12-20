@@ -9,7 +9,7 @@ import { behaviorOf, canRoam, chanceLabel } from "@/components/MonsterCard/monst
 import { items, mazes, monsters } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
-import { groupPotions, type Battle, type Encounter, type Hero, type Option } from "./model";
+import { groupPotions, type Battle, type Encounter, type Hero, type Option, type PotionGroup } from "./model";
 import type { Controls } from "./useRun";
 import "./Adventure.css";
 
@@ -95,7 +95,7 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
 }
 
 function Choices({ options, action, busy, act, remaining = 2 }: Controls & {
-    options: (Option & { count?: number })[]; action: "ATTACK" | "USE" | "GUARD"; remaining?: number;
+    options: (Option | PotionGroup)[]; action: "ATTACK" | "USE" | "GUARD"; remaining?: number;
 }) {
     const guard = action === "GUARD";
     const attack = action === "ATTACK";
@@ -104,7 +104,8 @@ function Choices({ options, action, busy, act, remaining = 2 }: Controls & {
         title={option.speed > remaining ? text.quickOnly : undefined}
         onClick={event => { if (event.detail <= 1) act({ action, item_id: option.id }); }}>
         <span>
-            <strong>{option.name}{(option.count ?? 1) > 1 && <> ×{option.count}</>}</strong>
+            <strong>{option.name}{"count" in option && option.count > 1 && <> ×{option.count}</>}</strong>
+            {"source" in option && <small>{text.potionSource[option.source]}</small>}
             {option.description && <small>{option.description}</small>}
         </span>
         <span>
@@ -147,7 +148,7 @@ export function Player({ hero, battle, ...controls }: Controls & { hero: Hero; b
             </button>)}
         </>}
         {hero.potions.length > 0 && <>
-            <span className="game-note">{text.pockets}{full && <> · {text.fullHealth}</>}</span>
+            <span className="game-note">{text.potions}{full && <> · {text.fullHealth}</>}</span>
             <Choices remaining={battle.remaining} options={groupPotions(hero.potions)} action="USE" {...controls} busy={full || controls.busy} />
         </>}
         {battle.remaining === 1 && <button className="maze-button maze-button--quiet" type="button"

@@ -1,0 +1,117 @@
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Icon from "@/components/Controls/Icon";
+import Search from "@/components/Controls/Search";
+import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
+import { common, mazes } from "@/i18n";
+import text from "@/i18n/ru/groups.json";
+import { fullName } from "../groups/model";
+import { fetchPositions, positionStatus, studentsByCell, type GroupMap, type Player } from "../groups/positions";
+import { Parameters } from "./BoardPanel";
+import MazeBoard, { Tool } from "./MazeBoard";
+import { coordinates, type SavedMaze } from "./model";
+import "./GroupMaze.css";
+
+type Props = { header: HTMLElement; userId: number; maze: SavedMaze; map: GroupMap };
+const empty: Player[] = [];
+
+export default function GroupMaze({ header, userId, maze, map }: Props) {
+    const client = useQueryClient();
+    const query = useQuery({
+        queryKey: ["admin-positions", userId, map.groupId, map.mazeId, map.assignmentId],
+        queryFn: ({ signal }) => fetchPositions(client, userId, map, maze.width * maze.height, signal),
+        retry: false, gcTime: 0, networkMode: "always", refetchInterval: 5000,
+    });
+    const data = query.error ? undefined : query.data;
+    const students = data?.students ?? empty;
+    const cells = useMemo(() => studentsByCell(students), [students]);
+    const [selected, select] = useState(() => maze.objects.find(c => c.type === "START")?.index ?? 0);
+    const [cell, filterCell] = useState<number>();
+    const [watch, follow] = useState<number>();
+    const [filter, search] = useState("");
+    const target = students.find(player => player.id === watch && player.position !== null);
+    const term = filter.trim().replace(/^@+/, "").toLowerCase();
+    const matches = term ? students.filter(player => [fullName(player), player.username, player.last_name + " " + player.first_name]
+        .some(value => value.toLowerCase().includes(term))) : students;
+    const placed = matches.filter(player => player.position !== null);
+    const waiting = matches.filter(player => player.position === null);
+    const here = cell !== undefined ? cells.get(cell) ?? empty : null;
+
+    function choose(index: number) {
+        select(index);
+        follow(undefined);
+        filterCell(cells.has(index) ? index : undefined);
+        search("");
+    }
+
+    function locate(player: Player) {
+        if (player.position === null) return;
+        select(player.position);
+        follow(player.id === watch ? undefined : player.id);
+        filterCell(undefined);
+        search("");
+    }
+
+    function row(player: Player) {
+        const name = fullName(player);
+        const point = player.position === null ? null : coordinates(player.position, maze.width);
+        const status = positionStatus(player, !!data?.closed);
+        return <li key={player.id}>
+            <button type="button" className="position-row" disabled={!point} aria-pressed={player === target}
+                title={point ? text.locate + " · " + name : status} onClick={() => locate(player)}>
+                <DiceAvatar avatar={player.avatar} />
+                <span><strong>{name}</strong>{name !== player.username && <small>@{player.username}</small>}</span>
+                <span className="position-location">
+                    {point && <strong>{point}</strong>}
+                    <small data-battle={player.in_battle}>{status}</small>
+                </span>
+            </button>
+        </li>;
+    }
+
+    return <>
+        {createPortal(<h1 className="maze-code">{maze.code}</h1>, header)}
+        <div className="maze-toolbar positions-bar">
+            <Link to={"/groups?group=" + map.groupId} replace className="maze-button maze-back">
+                <Icon name="back" />{text.toGroup}
+            </Link>
+            {data && <strong><Icon name="users" />{data.group_name}</strong>}
+        </div>
+        <div>
+            <MazeBoard userId={userId} grid={maze} selected={target?.position ?? selected} onSelect={choose}
+                tracking={{ cells, target, cell }}>
+                <div className="positions-panel">
+                    <div className="positions-title">
+                        <h2>{text.students}{data && <span>{students.length}</span>}</h2>
+                        <Tool name="refresh" label={text.refreshPositions} disabled={query.isFetching}
+                            action={() => void query.refetch()} />
+                    </div>
+                    {query.isPending && <p role="status">{common.loading}</p>}
+                    {query.error && <p role="alert" className="maze-error">{query.error.message}</p>}
+                    {data && <>
+                        {here ? <button className="maze-button positions-all" type="button" onClick={() => filterCell(undefined)}>
+                            <Icon name="back" />{text.everyone}
+                        </button> : students.length > 0 && <Search label={text.findStudent} value={filter} onChange={search} />}
+                        <div className="positions-list">
+                            {here ? <>
+                                <h3>{text.cell} {coordinates(cell!, maze.width)}</h3>
+                                {here.length ? <ul>{here.map(row)}</ul> : <p>{text.emptyCell}</p>}
+                            </> : <>
+                                {!matches.length && <p>{students.length ? text.noMatches : text.noStudents}</p>}
+                                {placed.length > 0 && <ul>{placed.map(row)}</ul>}
+                                {waiting.length > 0 && <ul className="positions-waiting">{waiting.map(row)}</ul>}
+                            </>}
+                        </div>
+                        <small className="positions-updates">{data.closed ? text.closed : text.autoRefresh}</small>
+                    </>}
+                </div>
+                <details className="positions-parameters">
+                    <summary>{mazes.parameters}</summary>
+                    <Parameters maze={maze} />
+                </details>
+            </MazeBoard>
+        </div>
+    </>;
+}

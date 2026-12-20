@@ -95,8 +95,10 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
                 {values.category === "WEAPON" && numberField("damage")}
                 {hasDefense(values.category) && numberField("defense")}
                 <Field name="action_type" label={fields.action_type} error={errors.action_type}>
-                    <Select id="item_action_type" label={fields.action_type} value={values.action_type}
-                        options={actions} disabled={disabled} onChange={action_type => onChange({ action_type })} />
+                    {values.category === "CONSUMABLE"
+                        ? <input {...input("action_type", fields.action_type)} readOnly value={text.potionAction} />
+                        : <Select id="item_action_type" label={fields.action_type} value={values.action_type}
+                            options={actions} disabled={disabled} onChange={action_type => onChange({ action_type })} />}
                 </Field>
             </div>
             <p className="item-editor__size-hint">

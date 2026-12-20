@@ -78,7 +78,8 @@ test("предупреждение о бое не подтверждает пе�
 
 const hero = {
     health: 6, max_health: 10, coins: 4, loot: null, weapons: [{ id: 5, speed: 2 }, { id: 9, speed: 1 }],
-    potions: [{ id: 3, speed: 2 }], shields: [{ id: 4, speed: 1 }], swaps: [{ item_id: 11, hand_id: 5 }],
+    potions: [{ id: 3, speed: 2, slot: "bag_2" }, { id: 7, speed: 1, slot: "pocket_1" }],
+    shields: [{ id: 4, speed: 1 }], swaps: [{ item_id: 11, hand_id: 5 }],
 };
 const chest = { hero, steps: 1, cell: "CHEST", directions: ["UP"], encounter: null, can_open: true };
 const opened = { ...chest, can_open: false, battle: { remaining: 2 }, encounter: { kind: "MIMIC" } };
@@ -123,7 +124,7 @@ test("добычу можно забрать или оставить тольк�
 
 });
 
-test("без шагов доступны оружие в руке и зелье из кармана", () => {
+test("без шагов доступны оружие в руке и зелья из карманов и рюкзака", () => {
     const run = { ...opened, steps: 0 };
     assert.equal(canPlay({ ...chest, steps: 0 }, { direction: "UP" }), false);
     assert.equal(canPlay(run, hit), true);
@@ -133,24 +134,29 @@ test("без шагов доступны оружие в руке и зелье 
     assert.equal(canPlay(run, swap), true);
     assert.equal(canPlay(run, { ...swap, hand_id: 9 }), false);
     const quick = { ...run, battle: { remaining: 1 } };
-    for (const command of [hit, potion]) assert.equal(canPlay(quick, command), false);
-    for (const command of [guard, swap, end]) assert.equal(canPlay(quick, command), true);
+    assert.equal(canPlay(quick, hit), false);
+    for (const command of [guard, swap, end, potion]) assert.equal(canPlay(quick, command), true);
     assert.equal(canPlay(run, { ...hit, item_id: 9 }), true);
     assert.equal(canPlay(run, { ...hit, item_id: 3 }), false);
-    assert.equal(canPlay(run, potion), true);
-    assert.equal(canPlay(chest, potion), true);
+    for (const state of [run, quick, { ...chest, steps: 0 }]) {
+        for (const item_id of [3, 7]) assert.equal(canPlay(state, { action: "USE", item_id }), true);
+        assert.equal(canPlay({ ...state, hero: { ...hero, health: 10 } }, potion), false);
+    }
     assert.equal(canPlay(run, { ...potion, item_id: 9 }), false);
-    assert.equal(canPlay({ ...run, hero: { ...hero, health: 10 } }, potion), false);
 });
 
-test("одинаковые зелья из двух карманов образуют одну кнопку с ID первого экземпляра", () => {
-    const first = { id: 3, name: "Зелье", speed: 1, value: 2, description: "Настой трав." };
-    const other = { ...first, id: 4 };
+test("одинаковые зелья группируются по отделению, включая старые зелья с двумя действиями", () => {
+    const first = { id: 3, name: "Зелье", speed: 1, value: 2, description: "Настой трав.", slot: "pocket_1" };
+    const other = { ...first, id: 4, slot: "pocket_2", speed: 2 };
+    const bag = { ...first, id: 6, slot: "bag_1", speed: 2 };
+    const second = { ...first, id: 7, slot: "bag_2" };
+    assert.deepEqual(groupPotions([first, other, bag, second]),
+        [{ ...first, count: 2, source: "pocket" }, { ...bag, speed: 1, count: 2, source: "bag" }]);
     const stronger = { ...first, id: 5, value: 3 };
-    const slower = { ...first, id: 6, speed: 2 };
-    assert.deepEqual(groupPotions([first, other, stronger, slower]),
-        [{ ...first, count: 2 }, { ...stronger, count: 1 }, { ...slower, count: 1 }]);
-    assert.deepEqual(groupPotions([other]), [{ ...other, count: 1 }]);
+    const legacy = { ...other, slot: undefined };
+    assert.deepEqual(groupPotions([stronger, legacy]),
+        [{ ...stronger, count: 1, source: "pocket" }, { ...legacy, speed: 1, count: 1, source: "pocket" }]);
+    assert.equal(bag.speed, 2);
     assert.ok(!("count" in first));
 });
 

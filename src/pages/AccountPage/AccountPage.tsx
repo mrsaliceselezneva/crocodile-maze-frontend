@@ -13,6 +13,7 @@ import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
 import "./RegistrationRequests.css";
 
+const Posts = lazy(() => import("../Posts/Posts"));
 const MazesPage = lazy(() => import("../Admin/mazes/MazesPage"));
 const GamePage = lazy(() => import("../Game/GamePage"));
 const InventoryPage = lazy(() => import("../Inventory/InventoryPage"));
@@ -96,6 +97,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const groups = user.role === "ADMIN" && page.icon === "team";
     const studentGame = user.role === "STUDENT" && page.path === "/game";
     const management = users || items || monsters || groups || manageMazes;
+    const home = page.path === "/" && !guest;
     const backpack = page.path === "/backpack";
     const requests = useRegistrationRequests(user, users);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
@@ -133,8 +135,12 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            <main className={backpack ? "account__inventory" : management || studentGame ? "account__requests" : "account__stage"} inert={overlayOpen}>
-                {manageMazes ? (
+            <main className={backpack ? "account__inventory" : management || studentGame || home ? "account__requests" : "account__stage"} inert={overlayOpen}>
+                {home ? (
+                    <Suspense fallback={<p role="status">{common.loading}</p>}>
+                        <Posts key={user.id} user={user} />
+                    </Suspense>
+                ) : manageMazes ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         {mazeHeader && <MazesPage key={user.id} userId={user.id} header={mazeHeader} dirty={unsavedMaze} />}
                     </Suspense>

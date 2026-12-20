@@ -1,4 +1,4 @@
-import { codePattern, displayItem, hasDefense, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
+import { codePattern, displayItem, hasDefense, itemAction, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
@@ -44,6 +44,7 @@ export function categoryDefaults(category: GameItem["category"]) {
         damage: category === "WEAPON" ? 1 : null,
         defense: hasDefense(category) ? 1 : null,
         ...(category === "SHIELD" && { size: "SMALL" as const }),
+        ...(category === "CONSUMABLE" && { action_type: "QUICK" as const }),
     };
 }
 
@@ -55,10 +56,10 @@ export function initialDraft(editor: Editor): Draft {
         };
     }
 
-    const { name, description, category, rarity, size, action_type, damage, defense, effects } = editor.item;
+    const { name, description, category, rarity, size, damage, defense, effects } = editor.item;
     return {
         name: editor.mode === "copy" ? (text.copyName + name).slice(0, 150) : name,
-        description, category, rarity, size, action_type, damage, defense,
+        description, category, rarity, size, action_type: itemAction(editor.item), damage, defense,
         effects: effects.map(effect => ({ ...effect })),
     };
 }
@@ -71,7 +72,7 @@ export function normalizeDraft(values: Draft): Draft {
         category,
         rarity: values.rarity,
         size: values.size,
-        action_type: values.action_type,
+        action_type: itemAction(values),
         damage: category === "WEAPON" ? values.damage : null,
         defense: hasDefense(category) ? values.defense : null,
         effects: values.effects.map(({ code, value }) => ({ code, value })),

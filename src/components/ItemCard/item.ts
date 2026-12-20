@@ -21,11 +21,20 @@ export type GameItem = {
 export const codePattern = /^[a-zA-Z0-9_-]{1,64}$/;
 const maxNumber = 2_147_483_647;
 
+// В старых снимках зелья могли требовать два действия.
+export function itemAction(item: Pick<GameItem, "category" | "action_type">) {
+    return item.category === "CONSUMABLE" ? "QUICK" : item.action_type;
+}
+
+export function actionHint(item: Pick<GameItem, "category" | "action_type">) {
+    return item.category === "CONSUMABLE" ? text.potionAction : text.actionHints[item.action_type];
+}
+
 // В сохранённых вещах встречаются категории и редкости из ранних версий каталога.
 export function displayItem<T extends GameItem>(item: T): T {
     const category = ["KEY", "OTHER"].includes(item.category) ? "" : item.category;
     const rarity = ["EPIC", "LEGENDARY"].includes(item.rarity) ? "RARE" : item.rarity;
-    return { ...item, category, rarity };
+    return { ...item, category, rarity, action_type: itemAction(item) };
 }
 
 export function hasDefense(category: GameItem["category"]) {
@@ -36,6 +45,7 @@ export function sizeHint({ category, size }: Pick<GameItem, "category" | "size">
     if (category === "WEAPON") return text.weaponHints[size];
     if (category === "SHIELD") return text.shieldHints[size];
     if (category === "ARMOR") return text.armorHints[size];
+    if (category === "CONSUMABLE") return text.potionHints[size];
     return text.sizeHints[size];
 }
 

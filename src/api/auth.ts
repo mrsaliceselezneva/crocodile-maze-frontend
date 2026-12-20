@@ -42,7 +42,11 @@ export class FieldErrors extends Error {
     }
 }
 
-type RequestOptions = RequestInit & { allowMissing?: boolean; query?: URLSearchParams; scope?: "auth" | "admin" | "inventory" | "game" };
+type RequestOptions = RequestInit & {
+    allowMissing?: boolean;
+    query?: URLSearchParams;
+    scope?: "auth" | "admin" | "inventory" | "game" | "posts";
+};
 
 async function request(path: string, { allowMissing, signal, query, scope = "auth", ...options }: RequestOptions = {}) {
     const timeout = AbortSignal.timeout(15000);
@@ -173,7 +177,7 @@ export async function authorizedRequest(path: string, access: string, options: R
     });
     if (response.status === 401) throw new SessionExpiredError(errors.sessionExpired);
     if (response.status === 403) {
-        const data = options.scope === "admin" ? await response.json().catch(() => null) : null;
+        const data = options.scope === "admin" || options.scope === "posts" ? await response.json().catch(() => null) : null;
         throw new AccessDeniedError(validationMessages(data?.detail)[0] || errors.requestRejected);
     }
     return response;

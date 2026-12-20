@@ -1,7 +1,7 @@
 import { useState, type DragEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import ItemArtwork from "@/components/ItemCard/ItemArtwork";
-import { sizeHint } from "@/components/ItemCard/item";
+import { actionHint, itemAction, sizeHint } from "@/components/ItemCard/item";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
 import { common, inventory as text, items } from "@/i18n";
 import MoveDialog from "./MoveDialog";
@@ -15,7 +15,7 @@ function Marks({ item }: Pick<Entry, "item">) {
     return (
         <span className="gear-marks">
             <span title={sizeHint(item)}><Symbols kind="size" double={item.size === "LARGE"} /></span>
-            <span title={items.actionHints[item.action_type]}><Symbols kind="action" double={item.action_type === "FULL"} /></span>
+            <span title={actionHint(item)}><Symbols kind="action" double={itemAction(item) === "FULL"} /></span>
         </span>
     );
 }
@@ -43,7 +43,7 @@ type PieceProps = {
 function Piece({ entry, label, userId, ...controls }: PieceProps) {
     const item = useInventoryPicture(userId, entry);
     const stat = itemStat(item);
-    const info = [label, item.name, stat, items.sizes[item.size], items.actionHints[item.action_type]];
+    const info = [label, item.name, stat, items.sizes[item.size], actionHint(item)];
     return (
         <button type="button" className="gear-piece" data-rarity={item.rarity}
             aria-label={info.join(" · ")} title={item.name} {...controls}>

@@ -12,7 +12,7 @@ const item = {
     effects: [{ code: "cold_damage", value: 2.5 }, { code: "speed", value: -1 }],
 };
 
-test("размер и тип действия сохраняются при смене категории, слот определяет сервер", () => {
+test("зелье всегда быстрое, у остальных категорий можно выбрать тип действия", () => {
     const draft = initialDraft({ mode: "edit", item });
     assert.deepEqual(Object.keys(items.categories), ["WEAPON", "SHIELD", "ARMOR", "CONSUMABLE"]);
     const accessory = { ...item, category: "ACCESSORY", damage: null };
@@ -23,7 +23,7 @@ test("размер и тип действия сохраняются при см
         assert.equal(updated.damage, category === "WEAPON" ? 22 : null);
         assert.equal(updated.defense, ["ARMOR", "SHIELD"].includes(category) ? 5 : null);
         assert.equal(updated.size, "SMALL");
-        assert.equal(updated.action_type, "FULL");
+        assert.equal(updated.action_type, category === "CONSUMABLE" ? "QUICK" : "FULL");
         assert.deepEqual(updated.effects, item.effects);
         for (const field of ["equipment_slot", "is_equippable", "is_usable", "max_stack", "action_cost"]) {
             assert.ok(!(field in updated));
@@ -31,7 +31,24 @@ test("размер и тип действия сохраняются при см
     }
 });
 
-test("размер и тип действия выбираются независимо из двух значений", () => {
+test("старые зелья нормализуются в каталоге, редакторе и при копировании", () => {
+    assert.equal(categoryDefaults("CONSUMABLE").action_type, "QUICK");
+    for (const size of ["SMALL", "LARGE"]) {
+        const old = { ...item, category: "CONSUMABLE", damage: null, action_type: "FULL", size };
+        assert.equal(readItem(old).action_type, "QUICK");
+        for (const mode of ["edit", "copy"]) {
+            const editor = { mode, item: old };
+            const draft = initialDraft(editor);
+            assert.equal(draft.action_type, "QUICK");
+            const { body } = templateRequest(editor, normalizeDraft(draft));
+            assert.equal(body.action_type, "QUICK");
+            assert.equal(body.size, size);
+        }
+        assert.equal(old.action_type, "FULL");
+    }
+});
+
+test("размер и тип действия оружия выбираются независимо из двух значений", () => {
     for (const size of ["SMALL", "LARGE"]) {
         for (const action_type of ["QUICK", "FULL"]) {
             const row = readItem({ ...item, size, action_type, equipment_slot: "hands" });

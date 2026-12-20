@@ -64,7 +64,8 @@ test("шапка, ночная сводка и рюкзак ученика с д
     const inventory = render(h(Inventory, { userId: 8 }));
     assert.match(inventory, /Обе руки · Лук · 2 урона · Большой · Полное действие/);
     assert.match(inventory, /viewBox="0 0 180 96"/);
-    assert.match(inventory, /Карман I · Зелье · Здоровье \+2/);
+    assert.match(inventory, /Карман I · Зелье · Здоровье \+2 · Маленький · Быстрое · 1 действие/);
+    assert.match(inventory, /из кармана или рюкзака/);
     assert.match(inventory, /Карман II · Кинжал · 1 урона · Маленький · Быстрое действие/);
     assert.match(inventory, /0\/2/);
     assert.deepEqual([...inventory.matchAll(/data-slot="([^"]+)"/g)].map(match => match[1]),
@@ -72,6 +73,15 @@ test("шапка, ночная сводка и рюкзак ученика с д
     assert.doesNotMatch(inventory, /Аксессуар/);
 
     const { default: Card } = await vite.ssrLoadModule("/src/components/ItemCard/ItemCard.tsx");
+    const { default: Fields } = await vite.ssrLoadModule("/src/pages/Admin/items/ItemFields.tsx");
+    const largePotion = { ...items[2].item, size: "LARGE" };
+    const preview = render(h(Card, { item: largePotion }));
+    assert.match(preview, /Быстрое · 1 действие/);
+    assert.match(preview, /выпить прямо из рюкзака/);
+    assert.doesNotMatch(preview, /Полное действие/);
+    const editor = render(h(Fields, { values: largePotion, errors: {}, disabled: false }));
+    assert.match(editor, /<input[^>]*id="item_action_type"[^>]*readOnly=""[^>]*value="Быстрое · 1 действие"/);
+    assert.doesNotMatch(editor, /<button[^>]*id="item_action_type"/);
     const shield = { ...bow, name: "Страж", category: "SHIELD", illustration: null, size: "SMALL", damage: null, defense: 3 };
     const card = render(h(Card, { item: shield }));
     assert.match(card, /Щит/);
