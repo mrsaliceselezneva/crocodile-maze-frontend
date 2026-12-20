@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { QueryClient } from "@tanstack/react-query";
+import { sessionQuery } from "../src/auth/session.ts";
+import {
+    batchLimit, courseFor, maxSteps, readGroup, studentResult, toggleChoice,
+} from "../src/pages/Admin/groups/model.ts";
+import { candidates, changeGroup, groupRequest } from "../src/pages/Admin/groups/requests.ts";
+
+const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3 };
+const map = { id: 7, maze_id: 23, code: "MZ-0023", width: 5, height: 7, path_length: 14,
+    winner: null, won_at: null, closes_at: null, closed: false, progress: [] };
+const group = { id: 12, name: "7А", student_count: 1, maze_count: 1, students: [student], assignments: [map] };
+
+function api(t, ...responses) {
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role: "ADMIN" }, access: "token" });
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        calls.push({ url, ...options });
+        return Response.json(responses.shift());
+    });
+    return { client, calls };
+}
+
+test("создание и переименование группы сохраняют только непустое название", () => {
+    assert.deepEqual(groupRequest({ action: "create", name: " 7А ", id: 200 }),
+        { path: "groups", method: "POST", body: { name: "7А" } });
+    assert.deepEqual(groupRequest({ action: "rename", groupId: 12, name: " 8Б" }),
+        { path: "groups/12", method: "PATCH", body: { name: "8Б" } });
+    for (const name of ["    ", "a".repeat(151)]) assert.throws(() => groupRequest({ action: "create", name }));
+});
+
+test("очередь сохраняет порядок выбора с разных страниц, повторный выбор переносит карту в конец", () => {
+    const first = toggleChoice(new Map(), { id: 23 });
+    const second = toggleChoice(first, { id: 3 });
+    const last = toggleChoice(toggleChoice(second, { id: 23 }), { id: 23 });
+    assert.deepEqual([...first.keys()], [23]);
+    assert.deepEqual([...second.keys()], [23, 3]);
+    assert.deepEqual([...last.keys()], [3, 23]);
+    const body = groupRequest({ action: "mazes", groupId: 12, ids: [23, 3, 23, 5] }).body;
+    assert.deepEqual(body, { maze_ids: [23, 3, 5] });
+    assert.deepEqual(groupRequest({ action: "students", groupId: 12, ids: [8, 8] }).body, { student_ids: [8] });
+    for (const ids of [[], [0], [1.5], Array.from({ length: batchLimit + 1 }, (_, i) => i + 1)]) {
+        assert.throws(() => groupRequest({ action: "students", groupId: 12, ids }));
+    }
+});
+
+test("выбор учеников запрашивает активную роль STUDENT, выбор лабиринтов исключает черновики", async t => {
+    const row = { ...map, id: map.maze_id, revision: 1, status: "IN_USE",
+        camps: 0, merchants: 0, chests: 0, monsters: [], mimics: [] };
+    const { client, calls } = api(t,
+        { count: 13, results: [{ ...student, role: "STUDENT" }] }, { count: 13, results: [row] },
+        { count: 1, results: [{ ...student, role: "TEACHER" }] }, { count: 1, results: [{ ...row, status: "DRAFT" }] });
+    const filter = { page: 2, size: 12, search: "  Аня + &page=1 " };
+    const choose = kind => candidates(client, 1, kind, filter, new AbortController().signal);
+    assert.equal((await choose("students")).results[0].id, student.id);
+    assert.equal((await choose("mazes")).results[0].id, map.maze_id);
+    const [users, mazes] = calls.map(call => new URL(call.url, "http://localhost"));
+    assert.equal(users.pathname, "/api/admin/users/");
+    assert.equal(mazes.pathname, "/api/admin/mazes/");
+    assert.equal(users.searchParams.get("role"), "STUDENT");
+    assert.equal(users.searchParams.get("is_active"), "true");
+    assert.equal(mazes.searchParams.get("status"), "READY,IN_USE");
+    for (const url of [users, mazes]) {
+        assert.equal(url.searchParams.get("page"), "2");
+        assert.equal(url.searchParams.get("page_size"), "12");
+        assert.equal(url.searchParams.get("search"), filter.search.trim());
+    }
+    await assert.rejects(choose("students"));
+    await assert.rejects(choose("mazes"));
+});
+
+test("исключение из группы и снятие карты удаляют только связь по ID ученика или карты", async t => {
+    const { client, calls } = api(t, { ...group, students: [], student_count: 0 },
+        { ...group, assignments: [], maze_count: 0 });
+    await changeGroup(client, 1, { action: "removeStudent", groupId: group.id, id: student.id });
+    await changeGroup(client, 1, { action: "removeMaze", groupId: group.id, id: map.maze_id });
+    assert.deepEqual(calls.map(call => [call.method, call.url]), [
+        ["DELETE", "/api/admin/groups/12/students/8/"],
+        ["DELETE", "/api/admin/groups/12/mazes/23/"],
+    ]);
+});
+
+test("повтор начисления после сбоя отправляет тот же request_id и количество шагов", async t => {
+    const { client, calls } = api(t, {}, { ...group, students: [{ ...student, steps: 10 }] });
+    const operation = { action: "steps", groupId: group.id, studentId: student.id, amount: 7, requestId: crypto.randomUUID() };
+    await assert.rejects(changeGroup(client, 1, operation));
+    const updated = await changeGroup(client, 1, operation);
+    assert.equal(updated.students[0].steps, 10);
+    for (const call of calls) {
+        assert.equal(call.method, "POST");
+        assert.equal(call.url, "/api/admin/groups/12/steps/");
+        assert.deepEqual(JSON.parse(call.body), { student_id: 8, amount: 7, request_id: operation.requestId });
+    }
+    for (const amount of [-1, 0, 3.5, maxSteps + 1]) assert.throws(() => groupRequest({ ...operation, amount }));
+});
+
+test("следующая карта открывается каждому ученику независимо, после собственного финиша", () => {
+    const progress = { student_id: 8, moves: 19, finished_at: "2026-12-20T14:00:00Z" };
+    const course = courseFor([
+        { ...map, progress: [progress], winner: "owl", won_at: progress.finished_at, closes_at: "2026-12-20T21:00:00Z" },
+        { ...map, id: 8, maze_id: 4, code: "MZ-0004", progress: [{ student_id: 8, moves: 2, finished_at: null }] },
+    ]);
+    assert.deepEqual(course.map(row => [row.number, row.maze_id, row.finished]), [[1, 23, 1], [2, 4, 0]]);
+    assert.equal(studentResult(course, 8).map.maze_id, 4);
+    assert.equal(studentResult(course, 8).state, "inProgress");
+    assert.equal(studentResult(course, 8, course[0]).state, "finished");
+    assert.equal(studentResult(course, 9).state, "notStarted");
+    assert.equal(studentResult(course, 9, course[1]).state, "locked");
+    assert.equal(studentResult(course.slice(0, 1), 8).state, "completed");
+});
+
+test("после закрытия открывается следующая карта без зачёта чужого финиша", () => {
+    const closed = {
+        ...map, closed: true, winner: "leader", won_at: "2026-12-31T23:55:00+03:00",
+        closes_at: "2027-01-01T00:00:00+03:00", progress: [{ student_id: 8, moves: 6, finished_at: null }],
+    };
+    readGroup({ ...group, assignments: [closed] });
+    const course = courseFor([
+        { ...closed, progress: [...closed.progress, { student_id: 9, moves: 14, finished_at: closed.won_at }] },
+        { ...map, id: 8, maze_id: 4, code: "MZ-0004" },
+    ]);
+    assert.equal(studentResult(course, 8).map.maze_id, 4);
+    assert.equal(studentResult(course, 8).completed, 0);
+    assert.equal(studentResult(course, 8, course[0]).state, "closed");
+    assert.equal(studentResult(course, 8, course[0]).run.moves, 6);
+    assert.equal(studentResult(course, 9, course[0]).state, "finished");
+    assert.equal(studentResult(course, 9).completed, 1);
+    assert.equal(studentResult(course.slice(0, 1), 8).state, "ended");
+    assert.equal(studentResult(course.slice(0, 1), 9).state, "completed");
+});
+
+test("контроль ответа охватывает чужую группу, дубли назначений, недопустимый баланс и прогресс", () => {
+    assert.equal(readGroup(group, group.id), group);
+    assert.throws(() => readGroup(group, group.id + 1));
+    for (const fields of [
+        { student_count: 2 }, { maze_count: 2, assignments: [map, map] },
+        { students: [{ ...student, steps: -1 }] }, { students: [{ ...student, steps: null }] },
+        { assignments: [{ ...map, progress: [{ student_id: 9, moves: 1, finished_at: null }] }] },
+        { assignments: [{ ...map, won_at: "bad" }] },
+        { assignments: [{ ...map, closes_at: "bad" }] },
+        { assignments: [{ ...map, closed: true }] },
+        { assignments: [{ ...map, closed: "false" }] },
+    ]) assert.throws(() => readGroup({ ...group, ...fields }));
+});

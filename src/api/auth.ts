@@ -42,7 +42,7 @@ export class FieldErrors extends Error {
     }
 }
 
-type RequestOptions = RequestInit & { allowMissing?: boolean; query?: URLSearchParams; scope?: "auth" | "admin" | "inventory" };
+type RequestOptions = RequestInit & { allowMissing?: boolean; query?: URLSearchParams; scope?: "auth" | "admin" | "inventory" | "game" };
 
 async function request(path: string, { allowMissing, signal, query, scope = "auth", ...options }: RequestOptions = {}) {
     const timeout = AbortSignal.timeout(15000);

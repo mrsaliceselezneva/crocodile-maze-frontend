@@ -1,0 +1,188 @@
+import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
+import Icon from "@/components/Controls/Icon";
+import Pagination from "@/components/Controls/Pagination";
+import Search from "@/components/Controls/Search";
+import Select from "@/components/Controls/Select";
+import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
+import { account, adminUsers, mazes } from "@/i18n";
+import text from "@/i18n/ru/groups.json";
+import { defaultPageSize, pageCount } from "@/pagination";
+import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
+import type { GroupDialog } from "./GroupDialogs";
+import StepGrant, { type GrantHandler } from "./StepGrant";
+import { courseFor, fullName, studentResult, type Course, type Group } from "./model";
+
+type Props = {
+    group: Group;
+    busy: boolean;
+    edit: (dialog: GroupDialog) => void;
+    grant: GrantHandler;
+};
+
+const dates = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Moscow" });
+
+function MoscowTime({ at }: { at: string }) {
+    return <time dateTime={at}>{dates.format(new Date(at))} {text.moscow}</time>;
+}
+
+function useLocalPage<T>(items: T[]) {
+    const [size, setSize] = useState(defaultPageSize);
+    const [current, setPage] = useState(1);
+    const page = Math.min(current, pageCount(items.length, size));
+    const pages = items.length > defaultPageSize || size !== defaultPageSize
+        ? <Pagination total={items.length} size={size} page={page}
+            onChange={(page, size) => { setSize(size); setPage(page); }} /> : null;
+    return { rows: items.slice((page - 1) * size, page * size), pages, setPage };
+}
+
+function StudentProgress({ course, studentId, selected }: {
+    course: Course; studentId: number; selected?: Course[number];
+}) {
+    const { state, map, run, completed } = studentResult(course, studentId, selected);
+    if (!selected) return (
+        <>
+            <strong>{completed} {text.of} {course.length}</strong>
+            <small>{map ? map.code : text[state]}</small>
+        </>
+    );
+    return (
+        <>
+            <strong className="group-result" data-state={state}>
+                {state === "locked" && <Icon name="lock" />}
+                {state === "finished" && <Icon name="check" />}
+                {text[state]}
+            </strong>
+            {run && <small>{text.moves} · {run.moves}
+                {run.finished_at && <> · <MoscowTime at={run.finished_at} /></>}</small>}
+        </>
+    );
+}
+
+export default function GroupDetails({ group, busy, edit, grant }: Props) {
+    const roster = useRef<HTMLElement>(null);
+    const [filter, setFilter] = useState("");
+    const [target, setTarget] = useState<number>();
+    const course = useMemo(() => courseFor(group.assignments), [group.assignments]);
+    const selected = course.find(row => row.id === target);
+    const term = filter.trim().replace(/^@+/, "").toLowerCase();
+    const maps = useLocalPage(course);
+    const students = useLocalPage(group.students.filter(student =>
+        !term || [fullName(student), student.last_name + " " + student.first_name, student.username]
+            .some(name => name.toLowerCase().includes(term))));
+    const options = [{ value: undefined, label: text.allMazes },
+        ...course.map(row => ({ value: row.id, label: row.number + ". " + row.code }))];
+
+    return (
+        <>
+            <section className="group-section" aria-label={text.mazes}>
+                <div className="group-tools">
+                    <h3>{text.mazes} <small>{group.maze_count}</small></h3>
+                    <button className="maze-button maze-button--primary" type="button" disabled={busy}
+                        onClick={() => edit({ action: "mazes", group })}>
+                        <Icon name="plus" />{text.addMazes}
+                    </button>
+                    {maps.pages}
+                </div>
+                {!course.length ? <p className="admin-panel admin-loading">{text.noMazes}</p> : <>
+                    <p className="group-hint">{text.sequence}</p>
+                    <div className="admin-panel">
+                        <table className="group-maps">
+                            <thead><tr>
+                                <th>{text.number}</th><th>{mazes.code}</th><th>{mazes.size}</th>
+                                <th>{text.finishCount}</th><th>{text.winner}</th><th aria-label={text.removeMaze} />
+                            </tr></thead>
+                            <tbody>
+                                {maps.rows.map(map => (
+                                    <tr key={map.id} data-selected={map.id === selected?.id}>
+                                        <td>{map.number}</td>
+                                        <th scope="row">
+                                            <Link to={"/game?maze=" + map.maze_id + "&edit=0"} title={mazes.view}>
+                                                {map.code}
+                                            </Link>
+                                            {map.closed ? <small>{text.closed}</small> : map.closes_at &&
+                                                <small>{text.closes} <MoscowTime at={map.closes_at} /></small>}
+                                        </th>
+                                        <td>{map.width} × {map.height}</td>
+                                        <td>
+                                            <button type="button" className="maze-button group-result"
+                                                title={text.progress} aria-label={text.progress + " · " + map.code}
+                                                onClick={() => {
+                                                    setTarget(map.id);
+                                                    roster.current?.scrollIntoView({ block: "start" });
+                                                }}>
+                                                <Icon name="finish" />{map.finished} {text.of} {group.student_count}
+                                            </button>
+                                        </td>
+                                        <td>{map.winner ? <>
+                                            <CodeforcesHandle username={map.winner} />
+                                            {map.won_at && <small><MoscowTime at={map.won_at} /></small>}
+                                        </> : "—"}</td>
+                                        <td>
+                                            <button className="maze-button maze-button--icon maze-button--quiet"
+                                                type="button" title={text.removeMaze} disabled={busy}
+                                                aria-label={text.removeMaze + " · " + map.code}
+                                                onClick={() => edit({ action: "removeMaze", groupId: group.id, maze: map })}>
+                                                <Icon name="trash" />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </>}
+            </section>
+            <section className="group-section" aria-label={text.students} ref={roster}>
+                <div className="group-tools">
+                    <h3>{text.students} <small>{group.student_count}</small></h3>
+                    <button className="maze-button maze-button--primary" type="button" disabled={busy}
+                        onClick={() => edit({ action: "students", group })}>
+                        <Icon name="addUser" />{text.addStudents}
+                    </button>
+                    {!!group.students.length && (
+                        <Search label={account.requests.search} value={filter}
+                            onChange={value => { setFilter(value); students.setPage(1); }} />
+                    )}
+                    {!!course.length && !!group.students.length && (
+                        <Select label={text.progress} options={options} value={selected?.id} onChange={setTarget} />
+                    )}
+                    {students.pages}
+                </div>
+                {!students.rows.length ? <p className="admin-panel admin-loading" role="status">
+                    {group.students.length ? text.noMatches : text.noStudents}
+                </p> : (
+                    <div className="admin-panel">
+                        <table className="group-students">
+                            <thead><tr>
+                                <th>{account.requests.applicant}</th><th>{adminUsers.columns.username}</th>
+                                <th>{text.steps}</th><th>{text.progress}</th><th aria-label={text.removeStudent} />
+                            </tr></thead>
+                            <tbody>
+                                {students.rows.map(student => (
+                                    <tr key={student.id}>
+                                        <th scope="row"><div className="group-student">
+                                            <DiceAvatar avatar={student.avatar} />{fullName(student)}
+                                        </div></th>
+                                        <td><CodeforcesHandle username={student.username} /></td>
+                                        <td><StepGrant groupId={group.id} student={student} busy={busy} grant={grant} /></td>
+                                        <td>{course.length ? <StudentProgress course={course} selected={selected}
+                                            studentId={student.id} /> : "—"}</td>
+                                        <td>
+                                            <button type="button" className="maze-button maze-button--icon maze-button--quiet"
+                                                disabled={busy} title={text.removeStudent}
+                                                aria-label={text.removeStudent + " · " + student.username}
+                                                onClick={() => edit({ action: "removeStudent", groupId: group.id, student })}>
+                                                <Icon name="trash" />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
+        </>
+    );
+}

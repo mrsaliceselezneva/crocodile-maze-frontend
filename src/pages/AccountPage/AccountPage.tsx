@@ -4,7 +4,6 @@ import type { User } from "@/api/auth";
 import { account, common, mazes } from "@/i18n";
 import crocodile from "@/assets/auth/crocodile.png";
 import entrance from "@/assets/maze/entrance.png";
-import passage from "@/assets/account/mazeart.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
@@ -14,6 +13,7 @@ import "./AccountPage.css";
 import "./RegistrationRequests.css";
 
 const MazesPage = lazy(() => import("../Admin/mazes/MazesPage"));
+const GamePage = lazy(() => import("../Game/GamePage"));
 const InventoryPage = lazy(() => import("../Inventory/InventoryPage"));
 const AdminLayout = lazy(() => import("../Admin/AdminLayout"));
 
@@ -92,14 +92,15 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const manageMazes = user.role === "ADMIN" && page.path === "/game";
     const [mazeHeader, setMazeHeader] = useState<HTMLDivElement | null>(null);
     const unsavedMaze = useRef(false);
-    const management = users || items || monsters || manageMazes;
+    const groups = user.role === "ADMIN" && page.icon === "team";
+    const studentGame = user.role === "STUDENT" && page.path === "/game";
+    const management = users || items || monsters || groups || manageMazes;
     const backpack = page.path === "/backpack";
     const requests = useRegistrationRequests(user, users);
     const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
     const overlayOpen = overlay && expanded && links.length > 0;
-    const image = page.icon === "maze" && user.role === "STUDENT" ? passage : entrance;
 
     return (
         <div className={overlay ? "account account--overlay" : "account"}>
@@ -130,10 +131,14 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            <main className={backpack ? "account__inventory" : management ? "account__requests" : "account__stage"} inert={overlayOpen}>
+            <main className={backpack ? "account__inventory" : management || studentGame ? "account__requests" : "account__stage"} inert={overlayOpen}>
                 {manageMazes ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         {mazeHeader && <MazesPage key={user.id} userId={user.id} header={mazeHeader} dirty={unsavedMaze} />}
+                    </Suspense>
+                ) : studentGame ? (
+                    <Suspense fallback={<p role="status">{common.loading}</p>}>
+                        <GamePage key={user.id} userId={user.id} />
                     </Suspense>
                 ) : backpack ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
@@ -142,12 +147,12 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 ) : management ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         <AdminLayout key={user.id} user={user} requests={users ? requests : undefined}
-                            monsters={monsters} />
+                            monsters={monsters} groups={groups} />
                     </Suspense>
                 ) : (
                     <>
                         <div className="maze-deck">
-                            <TorchArt src={image} className="maze-deck__art" />
+                            <TorchArt src={entrance} className="maze-deck__art" />
                         </div>
                         {guest
                             ? <GuestRequest user={user} checking={checking} onCheck={onCheck} />

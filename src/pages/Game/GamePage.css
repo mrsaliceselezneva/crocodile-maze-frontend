@@ -1,0 +1,197 @@
+.game-page {
+    --edge: #414940;
+    --faint: #bcc6bc;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    max-width: 1150px;
+    margin-inline: auto;
+    font: 14px/1.45 "Maze Sans", var(--sans);
+    overflow-wrap: anywhere;
+}
+
+.game-page h2, .game-page h3 { margin: 0; font: 600 18px/1.25 "Maze Sans", var(--sans); }
+.game-page h2 { font: 600 clamp(21px, 2.4vw, 29px)/1.2 var(--serif); }
+.game-page svg { vertical-align: middle; }
+.game-note { color: var(--faint); font: 400 14px/1.45 "Maze Sans", var(--sans); }
+.game-page [role="alert"], .game-wallet small { color: #ffaaa1; }
+.game-panel {
+    border: 1px solid var(--edge);
+    background: #1b211ff5;
+    border-radius: 17px;
+    padding: 18px;
+    box-shadow: 0 10px 24px #060e0e29;
+}
+
+.game-tools, .game-wallet, .game-wallet summary, .game-balance, .game-group h2, .game-stats, .game-stats span,
+.game-camp, .game-encounter h3, .game-result h2, .game-failure {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.game-tools, .game-wallet { flex-wrap: wrap; }
+.game-tools { gap: 16px; }
+.game-tools h2 span { display: block; }
+.game-wallet { margin-left: auto; justify-content: flex-end; position: relative; }
+.game-balance, .game-wallet summary strong, .game-stats strong, .game-camp, .game-order, .game-rewards dd {
+    color: var(--color-accent-text);
+}
+.game-balance { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.game-balance svg { color: #ec786a; font-size: 24px; }
+.game-wallet summary {
+    cursor: pointer;
+    min-height: 40px;
+    list-style: none;
+    padding: 6px 10px;
+    background: #1b211e;
+    border: 1px solid var(--edge);
+    border-radius: 11px;
+}
+.game-wallet summary::-webkit-details-marker { display: none; }
+.game-wallet summary span { max-width: 220px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.game-wallet summary:hover { border-color: var(--color-accent-text); }
+.game-wallet details[open] summary svg { transform: rotate(180deg); }
+.game-wallet small { flex-basis: 100%; text-align: right; }
+.game-rewards {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + 8px);
+    right: 0;
+    width: min(390px, 90vw);
+    background: #202722;
+    max-height: 62dvh;
+    overflow: auto;
+    box-shadow: 0 12px 50px #000b;
+}
+.game-rewards dl { display: grid; grid-template-columns: 1fr auto; margin: 0; gap: 4px; }
+.game-rewards dd { font-weight: 650; text-align: right; }
+
+.game-group h2 { margin-bottom: 12px; }
+.game-group h2 svg { color: var(--color-accent-text); font-size: 22px; flex: none; }
+.game-group ol { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.game-group li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto minmax(165px, auto);
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+}
+.game-group li + li { border-top: 1px solid var(--edge); }
+.game-group li[data-active="true"] { background: linear-gradient(110deg, #303f30, #232d26); }
+.game-group li > :last-child { justify-self: end; }
+.game-group h3 .game-note { margin-left: 9px; white-space: nowrap; }
+.game-order {
+    display: grid;
+    place-items: center;
+    background: #121b17;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+    font-weight: 650;
+}
+.game-group li[data-active="true"] .game-order { color: var(--color-on-accent); background: var(--color-accent-text); }
+.game-empty, .passage, .game-play { display: grid; justify-items: center; gap: 12px; }
+.game-empty { text-align: center; color: var(--faint); }
+.game-empty .maze-deck { width: min(300px, 40dvh, 85%); }
+.game-play {
+    grid-template-columns: minmax(250px, 435px) minmax(248px, 315px);
+    align-items: start;
+    justify-content: center;
+    gap: clamp(20px, 5vw, 75px);
+    margin-top: clamp(0px, 4dvh - 26px, 30px);
+}
+.game-play aside, .game-result, .game-encounter, .travel-log, .game-rewards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+.game-play aside, .passage { width: 100%; min-width: 0; }
+.game-result { border-color: #9eb881; background: #2b382d; }
+.game-result h2 svg { flex: none; color: #ff8c77; }
+.game-stats { justify-content: space-between; font-size: 16px; font-variant-numeric: tabular-nums; }
+.game-stats svg { color: #d7ddc9; font-size: 19px; }
+.game-encounter .game-stats span:first-child svg { color: #ff8372; }
+.game-encounter .game-stats span:last-child svg { color: #f8cf78; }
+.game-encounter h3 svg { color: #d8a2ff; }
+.game-action { display: block; }
+.travel-map {
+    width: 100%;
+    height: min(27dvh, 230px);
+    border-radius: 11px;
+    background: #131916;
+    padding: 12px;
+}
+.travel-log .game-note { text-align: center; }
+.passage { gap: 9px; }
+.passage > .game-note { text-align: center; max-width: 310px; }
+.passage__card { user-select: none; -webkit-touch-callout: none; transition: transform .18s ease; }
+.passage__card[data-active="true"] { cursor: grab; touch-action: none; }
+.passage__card[data-active="true"]:active { cursor: grabbing; }
+.passage__card::after, .passage__card > * { pointer-events: none; }
+.passage__card[data-tilt="LEFT"] { transform: translateX(-6px) rotate(-3deg); }
+.passage__card[data-tilt="RIGHT"] { transform: translateX(6px) rotate(3deg); }
+.passage__card[data-tilt="UP"] { transform: translateY(-7px) perspective(800px) rotateX(7deg); }
+.passage__card[data-tilt="DOWN"] { transform: translateY(7px) perspective(800px) rotateX(-7deg); }
+.passage__card[data-blocked="true"]::after { box-shadow: inset 0 0 45px 10px #d83131c7; }
+.passage__label, .passage__warning {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: absolute;
+    bottom: 13%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 12px;
+    background: #141a16ed;
+    border: 1px solid #e8eee52b;
+    padding: 8px 15px;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.passage__warning { bottom: 45%; background: #902f27; }
+.passage__label svg { font-size: 23px; }
+.passage__label:is([data-cell="START"], [data-cell="FINISH"]) svg { color: #ff7169; }
+.passage__label[data-cell="CHEST"] svg { color: #d09b6a; }
+.passage__label[data-cell="MERCHANT"] svg { color: #ffd05e; }
+.passage__label[data-cell="MONSTER"] svg { color: #c390ff; }
+.passage__label[data-cell="CAMP"] svg { color: #88db8e; }
+.passage__arrows { display: flex; gap: 10px; }
+.passage__arrows button { width: clamp(49px, 6vw, 62px); height: 48px; color: var(--color-accent-text); }
+.passage__arrows button svg { font-size: 25px; }
+.passage__arrows button:disabled { opacity: .43; color: var(--faint); }
+.passage__arrows [data-direction="LEFT"] svg { transform: rotate(180deg); }
+.passage__arrows [data-direction="UP"] svg { transform: rotate(-90deg); }
+.passage__arrows [data-direction="DOWN"] svg { transform: rotate(90deg); }
+
+@media (max-width: 1080px) {
+    .game-wallet summary span { max-width: 120px; }
+    .game-wallet button span { display: none; }
+    .game-tools { gap: 10px; }
+    .game-group li { grid-template-columns: 38px minmax(0, 1fr) auto auto; }
+}
+@media (max-width: 680px) {
+    .game-page { gap: 15px; }
+    .game-play { grid-template-columns: minmax(0, 1fr); margin: 0; }
+    .passage__card { width: min(100%, 41dvh, 325px); }
+    .game-play:has(.game-result) aside { grid-row: 1; }
+    .game-play:has(.game-result) .passage { display: none; }
+    .game-wallet { gap: 7px; }
+    .game-tools > button span, .game-wallet summary span { display: none; }
+    .game-tools h2 { font-size: 19px; }
+    .game-tools h2 span { max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .game-group li { gap: 8px; padding: 14px 12px; grid-template-columns: 32px minmax(0, 1fr) auto; }
+    .game-group li > :last-child { grid-column: 3; grid-row: 1 / span 2; max-width: 128px; }
+    .game-group li > :nth-child(3) { grid-column: 2; }
+    .game-order { width: 30px; height: 30px; font-size: 16px; }
+    .game-group h3 .game-note { display: block; margin: 0; }
+    .game-group .maze-button { white-space: normal; }
+    .game-page .game-note { font-size: 13px; }
+    .game-wallet summary { padding-inline: 8px; gap: 4px; }
+    .game-balance { font-size: 18px; gap: 5px; }
+    .game-balance svg { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .passage .passage__card[data-tilt] { transition: none; transform: none; }
+}

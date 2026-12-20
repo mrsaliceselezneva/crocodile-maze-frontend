@@ -6,21 +6,24 @@ import type { useRegistrationRequests } from "../AccountPage/useRegistrationRequ
 import "./AdminLayout.css";
 
 const UsersPage = lazy(() => import("./users/UsersPage"));
+const GroupsPage = lazy(() => import("./groups/GroupsPage"));
 const MonstersPage = lazy(() => import("./monsters/MonstersPage"));
 const ItemsPage = lazy(() => import("./items/ItemsPage"));
 
 type Props = {
     user: User;
     monsters: boolean;
+    groups: boolean;
     requests?: ReturnType<typeof useRegistrationRequests>;
 };
 
-export default function AdminLayout({ user, requests, monsters }: Props) {
+export default function AdminLayout({ user, requests, monsters, groups }: Props) {
     return (
         <ToastProvider>
             <div className="admin-content">
                 <Suspense fallback={<div className="admin-loading" role="status">{common.loading}</div>}>
                     {requests ? <UsersPage user={user} requests={requests} />
+                        : groups ? <GroupsPage userId={user.id} />
                         : monsters ? <MonstersPage user={user} /> : <ItemsPage user={user} />}
                 </Suspense>
             </div>

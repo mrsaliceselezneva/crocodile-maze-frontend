@@ -1,0 +1,121 @@
+import type { Avatar } from "../../../api/avatar.ts";
+import text from "../../../i18n/ru/groups.json" with { type: "json" };
+
+export type GroupRow = { id: number; name: string; student_count: number; maze_count: number };
+export type Student = {
+    id: number;
+    username: string;
+    first_name: string;
+    last_name: string;
+    avatar?: Avatar | null;
+    steps: number;
+};
+type Progress = { student_id: number; moves: number; finished_at: string | null };
+export type Assignment = {
+    id: number;
+    maze_id: number;
+    code: string;
+    width: number;
+    height: number;
+    path_length: number;
+    winner: string | null;
+    won_at: string | null;
+    closes_at: string | null;
+    closed: boolean;
+    progress: Progress[];
+};
+export type Group = GroupRow & { students: Student[]; assignments: Assignment[] };
+export type PickKind = "students" | "mazes";
+export type Candidate = { id: number; title: string; subtitle: string; avatar?: Avatar | null };
+export type Filter = { page: number; size: number; search: string };
+export const batchLimit = 1000;
+export const maxSteps = 2_147_483_647;
+
+function integer(value: number, min = 0) {
+    return Number.isSafeInteger(value) && value >= min;
+}
+
+function timestamp(value: string | null) {
+    return value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
+}
+
+export function readGroupRow(row: GroupRow) {
+    if (!row || !integer(row.id, 1) || typeof row.name !== "string" || !row.name.trim()
+        || !integer(row.student_count) || !integer(row.maze_count)) throw new Error(text.invalid);
+    return row;
+}
+
+export function readGroup(group: Group, expectedId?: number) {
+    readGroupRow(group);
+    if ((expectedId !== undefined && group.id !== expectedId)
+        || !Array.isArray(group.students) || !Array.isArray(group.assignments)
+        || group.students.length !== group.student_count || group.assignments.length !== group.maze_count) {
+        throw new Error(text.invalid);
+    }
+    const students = new Set<number>();
+    for (const student of group.students) {
+        if (!student || !integer(student.id, 1) || students.has(student.id)
+            || typeof student.username !== "string" || !student.username.trim()
+            || typeof student.first_name !== "string" || typeof student.last_name !== "string"
+            || !integer(student.steps) || student.steps > maxSteps) throw new Error(text.invalid);
+        students.add(student.id);
+    }
+    const mazes = new Set<number>();
+    for (const map of group.assignments) {
+        if (!map || !integer(map.id, 1) || !integer(map.maze_id, 1) || mazes.has(map.maze_id)
+            || typeof map.code !== "string" || !map.code || !integer(map.width, 2) || !integer(map.height, 2)
+            || !integer(map.path_length, 1) || !Array.isArray(map.progress) || !timestamp(map.won_at)
+            || !timestamp(map.closes_at) || typeof map.closed !== "boolean" || (map.closed && !map.closes_at)
+            || (map.won_at === null) !== (map.closes_at === null)
+            || (map.winner !== null && typeof map.winner !== "string")) throw new Error(text.invalid);
+        mazes.add(map.maze_id);
+        const seen = new Set<number>();
+        for (const run of map.progress) {
+            if (!run || !students.has(run.student_id) || seen.has(run.student_id)
+                || !integer(run.moves) || !timestamp(run.finished_at)) throw new Error(text.invalid);
+            seen.add(run.student_id);
+        }
+    }
+    return group;
+}
+
+export function fullName(student: Pick<Student, "first_name" | "last_name" | "username">) {
+    return [student.first_name, student.last_name].join(" ").trim() || student.username;
+}
+
+export function pageParams({ page, size, search }: Filter) {
+    const params = new URLSearchParams({ page: String(page), page_size: String(size) });
+    if (search.trim()) params.set("search", search.trim());
+    return params;
+}
+
+// Map запоминает порядок выбора при поиске и смене страниц. Повторный выбор переносит карту в конец.
+export function toggleChoice(current: Map<number, Candidate>, row: Candidate) {
+    const next = new Map(current);
+    if (next.has(row.id)) next.delete(row.id);
+    else if (next.size < batchLimit) next.set(row.id, row);
+    return next;
+}
+
+export function courseFor(assignments: Assignment[]) {
+    return assignments.map((row, index) => ({
+        ...row,
+        number: index + 1,
+        finished: row.progress.filter(run => run.finished_at).length,
+        runs: new Map(row.progress.map(run => [run.student_id, run])),
+    }));
+}
+
+export type Course = ReturnType<typeof courseFor>;
+
+export function studentResult(course: Course, studentId: number, selected?: Course[number]) {
+    // Закрытые карты больше не блокируют следующую, но в счётчик входят только личные финиши.
+    const current = course.find(item => !item.closed && !item.runs.get(studentId)?.finished_at);
+    const map = selected ?? current;
+    const run = map?.runs.get(studentId);
+    const completed = course.filter(item => item.runs.get(studentId)?.finished_at).length;
+    const state = !map ? (completed === course.length ? "completed" : "ended")
+        : run?.finished_at ? "finished" : map.closed ? "closed" : map.id !== current?.id ? "locked"
+            : run ? "inProgress" : "notStarted";
+    return { state, map, run, completed } as const;
+}
