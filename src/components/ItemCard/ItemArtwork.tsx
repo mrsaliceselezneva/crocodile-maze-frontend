@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { GameItem } from "./item";
 import "./ItemCard.css";
 
-type Props = { item: Pick<GameItem, "category" | "image" | "equipment_slot"> };
+type Props = { item: Pick<GameItem, "category" | "image" | "size"> };
 
-function Illustration({ category, equipment_slot }: Props["item"]) {
-    switch (category === "WEAPON" && equipment_slot === "off_hand" ? "DAGGER" : category) {
+function Illustration({ category, size }: Props["item"]) {
+    switch (category === "WEAPON" && size === "SMALL" ? "DAGGER" : category) {
         case "ACCESSORY":
             return (
                 <g transform="rotate(-22 48 48)">

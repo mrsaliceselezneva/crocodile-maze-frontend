@@ -100,16 +100,11 @@
     white-space: pre-line;
 }
 
-.item-card__stats, .item-card__stats div {
+.item-card__stats {
     display: flex;
     align-items: baseline;
     gap: 6px;
-}
-
-.item-card__stats {
     margin: 10px 0 0;
-    flex-wrap: wrap;
-    column-gap: 18px;
     color: var(--color-text-muted);
 }
 

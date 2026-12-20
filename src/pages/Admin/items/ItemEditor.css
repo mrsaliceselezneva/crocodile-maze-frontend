@@ -76,7 +76,14 @@
 
 .item-editor__stats > .maze-field { flex: 1 1 90px; }
 .item-editor__stats > .maze-field:first-child { flex-basis: 152px; }
-.item-editor__stats > .maze-field:last-child { flex-basis: 198px; }
+.item-editor__stats > .maze-field:last-child { flex-basis: 150px; }
+
+.item-editor__size-hint {
+    font-size: 13px;
+    color: var(--color-text-muted);
+    margin-top: -6px;
+}
+
 .item-effects__header .maze-button:disabled { opacity: .48; }
 
 .item-effects {

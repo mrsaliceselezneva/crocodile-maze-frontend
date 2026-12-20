@@ -10,8 +10,8 @@ export type GameItem = {
     category: Category | "";
     rarity: Rarity;
     image: string | null;
-    equipment_slot: string;
-    action_cost: number;
+    size: keyof typeof text.sizes;
+    action_type: keyof typeof text.actionTypes;
     damage: number | null;
     defense: number | null;
     effects: ItemEffect[];

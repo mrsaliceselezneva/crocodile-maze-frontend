@@ -11,29 +11,42 @@ const item = {
     effects: [{ code: "cold_damage", value: 2.5 }, { code: "speed", value: -1 }],
 };
 
-test("выбор категории задаёт слот, лишняя характеристика сбрасывается", () => {
+test("размер и тип действия сохраняются при смене категории, слот определяет сервер", () => {
     const draft = initialDraft({ mode: "edit", item });
-    assert.equal(draft.equipment_slot, "main_hand");
-    assert.equal(normalizeDraft({ ...draft, equipment_slot: "off_hand" }).equipment_slot, "off_hand");
     assert.deepEqual(Object.keys(items.categories), ["WEAPON", "ARMOR", "ACCESSORY", "CONSUMABLE"]);
-    for (const [category, slot] of [["ARMOR", "body"], ["ACCESSORY", "accessory"], ["CONSUMABLE", ""]]) {
-        const updated = normalizeDraft({ ...draft, category, damage: 22, defense: 5, action_cost: 3 });
-        assert.equal(updated.equipment_slot, slot);
-        assert.equal(updated.damage, null);
+    for (const category of Object.keys(items.categories)) {
+        const updated = normalizeDraft({ ...draft, category, damage: 22, defense: 5, size: "SMALL", action_type: "FULL" });
+        assert.equal(updated.damage, category === "WEAPON" ? 22 : null);
         assert.equal(updated.defense, category === "ARMOR" ? 5 : null);
-        assert.equal(updated.action_cost, 3);
+        assert.equal(updated.size, "SMALL");
+        assert.equal(updated.action_type, "FULL");
         assert.deepEqual(updated.effects, item.effects);
-        for (const field of ["is_equippable", "is_usable", "max_stack"]) assert.ok(!(field in updated));
+        for (const field of ["equipment_slot", "is_equippable", "is_usable", "max_stack", "action_cost"]) {
+            assert.ok(!(field in updated));
+        }
     }
 });
 
-test("урон и защита положительны, стоимость применения может равняться нулю", () => {
-    const draft = initialDraft({ mode: "edit", item });
-    for (const value of [-1, 0.1, NaN, 2147483648]) {
-        assert.ok(validateDraft({ ...draft, action_cost: value }).action_cost);
+test("размер и тип действия выбираются независимо из двух значений", () => {
+    for (const size of ["SMALL", "LARGE"]) {
+        for (const action_type of ["QUICK", "FULL"]) {
+            const row = readItem({ ...item, size, action_type, equipment_slot: "hands" });
+            const copy = initialDraft({ mode: "copy", item: row });
+            assert.deepEqual(validateDraft(copy), {});
+            assert.equal(copy.size, size);
+            assert.equal(copy.action_type, action_type);
+        }
     }
-    assert.deepEqual(validateDraft({ ...draft, action_cost: 0 }), {});
-    assert.ok(validateDraft({ ...draft, equipment_slot: "head" }).equipment_slot);
+    for (const [field, values] of [["action_type", [0, 1, 2, "SLOW"]], ["size", ["MEDIUM", "off_hand", null]]]) {
+        for (const value of values) {
+            assert.ok(validateDraft({ ...item, [field]: value })[field]);
+            assert.throws(() => readItem({ ...item, [field]: value }));
+        }
+    }
+});
+
+test("урон и защита положительны", () => {
+    const draft = initialDraft({ mode: "edit", item });
     assert.ok(validateDraft({ ...draft, damage: 0 }).damage);
     const armor = { ...draft, category: "ARMOR", ...categoryDefaults("ARMOR") };
     assert.deepEqual(validateDraft(armor), {});
@@ -43,11 +56,11 @@ test("урон и защита положительны, стоимость пр
 
 test("эффекты хранятся по одному разу, локализованы и сохраняются при копировании", () => {
     const effects = [{ code: "fire", value: 4 }, { code: "poison", value: 3 }, { code: "old_effect", value: -1 }];
-    const copy = initialDraft({ mode: "copy", item: { ...item, effects, damage: 10, action_cost: 2 } });
+    const copy = initialDraft({ mode: "copy", item: { ...item, effects, damage: 10, action_type: "FULL" } });
     assert.equal(items.effects.fire, "Огонь");
     assert.equal(items.effects.poison, "Отравление");
     assert.equal(copy.damage, 10);
-    assert.equal(copy.action_cost, 2);
+    assert.equal(copy.action_type, "FULL");
     assert.deepEqual(normalizeDraft(copy).effects, effects);
     assert.deepEqual(validateDraft(copy), {});
     assert.ok(validateDraft({ ...copy, effects: [...effects, effects[0]] }).effects_3_code);

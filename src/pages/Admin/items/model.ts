@@ -26,17 +26,18 @@ export function listParams(filter: Filters) {
 
 const maxNumber = 2_147_483_647;
 
-function inRange(value: number | null, min: number) {
-    return value !== null && Number.isInteger(value) && value >= min && value <= maxNumber;
+function validStat(value: number | null) {
+    return value !== null && Number.isInteger(value) && value >= 1 && value <= maxNumber;
 }
 
 export function readItem(item: Item): Item {
     if (!item || !Number.isSafeInteger(item.id) || item.id < 1 || typeof item.name !== "string"
         || !item.name.trim() || typeof item.description !== "string"
-        || typeof item.is_archived !== "boolean" || !inRange(item.action_cost, 0)
-        || (item.category === "WEAPON" ? !inRange(item.damage, 1) : item.damage !== null)
-        || (item.category === "ARMOR" ? !inRange(item.defense, 1) : item.defense !== null)
-        || typeof item.equipment_slot !== "string" || (item.image !== null && typeof item.image !== "string")
+        || typeof item.is_archived !== "boolean"
+        || !Object.keys(text.sizes).includes(item.size) || !Object.keys(text.actionTypes).includes(item.action_type)
+        || (item.category === "WEAPON" ? !validStat(item.damage) : item.damage !== null)
+        || (item.category === "ARMOR" ? !validStat(item.defense) : item.defense !== null)
+        || (item.image !== null && typeof item.image !== "string")
         || !Array.isArray(item.effects) || item.effects.some(effect =>
             !effect || typeof effect.code !== "string" || !codePattern.test(effect.code) || !Number.isFinite(effect.value))) {
         throw new Error(text.invalidResponse);
@@ -50,9 +51,7 @@ export function readItem(item: Item): Item {
 }
 
 export function categoryDefaults(category: GameItem["category"]) {
-    const slots = { WEAPON: "main_hand", ARMOR: "body", ACCESSORY: "accessory", CONSUMABLE: "", "": "" };
     return {
-        equipment_slot: slots[category],
         damage: category === "WEAPON" ? 1 : null,
         defense: category === "ARMOR" ? 1 : null,
     };
@@ -62,14 +61,14 @@ export function initialDraft(editor: Editor): Draft {
     if (editor.mode === "create") {
         return {
             name: "", description: "", category: "WEAPON", rarity: "COMMON",
-            ...categoryDefaults("WEAPON"), action_cost: 1, effects: [],
+            ...categoryDefaults("WEAPON"), size: "LARGE", action_type: "QUICK", effects: [],
         };
     }
 
-    const { name, description, category, rarity, equipment_slot, damage, defense, action_cost, effects } = editor.item;
+    const { name, description, category, rarity, size, action_type, damage, defense, effects } = editor.item;
     return {
         name: editor.mode === "copy" ? (text.copyName + name).slice(0, 150) : name,
-        description, category, rarity, equipment_slot, damage, defense, action_cost,
+        description, category, rarity, size, action_type, damage, defense,
         effects: effects.map(effect => ({ ...effect })),
     };
 }
@@ -81,10 +80,10 @@ export function normalizeDraft(values: Draft): Draft {
         description: values.description.trim(),
         category,
         rarity: values.rarity,
-        equipment_slot: category === "WEAPON" ? values.equipment_slot : categoryDefaults(category).equipment_slot,
+        size: values.size,
+        action_type: values.action_type,
         damage: category === "WEAPON" ? values.damage : null,
         defense: category === "ARMOR" ? values.defense : null,
-        action_cost: values.action_cost,
         effects: values.effects.map(({ code, value }) => ({ code, value })),
     };
 }
@@ -94,12 +93,10 @@ export function validateDraft(draft: Draft) {
     if (!draft.name) errors.name = text.required;
     else if (draft.name.length > 150) errors.name = text.maxName;
     if (!draft.category) errors.category = text.chooseCategory;
-    if (draft.category === "WEAPON") {
-        if (!Object.keys(text.slots).includes(draft.equipment_slot)) errors.equipment_slot = text.required;
-        if (!inRange(draft.damage, 1)) errors.damage = text.statRange;
-    }
-    if (draft.category === "ARMOR" && !inRange(draft.defense, 1)) errors.defense = text.statRange;
-    if (!inRange(draft.action_cost, 0)) errors.action_cost = text.costRange;
+    if (!Object.keys(text.sizes).includes(draft.size)) errors.size = text.required;
+    if (!Object.keys(text.actionTypes).includes(draft.action_type)) errors.action_type = text.required;
+    if (draft.category === "WEAPON" && !validStat(draft.damage)) errors.damage = text.statRange;
+    if (draft.category === "ARMOR" && !validStat(draft.defense)) errors.defense = text.statRange;
     const seen = new Set<string>();
     draft.effects.forEach(({ code, value }, i) => {
         if (!codePattern.test(code)) errors[`effects_${i}_code`] = text.effectHint;

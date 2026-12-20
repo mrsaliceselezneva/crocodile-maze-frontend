@@ -1,0 +1,57 @@
+.item-card__marks {
+    position: absolute;
+    inset: auto 5px 3px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.item-card__marks button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 4px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--color-text);
+    cursor: help;
+    pointer-events: auto;
+}
+
+.item-card__marks svg {
+    width: 23px;
+    height: 23px;
+    filter: drop-shadow(0 1px 2px #000d);
+}
+
+.item-card__marks button::after {
+    content: attr(aria-label);
+    display: none;
+    position: absolute;
+    bottom: 100%;
+    max-width: min(100% - 16px, 210px);
+    padding: 7px 10px;
+    background: #101612;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    font: 400 13px/1.35 "Maze Sans", var(--sans);
+    text-align: left;
+    box-shadow: 0 3px 12px #0006;
+    pointer-events: none;
+}
+
+.item-card__size::after { left: 3px; }
+.item-card__action::after { right: 3px; }
+.item-card__marks button:focus::after { display: block; }
+
+@media (hover: hover) {
+    .item-card__marks:has(:hover) button:focus:not(:hover)::after { display: none; }
+    .item-card__marks button:hover::after { display: block; }
+}
+
+@media (pointer: coarse) {
+    .item-card__marks button { min-width: 44px; min-height: 44px; }
+}
