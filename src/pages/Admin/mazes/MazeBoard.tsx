@@ -109,7 +109,7 @@ export default function MazeBoard({ grid, selected, onSelect, onChange, children
         if (header) header.inert = true;
         field.current?.focus({ preventScroll: true });
         function escape(event: globalThis.KeyboardEvent) {
-            if (event.key === "Escape" && !event.defaultPrevented) setFull(false);
+            if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) setFull(false);
         }
         document.addEventListener("keydown", escape);
         return () => {

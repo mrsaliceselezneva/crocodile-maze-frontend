@@ -110,7 +110,7 @@
 
 .new-maze__details, .new-maze__monster {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(290px, .75fr);
     gap: 20px;
 }
 
@@ -156,6 +156,16 @@
     }
 }
 
+@container new-maze (max-width: 1159px) {
+    .new-maze__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .new-maze .new-maze__objects {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 68px;
+    }
+    .new-maze__objects h2 { grid-column: 1 / -1; }
+}
+
 @container new-maze (max-width: 815px) {
     .new-maze__details { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .new-maze__panel { gap: 16px; }
@@ -163,6 +173,7 @@
 }
 
 @container new-maze (max-width: 599px) {
+    .new-maze .new-maze__objects { grid-template-columns: minmax(0, 1fr); }
     .new-maze__mode + .new-maze__size label:last-child { grid-column: 1 / -1; }
     .new-maze__methods { gap: 16px; margin-bottom: 16px; }
     .new-maze__methods button { font-size: 14px; gap: 6px; padding-inline: 0; }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mazes } from "../src/i18n/index.ts";
 import {
-    coordinates, edgeAt, emptyMaze, mazeActions, readGrid, readMaze, readyError, saveRequest, setCell, toggleWall,
+    bindChests, coordinates, edgeAt, emptyMaze, mazeActions, readGrid, readMaze, readyError, saveRequest, setCell, toggleWall,
 } from "../src/pages/Admin/mazes/model.ts";
 import {
     edgeVelocity, hitTest, maxScale, panBy, sameTarget, screenRow, viewport, wheelPixels, zoomAt,
@@ -10,7 +10,7 @@ import {
 
 const draft = {
     id: 8, revision: 3, code: "M-008", status: "DRAFT", path_length: null,
-    camps: 0, chests: 0, merchants: 0, monsters: [],
+    camps: 0, chests: 0, merchants: 0, monsters: [], mimics: [],
 };
 
 test("ручное создание позволяет сохранить неполный черновик и продолжить с его ревизии", () => {
@@ -54,15 +54,56 @@ test("правка сгенерированной карты сохраняет 
         if (generation === "FULL") objects.push({ index: 2, type: "MONSTER", monster_id: 7 });
         const grid = readGrid({ width: 3, height: 2, min_path: 3, generation, walls: [2, 2, 0, 0, 0, 0], objects });
         const original = structuredClone(grid);
-        const changed = setCell(toggleWall(grid, edgeAt(grid, 1, "Up")), 2, "CHEST");
+        const changed = setCell(toggleWall(grid, edgeAt(grid, 1, "Up")), 2, "CHEST", 12);
         const { body } = saveRequest(changed, "READY");
         assert.equal(readyError(changed), undefined);
         assert.equal(body.min_path, 3);
         assert.equal(body.generation, generation);
-        assert.deepEqual(body.objects.find(cell => cell.index === 2), { index: 2, type: "CHEST" });
+        assert.deepEqual(body.objects.find(cell => cell.index === 2), { index: 2, type: "CHEST", monster_id: 12 });
         assert.deepEqual(body.walls, [2, 0, 0, 0, 0, 0]);
         assert.deepEqual(grid, original);
     }
+});
+
+test("сундук требует мимика, смена типа клетки сбрасывает предыдущую привязку", () => {
+    const empty = emptyMaze(3, 2);
+    for (const id of [undefined, null, 0, -1, 1.5, "12"]) {
+        assert.throws(() => setCell(empty, 1, "CHEST", id), { message: mazes.chooseMimic });
+        const cell = { index: 1, type: "CHEST", monster_id: id };
+        assert.throws(() => readGrid({ ...empty, objects: [cell] }));
+    }
+    const chest = setCell(empty, 1, "CHEST", 12);
+    assert.deepEqual(readGrid(chest).objects, [{ index: 1, type: "CHEST", monster_id: 12 }]);
+    assert.equal(setCell(chest, 1, "CHEST", 12), chest);
+    const replaced = setCell(chest, 1, "CHEST", 14);
+    assert.equal(chest.objects[0].monster_id, 12);
+    assert.equal(saveRequest(replaced, "DRAFT").body.objects[0].monster_id, 14);
+    assert.deepEqual(setCell(replaced, 1, "MONSTER", 8).objects, [{ index: 1, type: "MONSTER", monster_id: 8 }]);
+    assert.deepEqual(setCell(replaced, 1, "CAMP").objects, [{ index: 1, type: "CAMP" }]);
+    assert.deepEqual(setCell(replaced, 1, "EMPTY"), empty);
+});
+
+test("старые сундуки читаются без подстановки, групповой выбор затрагивает только свободные", () => {
+    const source = readMaze({
+        ...emptyMaze(3, 2), ...draft, chests: 3,
+        mimics: [{ monster_id: 15, name: "Мимик", count: 1 }],
+        objects: [
+            { index: 0, type: "CHEST" }, { index: 1, type: "CHEST", monster_id: 15 },
+            { index: 2, type: "CHEST" }, { index: 3, type: "START" }, { index: 5, type: "FINISH" },
+        ],
+    });
+    for (const status of ["DRAFT", "READY"]) {
+        assert.throws(() => saveRequest(source, status, source), { message: mazes.unboundChests });
+    }
+    assert.throws(() => bindChests(source, 0));
+    const fixed = bindChests(source, 19);
+    const { body } = saveRequest(fixed, "READY", source);
+    assert.deepEqual(body.objects.slice(0, 3).map(c => c.monster_id), [19, 15, 19]);
+    assert.deepEqual(body.objects.slice(3), source.objects.slice(3));
+    assert.equal(source.objects[0].monster_id, undefined);
+    assert.equal(bindChests(fixed, 22), fixed);
+    assert.throws(() => readMaze({ ...source, chests: 0 }));
+    assert.throws(() => readMaze({ ...source, mimics: [{ monster_id: 0, name: "Мимик", count: 1 }] }));
 });
 
 test("стена общая для соседей, путь не перескакивает с конца строки в начало следующей", () => {

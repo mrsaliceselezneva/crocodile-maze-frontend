@@ -15,6 +15,7 @@
 .maze-toolbar .maze-back { margin-right: auto; }
 .maze-toolbar:has(~ * .maze-board--full) { visibility: hidden; }
 .maze-board-error { margin-bottom: 12px; }
+.maze-monster-link { color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 3px; }
 .maze-discard { width: min(94vw, 410px); }
 
 /* На телефоне колода разделов открывается слева от действий с лабиринтом. */

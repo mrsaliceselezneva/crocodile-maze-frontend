@@ -22,7 +22,7 @@ function api(t, ...responses) {
 
 const draft = {
     id: 21, code: "MZ-0021", revision: 1, status: "DRAFT", width: 3, height: 2,
-    path_length: null, camps: 0, chests: 0, merchants: 0, monsters: [],
+    path_length: null, camps: 0, chests: 0, merchants: 0, monsters: [], mimics: [],
 };
 
 test("копирование из списка передаёт версию исходника и получает отдельный черновик", async t => {

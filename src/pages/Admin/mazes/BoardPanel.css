@@ -11,3 +11,31 @@
 }
 
 .board-side .maze-popup .board-symbol { margin-right: 7px; }
+
+.board-mimic, .maze-mimics .maze-dialog__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.board-mimic--legacy {
+    color: #e9c47d;
+    border-top: 1px solid var(--rim);
+    padding-top: 12px;
+}
+
+.board-mimic button, .maze-mimics .maze-dialog__body button {
+    justify-content: flex-start;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.board-mimic button > svg, .maze-mimics button > svg:last-child { margin-left: auto; }
+.maze-mimics { --dialog-width: 410px; }
+.maze-mimics .board-symbol { font-size: 24px; }
+.maze-mimics .maze-dialog__body button[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+}
+.maze-mimics small { display: block; color: #c4c9bf; font: 400 13px/1.5 "Maze Sans", var(--sans); }

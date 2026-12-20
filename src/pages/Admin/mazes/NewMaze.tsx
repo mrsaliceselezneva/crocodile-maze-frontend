@@ -4,6 +4,7 @@ import { AdminApiError, adminRequest } from "@/api/admin";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { common, newMaze as text } from "@/i18n";
+import NoMimics from "./NoMimics";
 import { emptyMaze, readGrid, type MazeGrid } from "./model";
 import { useMazeMonsters } from "./useMazeMonsters";
 import "./NewMaze.css";
@@ -13,9 +14,7 @@ type MonsterCount = { monster_id: number; count: number };
 type NumberProps = { label: string; value: number; min: number; max: number; onChange: (value: number) => void };
 
 const methods = [{ key: "manual", icon: "edit" }, { key: "generation", icon: "wand" }] as const;
-const objects = [{ key: "camps", icon: "camp" }, { key: "chests", icon: "treasure" },
-    { key: "merchants", icon: "merchant" }] as const;
-const emptyCounts = { camps: 0, chests: 0, merchants: 0 };
+const objects = [{ key: "camps", icon: "camp" }, { key: "merchants", icon: "merchant" }] as const;
 
 function NumberInput({ label, value, min, max, onChange }: NumberProps) {
     return (
@@ -44,12 +43,21 @@ function Counter(props: NumberProps) {
     );
 }
 
-type MonsterProps = { userId: number; max: number; rows: MonsterCount[]; onChange: (rows: MonsterCount[]) => void };
+type MonsterProps = {
+    userId: number;
+    kind: "MONSTER" | "MIMIC";
+    max: number;
+    rows: MonsterCount[];
+    onChange: (rows: MonsterCount[]) => void;
+};
 
-function MonsterCounts({ userId, max, rows, onChange }: MonsterProps) {
+function MonsterCounts({ userId, kind, max, rows, onChange }: MonsterProps) {
     const query = useMazeMonsters(userId);
+    const mimic = kind === "MIMIC";
+    const label = mimic ? text.mimicType : text.monsterType;
     const selected = new Set(rows.map(row => row.monster_id));
-    const options = (query.data ?? []).map(({ id, name }) => ({ value: id, label: name }));
+    const options = (query.data ?? []).filter(option => option.kind === kind)
+        .map(({ id, name }) => ({ value: id, label: name }));
     const next = options.find(option => !selected.has(option.value));
 
     function update(index: number, patch: Partial<MonsterCount>) {
@@ -58,19 +66,19 @@ function MonsterCounts({ userId, max, rows, onChange }: MonsterProps) {
 
     return (
         <section className="admin-panel new-maze__monsters">
-            <h2><Icon name="beast" />{text.monsters}</h2>
+            <h2><Icon name={mimic ? "treasure" : "beast"} />{mimic ? text.chests : text.monsters}</h2>
             {query.isPending ? <p role="status">{common.loading}</p>
                 : query.error ? <p className="maze-error" role="alert">{query.error.message}{" "}
                     <button className="maze-button" type="button" disabled={query.isFetching}
                         onClick={() => void query.refetch()}>{common.retry}</button>
-                </p> : !options.length && <p>{text.emptyCatalog}</p>}
+                </p> : !options.length && (mimic ? <NoMimics /> : <p>{text.emptyCatalog}</p>)}
             {rows.map(({ monster_id, count }, index) => {
                 const available = options.filter(option => option.value === monster_id || !selected.has(option.value));
                 const name = available.find(option => option.value === monster_id)?.label;
                 if (!name) available.unshift({ value: monster_id, label: text.missingType });
                 return (
                     <div className="new-maze__monster" key={index}>
-                        <Select label={`${text.monsterType} ${index + 1}`} options={available}
+                        <Select label={`${label} ${index + 1}`} options={available}
                             value={monster_id} onChange={id => update(index, { monster_id: id })} />
                         <Counter label={name || text.missingType} min={1} max={max} value={count}
                             onChange={value => update(index, { count: value })} />
@@ -84,7 +92,7 @@ function MonsterCounts({ userId, max, rows, onChange }: MonsterProps) {
             })}
             <button type="button" className="maze-button maze-button--quiet new-maze__add" disabled={!next}
                 onClick={() => next && onChange([...rows, { monster_id: next.value, count: 1 }])}>
-                <Icon name="plus" />{text.addType}
+                <Icon name="plus" />{mimic ? text.addMimic : text.addType}
             </button>
         </section>
     );
@@ -97,8 +105,9 @@ export default function NewMaze({ userId, onCreate }: Props) {
     const [width, setWidth] = useState(120);
     const [height, setHeight] = useState(80);
     const [path, setPath] = useState<number>();
-    const [counts, setCounts] = useState(emptyCounts);
+    const [counts, setCounts] = useState({ camps: 0, merchants: 0 });
     const [monsters, setMonsters] = useState<MonsterCount[]>([]);
+    const [mimics, setMimics] = useState<MonsterCount[]>([]);
     const generating = method === "generation";
     const cells = Math.max(4, width * height || 0);
     // Подстраиваем только исходное значение. Введённую вручную длину сохраняем при смене размеров.
@@ -108,12 +117,13 @@ export default function NewMaze({ userId, onCreate }: Props) {
         networkMode: "always",
         gcTime: 0,
         mutationFn: async () => {
-            const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
-                + monsters.reduce((sum, row) => sum + row.count, 0);
+            // Сундук занимает одну клетку и всегда связан с выбранным мимиком.
+            const total = counts.camps + counts.merchants
+                + [...monsters, ...mimics].reduce((sum, row) => sum + row.count, 0);
             if (full && total > cells - 2) throw new Error(text.capacity.replace("{count}", String(cells - 2)));
             const data = await adminRequest<MazeGrid>(client, userId, "mazes/generate", {
                 method: "POST",
-                body: { width, height, min_path: minPath, ...(full ? counts : emptyCounts), monsters: full ? monsters : [] },
+                body: { width, height, min_path: minPath, ...(full && { ...counts, monsters, mimics }) },
             });
             return readGrid({ ...data, generation: full ? "FULL" : "QUICK", min_path: minPath });
         },
@@ -177,9 +187,11 @@ export default function NewMaze({ userId, onCreate }: Props) {
                     </section>
                     {generating && full && (
                         <div className="new-maze__details">
-                            <MonsterCounts userId={userId} max={cells - 2} rows={monsters}
+                            <MonsterCounts userId={userId} kind="MONSTER" max={cells - 2} rows={monsters}
                                 onChange={rows => { resetError(); setMonsters(rows); }} />
-                            <section className="admin-panel">
+                            <MonsterCounts userId={userId} kind="MIMIC" max={cells - 2} rows={mimics}
+                                onChange={rows => { resetError(); setMimics(rows); }} />
+                            <section className="admin-panel new-maze__objects">
                                 <h2>{text.objects}</h2>
                                 {objects.map(({ key, icon }) => (
                                     <div key={key} className="new-maze__object">

@@ -12,7 +12,9 @@ export type MazeAction = typeof mazeActions[MazeStatus][number];
 export type CellType = keyof typeof text.types;
 export type MazeObject = { index: number } & (
     { type: "MONSTER"; monster_id: number } |
-    { type: Exclude<CellType, "EMPTY" | "MONSTER">; monster_id?: never }
+    // У старых сундуков до первого редактирования ещё нет выбранного мимика.
+    { type: "CHEST"; monster_id?: number } |
+    { type: Exclude<CellType, "EMPTY" | "MONSTER" | "CHEST">; monster_id?: never }
 );
 export type MazeGrid = {
     width: number;
@@ -22,6 +24,7 @@ export type MazeGrid = {
     generation: keyof typeof text.modes;
     min_path: number | null;
 };
+type MonsterCount = { monster_id: number; name: string; count: number };
 export type MazeSummary = {
     id: number;
     code: string;
@@ -33,7 +36,8 @@ export type MazeSummary = {
     camps: number;
     chests: number;
     merchants: number;
-    monsters: { monster_id: number; name: string; count: number }[];
+    monsters: MonsterCount[];
+    mimics: MonsterCount[];
 };
 export type SavedMaze = MazeGrid & MazeSummary;
 export const cellIcons = {
@@ -53,19 +57,24 @@ function integer(value: number, min: number, max = Number.MAX_SAFE_INTEGER) {
     return Number.isSafeInteger(value) && value >= min && value <= max;
 }
 
+function validCounts(rows: MonsterCount[]) {
+    return Array.isArray(rows) && rows.every(m => m && integer(m.monster_id, 1) && integer(m.count, 1) && m.name);
+}
+
 export function readSummary(maze: MazeSummary) {
     if (!maze || !integer(maze.id, 1) || !integer(maze.revision, 1) || typeof maze.code !== "string" || !maze.code
         || !integer(maze.width, 2, 200) || !integer(maze.height, 2, 200)
-        || !Object.prototype.hasOwnProperty.call(text.status, maze.status) || !Array.isArray(maze.monsters)
+        || !Object.prototype.hasOwnProperty.call(text.status, maze.status)
         || ![maze.camps, maze.chests, maze.merchants].every(n => integer(n, 0))
-        || maze.monsters.some(m => !m || !integer(m.monster_id, 1) || !integer(m.count, 1) || !m.name)
+        || !validCounts(maze.monsters) || !validCounts(maze.mimics)
+        || maze.mimics.reduce((n, m) => n + m.count, 0) > maze.chests
         || (maze.path_length === null ? maze.status !== "DRAFT" : !integer(maze.path_length, 1))) {
         throw new Error(text.invalid);
     }
     return maze;
 }
 
-export function readGrid<T extends MazeGrid>(grid: T): T {
+export function readGrid<T extends MazeGrid>(grid: T, allowLegacyChests = false): T {
     const { width, height, walls, objects } = grid;
     if (!integer(width, 2, 200) || !integer(height, 2, 200) || !Array.isArray(walls)
         || walls.length !== width * height || !Array.isArray(objects)
@@ -77,9 +86,13 @@ export function readGrid<T extends MazeGrid>(grid: T): T {
     for (const cell of objects) {
         if (!cell || !integer(cell.index, 0, walls.length - 1) || cells.has(cell.index)
             || !Object.prototype.hasOwnProperty.call(cellIcons, cell.type) || String(cell.type) === "EMPTY"
-            || (cell.type === "MONSTER" && !integer(cell.monster_id, 1)) || unique.has(cell.type)) {
+            || unique.has(cell.type)) {
             throw new Error(text.invalid);
         }
+        if (cell.type === "MONSTER" || cell.type === "CHEST") {
+            const legacy = allowLegacyChests && cell.type === "CHEST" && cell.monster_id === undefined;
+            if (!legacy && !integer(cell.monster_id ?? 0, 1)) throw new Error(text.invalid);
+        } else if (cell.monster_id !== undefined) throw new Error(text.invalid);
         cells.add(cell.index);
         if (cell.type === "START" || cell.type === "FINISH") unique.add(cell.type);
     }
@@ -92,7 +105,7 @@ export function readMaze(maze: SavedMaze) {
         ? maze.min_path !== null : !integer(maze.min_path ?? 0, 1, maze.width * maze.height - 1))) {
         throw new Error(text.invalid);
     }
-    return readGrid(maze);
+    return readGrid(maze, true);
 }
 
 // Каждая внутренняя стена хранится один раз — у левой или нижней клетки.
@@ -117,14 +130,31 @@ export function toggleWall(grid: MazeGrid, edge: Edge): MazeGrid {
 
 export function setCell(grid: MazeGrid, index: number, type: CellType, monsterId?: number): MazeGrid {
     const current = grid.objects.find(cell => cell.index === index);
-    if ((current?.type ?? "EMPTY") === type && current?.monster_id === monsterId) return grid;
+    if (type === "MONSTER" || type === "CHEST") {
+        if (monsterId === undefined || !integer(monsterId, 1)) {
+            throw new Error(type === "CHEST" ? text.chooseMimic : text.noMonsters);
+        }
+        if (current?.type === type && current.monster_id === monsterId) return grid;
+        const objects = grid.objects.filter(c => c.index !== index);
+        objects.push({ index, type, monster_id: monsterId });
+        return { ...grid, objects };
+    }
+    if ((current?.type ?? "EMPTY") === type) return grid;
     const unique = type === "START" || type === "FINISH";
     const objects = grid.objects.filter(c => c.index !== index && !(unique && c.type === type));
-    if (type === "MONSTER") {
-        if (!monsterId) throw new Error(text.noMonsters);
-        objects.push({ index, type, monster_id: monsterId });
-    } else if (type !== "EMPTY") objects.push({ index, type });
+    if (type !== "EMPTY") objects.push({ index, type });
     return { ...grid, objects };
+}
+
+export function unboundChest(cell: MazeObject) {
+    return cell.type === "CHEST" && cell.monster_id === undefined;
+}
+
+export function bindChests(grid: MazeGrid, mimicId: number): MazeGrid {
+    if (!integer(mimicId, 1)) throw new Error(text.chooseMimic);
+    if (!grid.objects.some(unboundChest)) return grid;
+    return { ...grid, objects: grid.objects.map(cell => unboundChest(cell)
+        ? { index: cell.index, type: "CHEST" as const, monster_id: mimicId } : cell) };
 }
 
 export function readyError(grid: MazeGrid) {
@@ -155,6 +185,7 @@ export function readyError(grid: MazeGrid) {
 
 export function saveRequest(grid: MazeGrid, status: "DRAFT" | "READY", original?: MazeSummary) {
     if (original?.status === "IN_USE") throw new Error(text.readOnly);
+    if (grid.objects.some(unboundChest)) throw new Error(text.unboundChests);
     const { width, height, walls, objects, generation, min_path } = grid;
     return {
         method: original ? "PUT" as const : "POST" as const,
