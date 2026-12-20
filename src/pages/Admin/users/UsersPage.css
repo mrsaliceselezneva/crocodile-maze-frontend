@@ -16,11 +16,6 @@
 .users-filters > .maze-select { width: 172px; }
 .users-create { flex: none; }
 
-.users-toolbar .requests__pages {
-    margin-left: auto;
-    justify-content: flex-end;
-}
-
 .requests .users-table tr > :last-child { width: 118px; }
 .users-table tr > :nth-child(5) { width: 182px; }
 .users-table thead th:has(button) { padding-block: 0; }
@@ -144,8 +139,6 @@ th[aria-sort="descending"] .users-sort span::after {
 @container users (max-width: 470px) {
     .users-filters { width: 100%; }
     .users-filters > .maze-select { flex: 1; }
-    .requests__pages { gap: 5px; }
-    .requests__pages .maze-select > button { padding-inline: 8px; gap: 3px; }
 }
 
 @container users (max-width: 350px) {
@@ -158,5 +151,4 @@ th[aria-sort="descending"] .users-sort span::after {
     }
 
     .users-sort span::before, .users-sort span::after { border-inline-width: 3px; }
-    .requests__pages { font-size: 13px; }
 }

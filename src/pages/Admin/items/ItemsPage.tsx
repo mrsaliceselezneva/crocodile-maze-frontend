@@ -81,8 +81,7 @@ export default function ItemsPage({ user }: { user: User }) {
                                 aria-label={text.reset} title={text.reset} onClick={reset}><Icon name="clear" /></button>
                         )}
                     </div>
-                    <Pagination page={filter.page} pages={Math.ceil((data?.count ?? 0) / filter.size)} total={data?.count}
-                        onPage={page => changePage(page, filter.size)} />
+                    <Pagination page={filter.page} size={filter.size} total={data?.count} onChange={changePage} />
                 </div>
             </div>
             {query.error && !searching && (

@@ -4,15 +4,15 @@ import { listUrl, readRequests } from "../Admin/listFilters";
 import { useSearchDelay } from "../Admin/useSearchDelay";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
-    acceptRejectedRegistration, approveRegistrationRequest, getRegistrationPage, registrationPageSize,
-    rejectRegistrationRequest,
+    acceptRejectedRegistration, approveRegistrationRequest, getRegistrationPage, rejectRegistrationRequest,
     type AdmissionRole, type RegistrationFilter, type RegistrationPage, type RegistrationRequest, type User,
 } from "@/api/auth";
+import { defaultPageSize, pageCount } from "@/pagination";
 import { withAdminAccess } from "@/auth/session";
 import { applyDecision, filterGuests } from "./studentList";
 
 const requestsKey = (id: number) => ["registration-requests", id] as const;
-const firstPage: RegistrationFilter = { status: "PENDING", page: 1, search: "" };
+const firstPage: RegistrationFilter = { status: "PENDING", page: 1, size: defaultPageSize, search: "" };
 
 function pageQuery(client: QueryClient, id: number, filter: RegistrationFilter) {
     return {
@@ -41,7 +41,7 @@ export function useRegistrationRequests(user: User, open: boolean) {
     const data = query.data;
     const local = showRequests && data && !data.paged ? filterGuests(data.rows, filter) : undefined;
     const count = data?.paged ? data.count : local?.count ?? 0;
-    const pages = Math.max(1, Math.ceil(count / registrationPageSize));
+    const pages = pageCount(count, filter.size);
 
     useEffect(() => {
         if (showRequests && data && !query.isPlaceholderData && current.page > pages) {
@@ -50,17 +50,18 @@ export function useRegistrationRequests(user: User, open: boolean) {
     }, [showRequests, current, data, query.isPlaceholderData, pages, setUrl]);
 
     return {
-        filter: current, query, count, pages, rows: data?.paged ? data.rows : local?.rows,
+        filter: current, query, count: data && !query.isPlaceholderData ? count : undefined,
+        rows: data?.paged ? data.rows : local?.rows,
         searching: searching || query.isPlaceholderData,
         pendingCount: data?.pendingCount,
         changeTab(status: RegistrationFilter["status"]) {
-            setUrl(listUrl({ status, search: "", page: 1 }));
+            setUrl(listUrl({ status, search: "", page: 1, size: current.size }));
         },
         setSearch(search: string) {
             setUrl(listUrl({ ...current, search, page: 1 }), { replace: true });
         },
-        changePage(page: number) {
-            setUrl(listUrl({ ...current, page }));
+        changePage(page: number, size: number) {
+            setUrl(listUrl({ ...current, page, size }));
         },
     };
 }

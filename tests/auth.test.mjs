@@ -472,6 +472,19 @@ test("списки заявок и отказов используют свой 
     }
 });
 
+test("заявки принимают выбранный размер страницы и отклоняют слишком длинный ответ", async t => {
+    const results = Array.from({ length: 25 }, (_, id) => ({ ...request, id: id + 1, registration_status: "REJECTED" }));
+    const response = { results, count: 50, pending_count: 7 };
+    const calls = mockApi(t, Response.json(response), Response.json(response));
+    const filter = { status: "REJECTED", search: "", page: 2, size: 25 };
+    const page = await getRegistrationPage("admin", filter);
+    assert.equal(page.rows.length, 25);
+    assert.equal(page.pendingCount, 7);
+    const params = new URL(calls[0].url, "https://example.org").searchParams;
+    assert.deepEqual(Object.fromEntries(params), { status: "REJECTED", page: "2", page_size: "25" });
+    await assert.rejects(getRegistrationPage("admin", { ...filter, size: 10 }), { message: errors.registrationRequests });
+});
+
 test("пустая страница сохраняет число ожидающих заявок независимо от поиска", async t => {
     mockApi(t, Response.json({ count: 0, pending_count: 5, results: [] }));
     const result = await getRegistrationPage("admin", { status: "PENDING", search: "nobody", page: 1 });

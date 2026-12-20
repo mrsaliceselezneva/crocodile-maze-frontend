@@ -1,6 +1,7 @@
 import { admissionRoles, type AdmissionRole, type RegistrationFields, type User } from "../../../api/auth.ts";
 import { isAvatar } from "../../../api/avatar.ts";
 import { adminUsers as text } from "../../../i18n/index.ts";
+import { defaultPageSize } from "../../../pagination.ts";
 
 export type AdminUser = User & {
     first_name: string;
@@ -15,7 +16,7 @@ export type UserFilter = {
     page: number;
     size: number;
 };
-export const initialFilter: UserFilter = { search: "", page: 1, size: 10, order: "id", descending: true };
+export const initialFilter: UserFilter = { search: "", page: 1, size: defaultPageSize, order: "id", descending: true };
 
 export type UserDialogState = { action: "create"; row?: never } | {
     action: Exclude<keyof typeof text.action, "create">;

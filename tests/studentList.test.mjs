@@ -12,6 +12,7 @@ test("фильтр применяется ко всему списку гост�
     const rows = [{ ...last, id: 12, registration_status: "REJECTED" }, ...guests];
     assert.deepEqual(filterGuests(rows, filter), { count: 11, rows: guests.slice(0, 10) });
     assert.deepEqual(filterGuests(rows, { ...filter, page: 2 }), { count: 11, rows: [last] });
+    assert.deepEqual(filterGuests(rows, { ...filter, size: 25 }), { count: 11, rows: guests });
     for (const search of ["САША ив", "User11"]) {
         assert.deepEqual(filterGuests(rows, { ...filter, search }), { count: 1, rows: [last] });
     }

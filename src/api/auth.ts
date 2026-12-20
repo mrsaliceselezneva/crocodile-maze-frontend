@@ -1,4 +1,5 @@
 import { isAvatar, isAvatarSettings, type Avatar, type AvatarSettings } from "./avatar.ts";
+import { defaultPageSize } from "../pagination.ts";
 import { auth, errors } from "../i18n/index.ts";
 import { passwordTooShort, textTooLong } from "../auth/validation.ts";
 import djangoMessages from "./djangoMessages.json" with { type: "json" };
@@ -211,17 +212,16 @@ function readRegistrationRequest(value: unknown, status?: RegistrationFilter["st
     return row;
 }
 
-export const registrationPageSize = 10;
-export type RegistrationFilter = { status: RegistrationStatus | "APPROVED"; search: string; page: number };
+export type RegistrationFilter = { status: RegistrationStatus | "APPROVED"; search: string; page: number; size: number };
 export type RegistrationPage = { pendingCount: number; rows: RegistrationRequest[] } & (
     | { paged: false }
     | { paged: true; count: number }
 );
 
 export async function getRegistrationPage(
-    access: string, { status, search, page }: RegistrationFilter, signal?: AbortSignal,
+    access: string, { status, search, page, size = defaultPageSize }: RegistrationFilter, signal?: AbortSignal,
 ): Promise<RegistrationPage> {
-    const query = new URLSearchParams({ status, page: String(page), page_size: String(registrationPageSize) });
+    const query = new URLSearchParams({ status, page: String(page), page_size: String(size) });
     if (search) query.set("search", search);
     const response = await authorizedRequest("registration-requests", access, { query, signal });
     const data = response.ok && await response.json().catch(() => null);
@@ -233,7 +233,7 @@ export async function getRegistrationPage(
         return { paged: false, pendingCount, rows };
     }
     const { count, pending_count: pendingCount, results } = data || {};
-    if (!Array.isArray(results) || results.length > registrationPageSize
+    if (!Array.isArray(results) || results.length > size
         || !Number.isSafeInteger(count) || count < results.length
         || !Number.isSafeInteger(pendingCount) || pendingCount < 0) {
         throw new Error(errors.registrationRequests);

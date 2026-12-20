@@ -36,16 +36,15 @@ export default function UsersPage({ user, requests }: Props) {
     const list = useAdminList(user.id, "users", readUserFilter, userParams, readAdminUser, users);
     const { filter, update, top, reset } = list;
     const { query, searching, setSearch } = users ? list : requests;
-    const { page, search } = users ? filter : requests.filter;
+    const { page, size, search } = users ? filter : requests.filter;
     const data = list.query.data;
-    const pages = users ? Math.ceil((data?.count ?? 0) / filter.size) : requests.pages;
     const filtered = !!(search || filter.role);
     const canReset = filtered || filter.order !== initialFilter.order || filter.descending !== initialFilter.descending;
 
-    function changePage(next: number) {
-        if (users) list.changePage(next, filter.size);
+    function changePage(next: number, nextSize: number) {
+        if (users) list.changePage(next, nextSize);
         else {
-            requests.changePage(next);
+            requests.changePage(next, nextSize);
             top.current?.scrollIntoView({ block: "start" });
         }
     }
@@ -78,9 +77,7 @@ export default function UsersPage({ user, requests }: Props) {
                             )}
                         </div>
                     )}
-                    <Pagination page={page} pages={pages} total={users ? data?.count : requests.count}
-                        onPage={changePage} size={users ? filter.size : undefined}
-                        onSize={size => list.changePage(1, size)} />
+                    <Pagination page={page} size={size} total={users ? data?.count : requests.count} onChange={changePage} />
                 </div>
                 {query.error && !searching && (
                     <p className="requests__error maze-error" role="alert">

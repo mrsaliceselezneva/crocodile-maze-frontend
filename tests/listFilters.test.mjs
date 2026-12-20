@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listUrl, readItemFilter, readRequests, readUserFilter } from "../src/pages/Admin/listFilters.ts";
+import { pageCount, pageSizes } from "../src/pagination.ts";
 import { userParams } from "../src/pages/Admin/users/users.ts";
 import { listParams } from "../src/pages/Admin/items/model.ts";
 
@@ -48,7 +49,7 @@ test("старые ссылки со статусом сохраняют рол�
 
 test("у каждой вкладки учеников есть ссылка с собственным поиском", () => {
     for (const status of ["APPROVED", "PENDING", "REJECTED"]) {
-        const filter = { status, page: 3, search: "@ёжик" };
+        const filter = { status, page: 3, size: 50, search: "@ёжик" };
         const params = listUrl(filter);
         assert.deepEqual(readRequests(params), filter);
         assert.equal(params.has("role"), false);
@@ -83,5 +84,30 @@ test("старые категории не применяются при пер�
         const filter = readItemFilter(new URLSearchParams({ category, search: "щит" }));
         assert.equal(listUrl(filter).toString(), new URLSearchParams({ search: "щит" }).toString());
         assert.equal(listParams(filter).has("category"), false);
+    }
+});
+
+test("одни и те же размеры страницы доступны в каталоге, архиве и на всех вкладках пользователей", () => {
+    for (const size of pageSizes) {
+        const params = new URLSearchParams({ size: String(size), page: "3" });
+        for (const read of [readItemFilter, readRequests, readUserFilter]) {
+            const filter = read(params);
+            assert.equal(filter.size, size);
+            assert.deepEqual(read(listUrl(filter)), filter);
+        }
+        assert.equal(listParams(readItemFilter(params)).get("page_size"), String(size));
+        assert.equal(userParams(readUserFilter(params)).get("page_size"), String(size));
+        assert.equal(pageCount(0, size), 1);
+        assert.equal(pageCount(2 * size, size), 2);
+        assert.equal(pageCount(2 * size + 1, size), 3);
+    }
+});
+
+test("старые ссылки и недопустимые размеры используют прежние размеры страниц", () => {
+    for (const size of ["", "0", "10.5", "-1", "101", "null"]) {
+        const params = new URLSearchParams({ size });
+        assert.equal(readItemFilter(params).size, 12);
+        assert.equal(readRequests(params).size, 10);
+        assert.equal(readUserFilter(params).size, 10);
     }
 });

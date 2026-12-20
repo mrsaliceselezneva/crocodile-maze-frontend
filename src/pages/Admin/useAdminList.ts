@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminRequest, type AdminPage } from "@/api/admin";
+import { pageCount } from "@/pagination";
 import type { Filters as ItemFilter } from "./items/model";
 import type { UserFilter } from "./users/users";
 import { listUrl } from "./listFilters";
@@ -42,7 +43,7 @@ export function useAdminList<F extends UserFilter | ItemFilter, Row>(
     const count = query.data?.count;
     useEffect(() => {
         if (!enabled || count === undefined) return;
-        const last = Math.max(1, Math.ceil(count / filter.size));
+        const last = pageCount(count, filter.size);
         if (filter.page > last) setUrl(listUrl({ ...filter, page: last }), { replace: true });
     }, [enabled, count, filter, setUrl]);
 
@@ -55,11 +56,12 @@ export function useAdminList<F extends UserFilter | ItemFilter, Row>(
     }
 
     function reset() {
-        setUrl({});
+        const size = listUrl(filter).get("size");
+        setUrl(size ? { size } : {});
     }
 
     function changePage(page: number, size: number) {
-        setUrl(listUrl({ ...filter, page: filter.size === size ? page : 1, size }));
+        setUrl(listUrl({ ...filter, page, size }));
         top.current?.scrollIntoView({ block: "start" });
     }
 
