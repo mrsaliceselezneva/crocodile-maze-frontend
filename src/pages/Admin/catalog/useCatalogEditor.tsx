@@ -4,6 +4,7 @@ import { AdminApiError, adminRequest } from "@/api/admin";
 import { admin, common, items as text } from "@/i18n";
 import ImageField from "./ImageField";
 import { useCatalogImage } from "./useCatalogImage";
+import { useMonsterBackground } from "../monsters/useMonsterBackground";
 import {
     catalogRequest, imageRequest, type CatalogResource, type EditorMode, type SavedTemplate, type StoredTemplate,
 } from "./requests";
@@ -28,6 +29,8 @@ export function useCatalogEditor<Draft extends object>({
     const errorBanner = useRef<HTMLDivElement>(null);
     const id = resource === "items" ? "item" : "monster";
     const image = useCatalogImage(resource, userId, original);
+    const source = image.useOriginal ? image.original.data : image.file;
+    const background = useMonsterBackground(resource === "monsters" ? source : null, !!image.file, image.url);
     const [saved, setSaved] = useState<SavedTemplate<Draft>>();
     const [imageFailed, setImageFailed] = useState(false);
     const save = useMutation({
@@ -38,7 +41,7 @@ export function useCatalogEditor<Draft extends object>({
             setImageFailed(false);
             const editor = { mode, item: original };
             const request = prepare ? prepare(draft, saved) : catalogRequest(resource, editor, draft, saved);
-            const artwork = imageRequest(editor, image.file, image.original.data);
+            const artwork = imageRequest(editor, background.file ?? image.file, image.original.data);
             let target = saved?.id;
             if (request) {
                 const result = await adminRequest<{ id: number }>(client, userId, request.path, request);
@@ -78,7 +81,7 @@ export function useCatalogEditor<Draft extends object>({
     }
 
     const disabled = save.isPending;
-    const canSave = !disabled && !image.reading && !image.invalid
+    const canSave = !disabled && !image.reading && !background.pending && !image.invalid
         && !(mode === "copy" && image.useOriginal && !image.original.data);
     function onSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -88,14 +91,15 @@ export function useCatalogEditor<Draft extends object>({
         if (!Object.keys(invalid).length) save.mutate();
     }
 
-    const imageField = (
+    const imageField = <>
         <ImageField id={`${id}_image`} disabled={disabled} hasImage={image.useOriginal || !!image.url}
             error={image.invalid ? text.badImage : errors.image}
             onChange={next => {
                 clearErrors();
                 void image.choose(next);
             }} />
-    );
+        {!image.invalid && background.controls}
+    </>;
     const alerts = (
         <>
             {save.error && (
@@ -113,5 +117,6 @@ export function useCatalogEditor<Draft extends object>({
         </>
     );
 
-    return { errors, clearErrors, imageField, url: image.url, disabled, canSave, alerts, formProps: { id, noValidate: true, onSubmit } };
+    return { errors, clearErrors, imageField, url: background.url,
+        disabled, canSave, alerts, formProps: { id, noValidate: true, onSubmit } };
 }

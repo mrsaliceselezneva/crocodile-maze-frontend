@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { GameMonster } from "./monster";
+import "./MonsterArt.css";
 
 type Props = Pick<GameMonster, "kind" | "intelligence"> & { image: string | null };
 
@@ -19,18 +20,20 @@ function Mimic() {
             <path fill="#df5062" d="M37 55c5-12 21-13 27 1 5 11 2 22 12 22 6 0 10-3 14-9 5 14-4 23-19 22-18-1-18-19-23-30-2-5-6-6-11-6Z"/>
             <path fill="none" stroke="#952b49" d="M49 51c9 3 8 23 16 29"/>
             <path fill="none" stroke="#ff9890" strokeWidth="3" d="M53 51q6 4 8 12m14 21q7 1 11-4"/>
-            <g transform="rotate(-6 48 32)">
-                <path fill="#fff1cd" d="M12 31h72l-7 15-5-11-8 17-5-15-6 7-5-9-6 10-5-8-7 16-6-18-5 10Z"/>
-                <path fill="#b46a38" d="M10 34v-6Q10 10 25 9h46q15 1 15 19v6Z"/>
-                <path stroke="#75412b" fill="none" d="M17 19h62M20 27h56"/>
-                <path stroke="#eb9c4c" strokeWidth="2" d="M30 14h26m5 0h6M41 23h10"/>
-                <path fill="#d69c47" d="M9 31h78v6H9ZM11 31Q9 8 25 8h7q-11 4-10 23Zm74 0Q87 8 71 8h-7q11 4 10 23Z"/>
-                <path fill="none" stroke="#ffe09b" d="M15 22q1-8 8-10m54 2 3 5M13 34h10m54 0h6"/>
-                <path fill="#ffb331" strokeWidth="3" d="M23 18q-4 23 21 12ZM73 18q4 23-21 12Z"/>
-                <path fill="#25181b" stroke="none" d="m30 23 7 3-3 8-3-1Zm36 0-7 3 3 8 3-1Z"/>
-                <path stroke="#fff1a7" d="M27 25v2m42-2v2"/>
-                <path fill="#fac762" d="m42 31 6-5 6 5-1 6H43Z"/>
-                <path stroke="#654125" strokeWidth="3" d="M16 27h.1m32 5h.1M80 27h.1"/>
+            <g className="monster-art__lid">
+                <g transform="rotate(-6 48 32)">
+                    <path fill="#fff1cd" d="M12 31h72l-7 15-5-11-8 17-5-15-6 7-5-9-6 10-5-8-7 16-6-18-5 10Z"/>
+                    <path fill="#b46a38" d="M10 34v-6Q10 10 25 9h46q15 1 15 19v6Z"/>
+                    <path stroke="#75412b" fill="none" d="M17 19h62M20 27h56"/>
+                    <path stroke="#eb9c4c" strokeWidth="2" d="M30 14h26m5 0h6M41 23h10"/>
+                    <path fill="#d69c47" d="M9 31h78v6H9ZM11 31Q9 8 25 8h7q-11 4-10 23Zm74 0Q87 8 71 8h-7q11 4 10 23Z"/>
+                    <path fill="none" stroke="#ffe09b" d="M15 22q1-8 8-10m54 2 3 5M13 34h10m54 0h6"/>
+                    <path fill="#ffb331" strokeWidth="3" d="M23 18q-4 23 21 12ZM73 18q4 23-21 12Z"/>
+                    <path fill="#25181b" stroke="none" d="m30 23 7 3-3 8-3-1Zm36 0-7 3 3 8 3-1Z"/>
+                    <path stroke="#fff1a7" d="M27 25v2m42-2v2"/>
+                    <path fill="#fac762" d="m42 31 6-5 6 5-1 6H43Z"/>
+                    <path stroke="#654125" strokeWidth="3" d="M16 27h.1m32 5h.1M80 27h.1"/>
+                </g>
             </g>
         </g>
     );
@@ -52,22 +55,25 @@ function Golem() {
             <path fill="#bcc5b8" d="m26 24 6-10 28-2 10 10-23 7Z"/>
             <path fill="#81958c" stroke="none" d="m58 14 9 8-19 5-4-5Z"/>
             <path fill="none" strokeWidth="2" d="m54 14-6 6 4 2-1 4M43 42h10"/>
-            {["", "translate(96 0) scale(-1 1)"].map(transform => (
-                <g key={transform} transform={transform}>
-                    <path fill="#586366" d="m11 37 10-6 9 14-5 20-16-2Z"/>
-                    <path fill="#8c9a96" d="m4 49 3-14 12-8 10 3 5 15-6 9-18 2Z"/>
-                    <path fill="#bdc7ba" stroke="none" d="m9 36 11-7 7 3-5 8-15 6Z"/>
-                    <path fill="#596b6a" stroke="none" d="m23 41 5-8 4 12-6 7-15 2Z"/>
-                    <path fill="#889591" d="m4 63 8-8 14 1 7 8-4 10-9 5-13-3Z"/>
-                    <path fill="#b9c3b9" stroke="none" d="m7 63 6-6 12 1-4 5-12 5Z"/>
-                    <path fill="none" strokeWidth="2" d="m13 78-2-8m8 9-2-9m14-4-7-2-3 6 7 4"/>
-                </g>
-            ))}
-            <path d="m88 46-5 2-3-4-4 3m-54 32 6-2m39 2 3 2" fill="none" stroke="#525e60" strokeWidth="2"/>
+            <g className="monster-art__shoulders">
+                {["", "translate(96 0) scale(-1 1)"].map(transform => (
+                    <g key={transform} transform={transform}>
+                        <path fill="#586366" d="m11 37 10-6 9 14-5 20-16-2Z"/>
+                        <path fill="#8c9a96" d="m4 49 3-14 12-8 10 3 5 15-6 9-18 2Z"/>
+                        <path fill="#bdc7ba" stroke="none" d="m9 36 11-7 7 3-5 8-15 6Z"/>
+                        <path fill="#596b6a" stroke="none" d="m23 41 5-8 4 12-6 7-15 2Z"/>
+                        <path fill="#889591" d="m4 63 8-8 14 1 7 8-4 10-9 5-13-3Z"/>
+                        <path fill="#b9c3b9" stroke="none" d="m7 63 6-6 12 1-4 5-12 5Z"/>
+                        <path fill="none" strokeWidth="2" d="m13 78-2-8m8 9-2-9m14-4-7-2-3 6 7 4"/>
+                    </g>
+                ))}
+                <path d="m88 46-5 2-3-4-4 3m-54 32 6-2m39 2 3 2" fill="none" stroke="#525e60" strokeWidth="2"/>
+                <path fill="#719c4b" d="M5 38q-1-8 7-8 2-8 11-5 10 0 9 8l-5 1q0 12-6 4l-2-5-5 3Z"/>
+                <path fill="#b0cc71" d="M68 35q4-7 10-6l9 5-2 6-6-4-5 4Z"/>
+                <path fill="none" stroke="#c1df82" strokeWidth="2.5" d="m11 32 5-2"/>
+            </g>
             <path fill="#68914f" d="M28 20q0-9 10-9 5-8 15-3 9-4 12 6l-9 1q-6 5-12 0l-6 2-2 7-5-5Z"/>
-            <path fill="#719c4b" d="M5 38q-1-8 7-8 2-8 11-5 10 0 9 8l-5 1q0 12-6 4l-2-5-5 3Z"/>
-            <path fill="#b0cc71" d="M68 35q4-7 10-6l9 5-2 6-6-4-5 4Z"/>
-            <path fill="none" stroke="#c1df82" strokeWidth="2.5" d="m11 32 5-2m24-18 5-2m4 1 3 1"/>
+            <path fill="none" stroke="#c1df82" strokeWidth="2.5" d="m40 12 5-2m4 1 3 1"/>
         </g>
     );
 }
@@ -77,11 +83,13 @@ function Bat() {
         <g transform="translate(48 48) rotate(-5) scale(.96) translate(-48 -48)">
             {["", "translate(96 0) scale(-1 1)"].map(transform => (
                 <g key={transform} transform={transform}>
-                    <path fill="#9e5576" d="M37 50Q28 22 3 15q14 18 2 50 13-9 19 6 8-7 18 8Z"/>
-                    <path fill="#683d63" stroke="none" d="M14 34 8 61q8-11 13-12l3 19 7-13 9 21-4-23Z"/>
-                    <path fill="none" stroke="#382739" strokeWidth="2" d="M10 24q14 12 14 46m6-29 1 25"/>
-                    <path fill="#5b547e" d="M39 59Q27 32 7 22l-4-7q13 2 22 10l-1-8 9 18 8 16Z"/>
-                    <path stroke="#b899c4" fill="none" strokeWidth="2" d="M10 19q8 3 12 8"/>
+                    <g className="monster-art__wing">
+                        <path fill="#9e5576" d="M37 50Q28 22 3 15q14 18 2 50 13-9 19 6 8-7 18 8Z"/>
+                        <path fill="#683d63" stroke="none" d="M14 34 8 61q8-11 13-12l3 19 7-13 9 21-4-23Z"/>
+                        <path fill="none" stroke="#382739" strokeWidth="2" d="M10 24q14 12 14 46m6-29 1 25"/>
+                        <path fill="#5b547e" d="M39 59Q27 32 7 22l-4-7q13 2 22 10l-1-8 9 18 8 16Z"/>
+                        <path stroke="#b899c4" fill="none" strokeWidth="2" d="M10 19q8 3 12 8"/>
+                    </g>
                 </g>
             ))}
             <path fill="#d69665" d="M38 73 32 84l7-1 2 6 6-14Zm20 0 6 11-7-1-2 6-6-14Z"/>
@@ -136,11 +144,11 @@ const monsters = { STATIC: Golem, MOBILE: Bat, SMART: Sorcerer };
 export default function MonsterArt({ image, kind, intelligence }: Props) {
     const [failed, setFailed] = useState<string | null>(null);
     if (image && image !== failed) {
-        return <img className="item-art" src={image} alt="" loading="lazy" onError={() => setFailed(image)} />;
+        return <img className="item-art monster-motion" src={image} alt="" loading="lazy" onError={() => setFailed(image)} />;
     }
     const Illustration = kind === "MIMIC" ? Mimic : monsters[intelligence];
     return (
-        <svg className="item-art" viewBox="0 0 96 96" stroke="#201e19" strokeWidth="2.5"
+        <svg className="item-art monster-motion" viewBox="0 0 96 96" stroke="#201e19" strokeWidth="2.5"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <Illustration />
         </svg>

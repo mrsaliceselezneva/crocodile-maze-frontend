@@ -1,0 +1,49 @@
+@media (prefers-reduced-motion: no-preference) {
+    /* Ступни остаются на месте. Вдох короче выдоха, покачивание идёт в своём ритме. */
+    .monster-motion {
+        transform-origin: 50% 91%;
+        animation: monster-breath 3.8s ease-in-out infinite, monster-sway 5.6s ease-in-out infinite;
+    }
+
+    .monster-card:nth-child(3n + 2) .monster-motion { animation-delay: -1.2s, -3.4s; }
+    .monster-card:nth-child(3n) .monster-motion { animation-delay: -2.6s, -1.7s; }
+
+    @keyframes monster-breath {
+        0%, 96%, 100% { scale: 1; }
+        41% { scale: 1.015 1.035; }
+    }
+
+    @keyframes monster-sway {
+        0%, 100% { rotate: -1.3deg; }
+        52% { rotate: 1.3deg; }
+    }
+
+    /* Точки опоры заданы в координатах viewBox 96 × 96. */
+    .monster-motion .monster-art__lid {
+        transform-origin: 12px 35px;
+        animation: mimic-lid 3.8s ease-in-out infinite;
+    }
+
+    .monster-motion .monster-art__shoulders {
+        transform-origin: 48px 79px;
+        animation: golem-shoulders 4.8s ease-in-out infinite;
+    }
+
+    .monster-motion .monster-art__wing {
+        transform-origin: 39px 56px;
+        animation: bat-wing 2.4s ease-in-out infinite;
+    }
+
+    @keyframes mimic-lid {
+        45% { transform: rotate(-1.6deg); }
+    }
+
+    @keyframes golem-shoulders {
+        42% { transform: scaleY(1.03); }
+    }
+
+    @keyframes bat-wing {
+        0%, 100% { transform: rotate(3deg) scale(.98, 1); }
+        46% { transform: rotate(-5deg) scale(.9, .95); }
+    }
+}

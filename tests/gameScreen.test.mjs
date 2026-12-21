@@ -94,6 +94,7 @@ test("экран ученика различает проход, сундук, �
     const wounded = render({ cell: "EMPTY", hero: { ...hero, health: 5 } });
     assert.doesNotMatch(wounded, /Твои показатели/);
     const combat = render({ ...battle, event: "OPEN", hero: { ...hero, health: 5 } });
+    assert.match(combat, /<svg class="item-art monster-motion"/);
     assert.doesNotMatch(combat, /passage__overlay/);
     for (const html of [wounded, combat]) {
         assert.match(html, /Зелье ×2/);
@@ -204,6 +205,9 @@ test("редактор и обе карточки показывают ради�
         assert.equal(editor.split("50%").length - 1, 2);
         for (const compact of [false, true]) {
             const card = renderToStaticMarkup(h(Card, { monster: values, image: null, compact }));
+            assert.match(card, /<svg class="item-art monster-motion"/);
+            const uploaded = renderToStaticMarkup(h(Card, { monster: values, image: "blob:portrait", compact }));
+            assert.match(uploaded, /<img class="item-art monster-motion" src="blob:portrait"/);
             assert.equal(card.includes("Радиус 11"), roaming);
             assert.equal(card.match(/class="monster-card__chance"[^>]*>50%/g)?.length, 2);
         }
