@@ -25,15 +25,22 @@ function Treasure({ level }: { level: number }) {
     </svg>;
 }
 
-// Монеты катятся с правой насыпи к центру. Разные старты дают небольшие волны.
+// Две короткие осыпи за цикл. Отражаем траекторию для левой горки.
 function Avalanche() {
     return <svg className="hoard__fall" aria-hidden="true" viewBox="0 0 439 439" preserveAspectRatio="xMidYMax slice">
-        {Array.from({ length: 14 }, (_, i) =>
-            <g key={i} transform={`translate(${417 - i * 17 % 36} ${322 + i * 13 % 25})`}>
-                <g className="hoard__coin" style={{ animationDelay: (i * 0.079 + (i % 3) * 0.107) + "s" }}>
-                    <ellipse rx="4" ry="2.6" fill="#fac454" stroke="#8e4a0f" />
-                    <path d="M-3 -1Q0 -3 3 -1" stroke="#fff5c3" fill="none" />
-                </g>
+        {[false, true].map(left =>
+            <g key={String(left)} transform={left ? "translate(439 0) scale(-1 1)" : undefined}>
+                {Array.from({ length: left ? 7 : 12 }, (_, i) => {
+                    const x = 394 - (i * 13) % 42;
+                    const y = 328 + (i * 17) % 23;
+                    const delay = (left ? 12 : 3) + i * .085 + (i % 3) * .1;
+                    return <g key={i} transform={`translate(${x} ${y}) scale(${.7 + i % 4 * .12})`}>
+                        <g className="hoard__coin" style={{ animationDelay: delay + "s" }}>
+                            <ellipse rx="4" ry="2.6" fill="#fac454" stroke="#8e4a0f" />
+                            <path d="M-3 -1Q0 -3 3 -1" stroke="#fff5c3" fill="none" />
+                        </g>
+                    </g>;
+                })}
             </g>)}
     </svg>;
 }

@@ -26,6 +26,7 @@ const sections: Record<User["role"], AccountPageInfo[]> = {
     STUDENT: [
         home,
         { path: "/game", title: titles.maze, icon: "maze" },
+        { path: "/dragon", title: titles.dragon },
         backpack,
     ],
     TEACHER: [home, mazes, groups],

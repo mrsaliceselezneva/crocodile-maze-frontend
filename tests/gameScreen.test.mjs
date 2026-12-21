@@ -267,14 +267,15 @@ test("редактор и обе карточки показывают ради�
     }
 });
 
-test("крокодил открывает сокровищницу только у ученика, при загрузке она скрыта", async t => {
+test("крокодил ведёт на страницу сокровищницы только у ученика", async t => {
     const Logo = await (await components(t))("/src/pages/AccountPage/AccountLogo.tsx");
     const plain = renderToStaticMarkup(h(Logo, { onOpen() {} }));
-    const student = renderToStaticMarkup(h(Logo, { studentId: 9, onOpen() {} }));
+    const student = renderToStaticMarkup(h(MemoryRouter, null, h(Logo, { student: true, onOpen() {} })));
     assert.match(plain, /<span class="account-logo">/);
-    assert.doesNotMatch(plain, /<button/);
-    assert.match(student, /<button[^>]+aria-label="Дракон и серия решений"[^>]+aria-haspopup="dialog"[^>]+aria-expanded="false"/);
-    assert.doesNotMatch(student, /<dialog|hoard__|dragon\.png/);
+    assert.doesNotMatch(plain, /<button|<a /);
+    assert.match(student, /<a [^>]+aria-label="Дракон и серия решений"/);
+    assert.match(student, /href="\/dragon"/);
+    assert.doesNotMatch(student, /dialog|hoard__|dragon\.png/);
 });
 
 test("в сокровищнице живой дракон появляется за рекорд, осыпь монет зависит только от серии", async t => {
@@ -282,7 +283,7 @@ test("в сокровищнице живой дракон появляется �
     const Dragon = await component("/src/pages/Posts/Dragon.tsx");
     const client = new QueryClient();
     for (const [stage, record_days] of [0, 30, 90, 180, 365].entries()) {
-        for (const streak of [0, 4, 5, 7, 12]) {
+        for (const streak of [0, 1, 2, 3, 4, 5, 6, 7, 12]) {
             client.setQueryData(["solutions", 9], { streak, record_days: Math.max(streak, record_days) });
             const html = renderToStaticMarkup(h(QueryClientProvider, { client }, h(Dragon, { userId: 9 })));
             assert.ok(html.includes(`data-stage="${stage}"`));
@@ -292,6 +293,8 @@ test("в сокровищнице живой дракон появляется �
             for (const effect of ["wing", "lid", "steam"]) {
                 assert.equal(html.includes(`class="hoard__${effect}"`), stage > 0);
             }
+            assert.equal(html.includes('class="hoard__egg"'), stage === 0);
+            assert.equal(html.includes('class="hoard__fire"'), stage === 4);
             assert.equal(html.includes('class="hoard__coin"'), streak >= 5);
         }
     }

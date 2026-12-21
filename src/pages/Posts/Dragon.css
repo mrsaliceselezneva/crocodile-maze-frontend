@@ -1,5 +1,5 @@
 .hoard {
-    width: min(100%, 720px, max(160px, 100dvh - 132px));
+    width: min(100%, 860px, max(235px, 100dvh - 212px));
     margin-inline: auto;
     color: #f0f3e7;
 }
@@ -14,7 +14,10 @@
     display: block;
     width: 100%;
     height: 100%;
-    mask-image: radial-gradient(ellipse 50% 50% at center, #000 65%, #000d 78%, transparent 100%);
+    --fade: transparent, #0000003b 5%, #000000bf 13%, #000 23% 77%, #000000bf 87%, #0000003b 95%, transparent;
+    mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade));
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
 }
 .hoard__guardian {
     position: absolute;
@@ -40,21 +43,51 @@
     filter: drop-shadow(0 3px 4px #150f0780);
 }
 .hoard__lid { transform: translateY(-16px); }
-.hoard__steam, .hoard__coin { opacity: 0; }
-.hoard__steam { fill: #ecf5ed; filter: blur(4px); }
+.hoard__fire, .hoard__steam, .hoard__coin { opacity: 0; }
+.hoard__steam { fill: #e6ece3; filter: blur(5px); }
+.hoard__embers { filter: blur(1px) drop-shadow(0 0 4px #ff5100) drop-shadow(0 0 8px #f30); }
+
 @media (prefers-reduced-motion: no-preference) {
-    .hoard__wing {
-        animation: dragon-inhale 5.5s ease-in-out infinite;
+    .hoard__dragon:has(.hoard__egg) {
+        transform-origin: 50% 96%;
+        animation: dragon-rock 5.2s ease-in-out infinite;
     }
+    .hoard__wing {
+        --breath: 5.5s;
+        animation: dragon-inhale var(--breath) ease-in-out infinite;
+    }
+    .hoard__fire { animation: dragon-kindle var(--breath) ease-in-out infinite; }
+    .hoard__embers path { animation: dragon-embers var(--breath) ease-in-out infinite; }
+    .hoard__embers path:nth-child(2) { animation-delay: .32s; }
+    .hoard__embers path:nth-child(3) { animation-delay: .64s; }
     .hoard__lid { animation: dragon-wake 15s ease-in-out infinite; }
-    .hoard__steam { animation: dragon-exhale 11s ease-out infinite; }
-    .hoard__steam:nth-child(2) { animation-delay: .32s; }
-    .hoard__steam:nth-child(3) { animation-delay: .58s; }
-    .hoard__coin { animation: hoard-slide 13s linear infinite; }
+    .hoard__steam { animation: dragon-exhale var(--breath) ease-out infinite; }
+    .hoard__steam:nth-child(2) { animation-delay: .24s; }
+    .hoard__steam:nth-child(3) { animation-delay: .52s; }
+    .hoard__coin { animation: hoard-slide 19s linear infinite; }
+}
+@keyframes dragon-rock {
+    0%, 29%, 63%, 100% { transform: none; }
+    7% { transform: rotate(-4deg); }
+    14% { transform: rotate(3deg); }
+    21% { transform: rotate(-1.5deg); }
+    71% { transform: rotate(2.5deg); }
+    79% { transform: rotate(-1deg); }
+    86% { transform: none; }
 }
 @keyframes dragon-inhale {
     0%, 96%, 100% { transform: translateY(0); }
-    43% { transform: translateY(-1.1%); }
+    43% { transform: translateY(-1.3%); }
+}
+@keyframes dragon-kindle {
+    0%, 8%, 80%, 100% { opacity: 0; }
+    35% { opacity: .8; }
+    43% { opacity: 1; }
+    50% { opacity: .82; }
+}
+@keyframes dragon-embers {
+    0%, 10%, 60%, 100% { opacity: 0; }
+    35%, 39% { opacity: 1; }
 }
 @keyframes dragon-wake {
     0%, 13%, 36%, 73%, 79%, 100% { transform: translateY(1px); }
@@ -62,19 +95,19 @@
     75%, 77% { transform: translateY(-6px); }
 }
 @keyframes dragon-exhale {
-    0%, 21% { opacity: 0; transform: translate(0, 0) scale(.1); }
-    24% { opacity: .8; }
-    30% { opacity: .55; transform: translate(-15px, -7px) scale(1) rotate(-8deg); }
-    43%, 100% { opacity: 0; transform: translate(-33px, -91px) scale(1.42) rotate(16deg); }
+    0%, 43% { opacity: 0; transform: scale(.1); }
+    49% { opacity: .85; }
+    60% { opacity: .63; transform: translate(-29px, 2px) scale(1.05) rotate(-8deg); }
+    86%, 100% { opacity: 0; transform: translate(-75px, -85px) scale(1.6) rotate(16deg); }
 }
 @keyframes hoard-slide {
-    0%, 40% { opacity: 0; transform: translate(0, 0); }
-    41% { opacity: 1; animation-timing-function: ease-in; }
-    45% { transform: translate(-47px, 30px) rotate(-235deg); animation-timing-function: ease-out; }
-    46% { transform: translate(-61px, 24px) rotate(-288deg); animation-timing-function: ease-in; }
-    48% { transform: translate(-82px, 46px) rotate(-390deg); }
-    49% { opacity: 1; transform: translate(-92px, 44px) rotate(-490deg); }
-    51%, 100% { opacity: 0; transform: translate(-105px, 58px) rotate(-565deg); }
+    0% { opacity: 0; transform: translate(0, 0); }
+    .5% { opacity: 1; animation-timing-function: ease-in; }
+    3% { transform: translate(-47px, 30px) rotate(-235deg); animation-timing-function: ease-out; }
+    4% { transform: translate(-61px, 24px) rotate(-288deg); animation-timing-function: ease-in; }
+    5.5% { transform: translate(-82px, 46px) rotate(-390deg); }
+    6% { opacity: 1; transform: translate(-92px, 44px) rotate(-490deg); }
+    7.5%, 100% { opacity: 0; transform: translate(-105px, 58px) rotate(-565deg); }
 }
 .hoard__counts {
     display: grid;

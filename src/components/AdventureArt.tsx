@@ -20,22 +20,44 @@ function Guardian({ stage, className }: { stage: Exclude<Tile, "tent">; classNam
     const [x, y, width, height] = rect;
     const box = rect.join(" ");
     const facingRight = stage >= 2;
-    // Небольшой нахлёст между слоями оставляет крылья на земле во время вдоха.
+    // Плавный переход к неподвижным концам крыльев и скорлупе скрывает стык при вдохе.
     const chest = height * (facingRight ? .68 : .43);
     return <svg className={className} aria-hidden="true" viewBox={box} overflow="visible">
         <defs>
             <clipPath id={id + "base"}>
                 <rect x={x} y={eye ? y + chest : y} width={width} height={eye ? height - chest : height} />
             </clipPath>
-            {eye && <clipPath id={id + "top"}>
-                <rect x={x} y={y} width={width} height={chest + height * .02} />
-            </clipPath>}
+            {eye && <>
+                <linearGradient id={id + "join"} gradientUnits="userSpaceOnUse"
+                    x1="0" x2="0" y1={y + chest + height * .02} y2={y + chest + height * .13}>
+                    <stop stopColor="white" />
+                    <stop offset="1" stopColor="white" stopOpacity="0" />
+                </linearGradient>
+                <mask id={id + "top"} maskUnits="userSpaceOnUse" x={x} y={y} width={width} height={height}>
+                    <rect x={x} y={y} width={width} height={height} fill={`url(#${id}join)`} />
+                </mask>
+            </>}
             {eye && <clipPath id={id + "eye"}><ellipse rx="15" ry="7" /></clipPath>}
+            {stage === 4 && <radialGradient id={id + "heat"}>
+                <stop stopColor="#ffdc60" />
+                <stop offset=".38" stopColor="#ff6500" stopOpacity=".95" />
+                <stop offset=".7" stopColor="#ed3100" stopOpacity=".58" />
+                <stop offset="1" stopColor="#ff3900" stopOpacity="0" />
+            </radialGradient>}
             <image id={id} href={href} width="1254" height="1254" />
         </defs>
-        <use href={"#" + id} clipPath={`url(#${id}base)`} />
+        <use className={stage === 0 ? "hoard__egg" : undefined} href={"#" + id} clipPath={`url(#${id}base)`} />
         {eye && nose && <g className="hoard__wing">
-            <use href={"#" + id} clipPath={`url(#${id}top)`} />
+            <use href={"#" + id} mask={`url(#${id}top)`} />
+            {stage === 4 && <g className="hoard__fire">
+                {/* Жар поднимается от груди к горлу по швам золотых пластин. */}
+                <ellipse cx="624" cy="904" rx="83" ry="139" opacity=".65" fill={`url(#${id}heat)`} />
+                <g className="hoard__embers" fill="none" stroke="#fff2a1" strokeWidth="3" strokeLinecap="round">
+                    <path d="M600 958Q615 979 633 989L639 983M607 927Q625 937 643 949Q653 938 665 925M643 949L645 935" />
+                    <path d="M591 865Q601 883 625 895L644 909L657 885M644 908L641 884M601 851L640 872L647 855" />
+                    <path d="M576 815L604 826L628 839L632 824M612 812L585 800L572 790" />
+                </g>
+            </g>}
             <g transform={`translate(${eye[0]} ${eye[1]}) rotate(${facingRight ? 39 : -21}) scale(${eye[2]})`}>
                 <g clipPath={`url(#${id}eye)`}>
                     <ellipse rx="12" ry="5" fill="#ffb521" />
@@ -48,8 +70,9 @@ function Guardian({ stage, className }: { stage: Exclude<Tile, "tent">; classNam
                 </g>
             </g>
             <g transform={`translate(${nose.join(" ")}) scale(${facingRight ? -eye[2] : eye[2]} ${eye[2]})`}>
-                {[0, 1, 2].map(n => <path key={n} className="hoard__steam"
-                    d="M0 0C-17 -16 -58 -5 -40 -39S-31 -77 -58 -82Q-22 -79 -35 -42C-45 -16 -1 -26 0 0Z" />)}
+                <path className="hoard__steam" d="M0 0C-26 13 -81 -9 -52 -47S-42 -82 -65 -95C-8 -90 -27 -59 -38 -39S-8 -25 0 0Z" />
+                <path className="hoard__steam" d="M0 0C-26 -21 -58 -4 -68 -39S-94 -96 -113 -74C-89 -119 -53 -82 -48 -53S-4 -32 0 0Z" />
+                <path className="hoard__steam" d="M0 0C-17 -16 -58 -5 -40 -39S-31 -77 -58 -82Q-22 -79 -35 -42C-45 -16 -1 -26 0 0Z" />
             </g>
         </g>}
     </svg>;

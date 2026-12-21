@@ -36,6 +36,14 @@ test("старые ссылки на список открывают польз�
     }
 });
 
+test("ссылка на сокровищницу сохраняется после входа и доступна только ученику", () => {
+    assert.equal(destination("/dragon"), "/dragon");
+    assert.equal(destination("/dragon", pagesFor("STUDENT")), "/dragon");
+    for (const role of ["GUEST", "TEACHER", "ADMIN"]) {
+        assert.equal(destination("/dragon", pagesFor(role)), pagesFor(role)[0].path);
+    }
+});
+
 test("гостю доступны только профиль и статус заявки", () => {
     const pages = pagesFor("GUEST");
     assert.deepEqual(pages.map(page => page.path), ["/profile"]);

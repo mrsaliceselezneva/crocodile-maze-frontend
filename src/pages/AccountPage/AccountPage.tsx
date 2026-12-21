@@ -15,6 +15,7 @@ import { pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
 import "./RegistrationRequests.css";
 
+const Dragon = lazy(() => import("../Posts/Dragon"));
 const Posts = lazy(() => import("../Posts/Posts"));
 const MazesPage = lazy(() => import("../Admin/mazes/MazesPage"));
 const GamePage = lazy(() => import("../Game/GamePage"));
@@ -113,7 +114,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     return (
         <div className={overlay ? "account account--overlay" : "account"}>
             <header className="account__header">
-                <AccountLogo key={user.id} studentId={user.role === "STUDENT" ? user.id : undefined} onOpen={closeOverlay} />
+                <AccountLogo student={user.role === "STUDENT"} onOpen={closeOverlay} />
                 {links.length > 0 && (
                     <SectionDeck
                         links={links}
@@ -142,7 +143,11 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
             <main className={backpack ? "account__inventory" : management || studentGame || home ? "account__requests" : "account__stage"} inert={overlayOpen}>
-                {home ? (
+                {page.path === "/dragon" ? (
+                    <Suspense fallback={<p role="status">{common.loading}</p>}>
+                        <Dragon key={user.id} userId={user.id} />
+                    </Suspense>
+                ) : home ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         <Posts key={user.id} user={user} />
                     </Suspense>
