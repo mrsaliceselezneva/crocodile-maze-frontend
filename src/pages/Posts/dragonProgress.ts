@@ -12,7 +12,7 @@ export function dragonProgress(streak: number, record: number) {
     };
 }
 
-const hoardDays = [1, 3, 7, 14, 30, 90, 180, 365];
+// Вид сокровищницы меняется каждый день первой недели. Сама серия продолжается.
 export function treasureLevel(streak: number) {
-    return hoardDays.filter(days => streak >= days).length;
+    return Math.max(0, Math.min(7, streak));
 }

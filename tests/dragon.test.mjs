@@ -15,10 +15,8 @@ test("дракон растёт по рекорду, путь до наград�
 });
 
 test("сокровища зависят только от серии, после пропуска дракон остаётся взрослым", () => {
-    for (const [level, days] of [1, 3, 7, 14, 30, 90, 180, 365].entries()) {
-        assert.equal(treasureLevel(days - 1), level);
-        assert.equal(treasureLevel(days), level + 1);
-    }
-    assert.equal(treasureLevel(0), 0);
+    for (let day = 0; day <= 7; day++) assert.equal(treasureLevel(day), day);
+    assert.equal(treasureLevel(8), 7);
+    assert.equal(treasureLevel(365), 7);
     assert.equal(dragonProgress(0, 365).stage, 4);
 });

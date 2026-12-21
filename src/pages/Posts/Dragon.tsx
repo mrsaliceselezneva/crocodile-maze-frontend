@@ -13,25 +13,43 @@ function days(n: number) {
     return n + " " + text.days[form === "one" || form === "few" ? form : "many"];
 }
 
-function Treasure({ streak }: { streak: number }) {
-    const level = treasureLevel(streak);
-    if (!level) return null;
-    const index = level - 1;
-    const size = 443.5;
-    const x = index % 4 * size;
-    const y = index < 4 ? 0 : size;
-    return <svg className="hoard__treasure" aria-hidden="true" data-level={level}
-        viewBox={`${x} ${y} ${size} ${size}`} overflow="hidden">
-        <image href={treasures} width="1774" height="887" />
+function Treasure({ level, foreground = false }: { level: number; foreground?: boolean }) {
+    // Атлас 2 × 4. Оставляем по краям запас, чтобы не было полос от соседнего зала.
+    const x = level % 2 ? 446 : 2;
+    const y = Math.round(Math.floor(level / 2) * 443.5) + 2;
+    return <svg className={foreground ? "hoard__treasure hoard__front" : "hoard__treasure"}
+        aria-hidden="true" data-level={level}
+        viewBox={`${x} ${y} 439 439`} preserveAspectRatio="xMidYMax slice" overflow="hidden">
+        <image href={treasures} width="887" height="1774" />
+    </svg>;
+}
+
+// Монеты катятся с правой насыпи к центру. Разные старты дают небольшие волны.
+function Avalanche() {
+    return <svg className="hoard__fall" aria-hidden="true" viewBox="0 0 439 439" preserveAspectRatio="xMidYMax slice">
+        {Array.from({ length: 14 }, (_, i) =>
+            <g key={i} transform={`translate(${417 - i * 17 % 36} ${322 + i * 13 % 25})`}>
+                <g className="hoard__coin" style={{ animationDelay: (i * 0.079 + (i % 3) * 0.107) + "s" }}>
+                    <ellipse rx="4" ry="2.6" fill="#fac454" stroke="#8e4a0f" />
+                    <path d="M-3 -1Q0 -3 3 -1" stroke="#fff5c3" fill="none" />
+                </g>
+            </g>)}
     </svg>;
 }
 
 export function Hoard({ streak, record_days }: Pick<Rewards, "streak" | "record_days">) {
     const { stage, best, goal, remaining, bonus } = dragonProgress(streak, record_days);
+    const level = treasureLevel(streak);
     return <section className="hoard" aria-label={text.title}>
         <div className="hoard__art" role="img" aria-label={text.names[stage] + " · " + text.legend}>
-            <AdventureArt tile={stage} className="hoard__dragon" />
-            <Treasure streak={streak} />
+            <Treasure level={level} />
+            <div className="hoard__guardian" data-stage={stage}>
+                <AdventureArt tile={stage} className="hoard__dragon" />
+            </div>
+            {level >= 5 && <>
+                <Treasure level={level} foreground />
+                <Avalanche />
+            </>}
         </div>
         <div className="hoard__body">
             <div className="hoard__header">
@@ -41,6 +59,7 @@ export function Hoard({ streak, record_days }: Pick<Rewards, "streak" | "record_
             <div className="hoard__counts">
                 <span>{text.best} <b>{days(best)}</b></span>
                 <span>{text.streak} <b>{days(streak)}</b></span>
+                <span>{text.treasure} <b>{level}/7</b></span>
             </div>
             <ol className="hoard__levels" aria-label={text.goals}>
                 {thresholds.map((target, i) => <li key={target} data-done={best >= target}

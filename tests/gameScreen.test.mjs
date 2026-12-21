@@ -267,6 +267,25 @@ test("редактор и обе карточки показывают ради�
     }
 });
 
+test("в сокровищнице живой дракон появляется за рекорд, осыпь монет зависит только от серии", async t => {
+    const component = await components(t);
+    const Dragon = await component("/src/pages/Posts/Dragon.tsx");
+    const client = new QueryClient();
+    for (const [stage, record_days] of [0, 30, 90, 180, 365].entries()) {
+        for (const streak of [0, 4, 5, 7, 12]) {
+            client.setQueryData(["solutions", 9], { streak, record_days: Math.max(streak, record_days) });
+            const html = renderToStaticMarkup(h(QueryClientProvider, { client }, h(Dragon, { userId: 9 })));
+            assert.ok(html.includes(`data-stage="${stage}"`));
+            assert.ok(html.includes(`data-level="${Math.min(streak, 7)}"`));
+            for (const effect of ["wing", "lid", "steam"]) {
+                assert.equal(html.includes(`class="hoard__${effect}"`), stage > 0);
+            }
+            assert.equal(html.includes('class="hoard__coin"'), streak >= 5);
+        }
+    }
+    client.clear();
+});
+
 test("правила закреплены, админ управляет всеми постами, ученик видит переход в игру", async t => {
     const component = await components(t);
     const Posts = await component("/src/pages/Posts/Posts.tsx");
@@ -283,8 +302,8 @@ test("правила закреплены, админ управляет все�
         if (role === "STUDENT") {
             assert.match(html, /184 дня/);
             assert.match(html, /ещё 358 дней/);
-            assert.match(html, /viewBox="0 492 488 532"/);
-            assert.match(html, /hoard__treasure[^>]*data-level="3"/);
+            assert.match(html, /hoard__guardian[^>]*data-stage="3"/);
+            assert.match(html, /hoard__treasure[^>]*data-level="7"/);
         }
         assert.match(html, /Правила лабиринта/);
         assert.match(html, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*post-rules__art/);
