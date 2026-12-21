@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BusyCellError, gameApi, rewardsKey, type Rewards } from "./api";
+import { BusyCellError, gameApi, refreshStudentStats, rewardsKey, type Rewards } from "./api";
 import { canPlay, refreshInterval, type Action, type Command, type Queue, type Run } from "./model";
 
 export type Controls = { busy: boolean; act: (action: Action) => void };
@@ -53,11 +53,13 @@ export default function useRun(userId: number, id: number, entering: boolean) {
             updateSummary(run);
             client.setQueryData(key, run);
             if ("action" in command || run.battle) void client.invalidateQueries({ queryKey: inventoryKey });
+            if (run.event === "VICTORY") void refreshStudentStats(client, userId);
             if (run.finished_at) await client.invalidateQueries({ queryKey: queueKey });
         },
         onError: async error => {
             if (error instanceof BusyCellError) return;
             // При 409 и при потере ответа сервер мог уже принять ход. Перечитываем, не повторяем.
+            void refreshStudentStats(client, userId);
             await Promise.all([gameKey, inventoryKey, balanceKey].map(queryKey => client.invalidateQueries({ queryKey })));
         },
         onSettled: () => { sending.current = false; },

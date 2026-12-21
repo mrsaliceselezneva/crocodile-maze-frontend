@@ -79,9 +79,9 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     const controls = { act: play, busy };
     const dice = rolls?.length && seen !== run.revision
         ? <DiceThrow key={run.revision} rolls={rolls} victory={event === "VICTORY"} onDone={() => setSeen(run.revision)} /> : null;
-    // Окно добычи не должно перехватывать фокус у последнего броска.
+    // В ожидании выбора последняя запись журнала содержит уже зачисленную награду.
     if (run.hero.loot) return dice ?? <Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
-        userId={userId} error={error} {...controls} />;
+        reward={run.log[run.log.length - 1]} userId={userId} error={error} {...controls} />;
     const ended = !!run.finished_at || run.closed;
     if (run.respawn_pending && !ended) return <>
         {dice}

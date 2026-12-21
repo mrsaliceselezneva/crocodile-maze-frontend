@@ -1,5 +1,10 @@
 .item-card.monster-card { --rarity: #a4bc97; }
 .item-card.monster-card[data-kind="MIMIC"] { --rarity: #eab958; }
+.item-card.monster-card[data-behavior="BOSS"] { --rarity: #f3b577; }
+.monster-card__turn { display: inline-flex; align-items: center; gap: 4px; color: var(--rarity); }
+.monster-card__turn svg { width: 14px; height: 14px; }
+.monster-card__points { margin-top: 10px; font-size: 14px; }
+.monster-card__points b { color: var(--color-accent-text); }
 .monster-card .item-card__meta > span, .monster-intelligence,
 .monster-card__stats, .monster-card__stats span, .monster-card__loot, .monster-time {
     display: inline-flex;

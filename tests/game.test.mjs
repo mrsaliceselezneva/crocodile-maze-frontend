@@ -5,7 +5,20 @@ import { sessionQuery } from "../src/auth/session.ts";
 import {
     byGroup, canPlay, groupPotions, mapDirection, needsStart, nextMaze, passageIndex, queueInterval, refreshInterval, swipe,
 } from "../src/pages/Game/model.ts";
-import { gameApi } from "../src/pages/Game/api.ts";
+import { gameApi, refreshStudentStats, rewardsKey, studentStatsKey } from "../src/pages/Game/api.ts";
+
+test("после победы обновляем баллы для профиля и всех карт только этого ученика", async () => {
+    const client = new QueryClient();
+    const keys = [undefined, 3, 5].map(id => [...studentStatsKey(7), id]);
+    const other = [...studentStatsKey(8), 3];
+    for (const key of [...keys, other]) client.setQueryData(key, { points: 2 });
+    client.setQueryData(rewardsKey(7), { steps: 4, coins: 3 });
+    await refreshStudentStats(client, 7);
+    for (const key of keys) assert.equal(client.getQueryState(key).isInvalidated, true);
+    assert.equal(client.getQueryState(other).isInvalidated, false);
+    assert.deepEqual(client.getQueryData(rewardsKey(7)), { steps: 4, coins: 3 });
+    client.clear();
+});
 
 test("после поражения только явный возврат, в том числе без шагов", () => {
     const run = { respawn_pending: true, steps: 0 };

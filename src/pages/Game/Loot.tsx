@@ -19,7 +19,7 @@ import type { Loot as Reward } from "./model";
 import type { Controls } from "./useRun";
 import "./Loot.css";
 
-type Props = Controls & { loot: Reward; userId: number; assignment: number; error: Error | null };
+type Props = Controls & { loot: Reward; reward?: string; userId: number; assignment: number; error: Error | null };
 const priority: Slot[] = [...cells, ...pockets, ...hands, ...equipment];
 
 // Показываем только обмены, которые действительно освобождают место.
@@ -68,7 +68,7 @@ function Row({ userId, entry, busy, chosen, inspect, toggle }: RowProps) {
     </li>;
 }
 
-export default function Loot({ loot, userId, assignment, act, busy, error }: Props) {
+export default function Loot({ loot, reward, userId, assignment, act, busy, error }: Props) {
     const client = useQueryClient();
     const inventory = useInventory(userId);
     const { entries, query, selected } = inventory;
@@ -129,6 +129,7 @@ export default function Loot({ loot, userId, assignment, act, busy, error }: Pro
                     {marked.length ? text.exchange : text.take}
                 </button>
             </>}>
+            {reward && <p className="loot-reward" role="status"><Icon name="coin" /> {reward}</p>}
             <ItemCard item={item} />
             <section className="loot-inventory">
                 <h3>{text.inventory}</h3>

@@ -81,6 +81,7 @@
 .monster-drop .maze-button svg:last-child { margin-left: auto; }
 .monster-drop output { display: flex; align-items: center; min-height: 36px; font-weight: 700; }
 .monster-drop .monster-hint { grid-column: 1 / -1; margin: 0; }
+.monster-drop[data-boss] { grid-template-columns: minmax(0, 1fr) 126px 58px; }
 .monster-actions { padding-top: 4px; }
 .monster-action {
     grid-template-columns: minmax(142px, 1fr) 120px 84px 32px;
@@ -119,6 +120,8 @@
     .monster-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container monster-fields (max-width: 425px) {
+    .monster-drop[data-boss] { grid-template-columns: minmax(0, 1fr) 72px; }
+    .monster-drop[data-boss] .maze-field:first-child { grid-column: 1 / -1; }
     .monster-action {
         grid-template-columns: 84px minmax(0, 1fr) minmax(114px, 1fr) 32px;
         grid-template-areas: "effect effect value trash" "speed chance chance chance"

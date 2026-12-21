@@ -17,10 +17,11 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
     const { name, description, kind, intelligence, health, coins, defense, attacks } = monster;
     const mimic = kind === "MIMIC";
     const behavior = behaviorOf(monster);
+    const boss = behavior === "BOSS";
     const chances = actionChances(attacks);
     return (
         <article className={"item-card monster-card" + (compact ? " monster-card--compact" : "")}
-            data-kind={kind} aria-label={compact ? name : undefined}>
+            data-kind={kind} data-behavior={behavior} aria-label={compact ? name : undefined}>
             <div className="item-card__art">
                 <MonsterArt image={image} kind={kind} intelligence={intelligence} />
             </div>
@@ -46,6 +47,7 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                 </div>
                 <div className="monster-card__attributes">
                     {statKeys.map(key => <span key={key}>{items.stats[key]} <b>{stat(monster[key])}</b></span>)}
+                    {boss && <span className="monster-card__turn"><Hourglass />{text.bossTurn}</span>}
                 </div>
                 <ul>
                     {attacks.map(({ effect, value, speed, description, allowed_stats }, index) => {
@@ -66,14 +68,16 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                         );
                     })}
                 </ul>
-                {mimic && (
+                {boss && <div className="monster-card__points">{text.fields.points} <b>+{stat(monster.points)}</b></div>}
+                {(mimic || boss) && (
                     <div className="monster-card__loot">
                         <Icon name="chest" />
-                        <span>{monster.drop_item_name || text.fields.drop_item_id}</span>
+                        <span>{monster.drop_item_name || (boss ? text.bossReward : text.fields.drop_item_id)}</span>
                         <b>{monster.drop_item_available ? `${stat(monster.drop_chance)}%` : "—"}</b>
                     </div>
                 )}
-                {mimic && monster.drop_item_id && !monster.drop_item_available && <p>{text.unavailable}</p>}
+                {(mimic || boss) && monster.drop_item_id && !monster.drop_item_available &&
+                    <p>{boss ? text.unavailableReward : text.unavailable}</p>}
             </div>
             {footer && <footer>{footer}</footer>}
         </article>

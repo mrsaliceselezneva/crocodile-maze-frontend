@@ -4,7 +4,7 @@ import { statKeys } from "@/components/combatStats";
 import Icon from "@/components/Controls/Icon";
 import { account, common, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
-import { gameApi } from "./api";
+import { gameApi, studentStatsKey } from "./api";
 import type { StudentStats, Upgrade } from "./model";
 
 const labels = { ...items.stats, max_health: text.health };
@@ -47,7 +47,7 @@ export function GrowthChoices({ stats, busy, onUpgrade }: {
 export default function StudentGrowth({ userId, assignmentId }: { userId: number; assignmentId?: number }) {
     const client = useQueryClient();
     const api = gameApi(client, userId);
-    const queryKey = ["student-stats", userId, assignmentId];
+    const queryKey = [...studentStatsKey(userId), assignmentId];
     const sending = useRef(false);
     const query = useQuery({
         queryKey, retry: false, gcTime: 0, queryFn: ({ signal }) => api.stats(signal, assignmentId),

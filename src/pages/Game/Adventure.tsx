@@ -45,7 +45,12 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
             <span className="game-enemy__art">
                 <MonsterArt kind={enemy.kind} intelligence={enemy.intelligence} image={enemy.has_image ? image.url : null} />
             </span>
-            <span className="battle-portrait__name">{enemy.name}</span>
+            <span className="battle-portrait__name">
+                {enemy.intelligence === "BOSS" && <span className="battle-boss" role="img"
+                    aria-label={monsters.intelligence.BOSS + " · " + monsters.bossTurn}
+                    title={monsters.intelligence.BOSS + " · " + monsters.bossTurn}><Icon name="crown" /></span>}
+                {enemy.name}
+            </span>
             <span className="game-vitals">
                 <EnemyHearts count={hearts} />
                 <Defense value={battle.defense} />

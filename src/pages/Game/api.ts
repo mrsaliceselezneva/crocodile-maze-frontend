@@ -8,6 +8,14 @@ import type { Action, Direction, Queue, Run, StudentStats, Upgrade } from "./mod
 export class BusyCellError extends Error {}
 
 export const rewardsKey = (userId: number) => ["solutions", userId];
+export const studentStatsKey = (userId: number) => ["student-stats", userId];
+
+export async function refreshStudentStats(client: QueryClient, userId: number) {
+    // У профиля и у отдельной карты разные запросы, но баллы развития общие.
+    const queryKey = studentStatsKey(userId);
+    await client.cancelQueries({ queryKey });
+    await client.invalidateQueries({ queryKey });
+}
 
 export type Rewards = {
     steps: number;

@@ -1,5 +1,5 @@
 import {
-    behaviorFields, behaviorOf, canRoam, defaultAttackStats, type Attack, type GameMonster,
+    behaviorFields, behaviorOf, canRoam, defaultAttackStats, type Attack, type Behavior, type GameMonster,
 } from "../../../components/MonsterCard/monster.ts";
 import { statKeys, validAllowedStats, validStat } from "../../../components/combatStats.ts";
 import { items, monsters as text } from "../../../i18n/index.ts";
@@ -26,20 +26,36 @@ export type Filters = {
 };
 
 const baseStats = { strength: 1, dexterity: 1, intellect: 1 };
+export const bossIntellectMin = 10;
+const emptyDrop = { drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 0 };
 
-export function weaponParams(filter: Pick<Filters, "search" | "page" | "size">) {
-    const params = itemParams({ ...filter, category: "WEAPON" });
+export function changeBehavior(values: GameMonster, behavior: Behavior): Partial<GameMonster> {
+    const previous = behaviorOf(values);
+    if (behavior === previous) return {};
+    const boss = behavior === "BOSS";
+    return {
+        ...behaviorFields(behavior, canRoam(previous) ? values.radius : undefined),
+        points: boss ? 1 : 0,
+        ...(boss && { intellect: Math.max(values.intellect || 0, bossIntellectMin) }),
+        // Оружие мимика годится боссу. В обратную сторону нужно проверить и категорию, и шанс.
+        ...(boss && previous === "MIMIC" && values.drop_item_available ? { drop_chance: 100 } : emptyDrop),
+    };
+}
+
+export function dropParams(filter: Pick<Filters, "search" | "page" | "size">, boss: boolean) {
+    const params = itemParams({ ...filter, category: boss ? undefined : "WEAPON" });
+    if (boss) params.set("boss_reward", "true");
     params.set("is_active", "true");
     params.set("ordering", "name");
     return params;
 }
 
-export function readWeapon(item: Item) {
-    const weapon = readItem(item);
-    const chance = weapon.mimic_chance;
-    if (weapon.category !== "WEAPON" || !weapon.is_active || weapon.is_archived
+export function readDrop(item: Item, boss: boolean) {
+    const reward = readItem(item);
+    const chance = boss ? 100 : reward.mimic_chance;
+    if (!reward.category || (!boss && reward.category !== "WEAPON") || reward.is_active !== true || reward.is_archived
         || typeof chance !== "number" || !validStat(chance, 1, 100)) throw new Error(text.invalidResponse);
-    return { ...weapon, mimic_chance: chance };
+    return { ...reward, chance };
 }
 
 export function newAction(attacks: Attack[]): Attack {
@@ -66,12 +82,12 @@ export function initialDraft(editor: Editor): GameMonster {
         return {
             name: "", description: "", ...behaviorFields("MOBILE"), ...baseStats, health: 6, defense: 0, coins: 12,
             attacks: [{ ...newAction([]), value: 3 }],
-            drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 0,
+            points: 0, ...emptyDrop,
         };
     }
     const original = editor.monster;
     const copy = editor.mode === "copy";
-    const keepItem = !copy || original.drop_item_available;
+    const keepItem = original.drop_item_available || (!copy && original.intelligence !== "BOSS");
     return {
         ...normalizeDraft(original),
         name: copy ? (items.copyName + original.name).slice(0, 150) : original.name,
@@ -83,11 +99,13 @@ export function initialDraft(editor: Editor): GameMonster {
 }
 
 export function normalizeDraft(values: GameMonster): Draft {
-    const { name, description, kind, health, defense, coins, attacks, drop_item_id } = values;
+    const { name, description, health, defense, coins, attacks, drop_item_id } = values;
+    const behavior = behaviorOf(values);
     const { strength, dexterity, intellect } = { ...baseStats, ...values };
     return {
-        name: name.trim(), description: description.trim(), ...behaviorFields(behaviorOf(values), values.radius),
+        name: name.trim(), description: description.trim(), ...behaviorFields(behavior, values.radius),
         health, defense, coins, strength, dexterity, intellect,
+        points: behavior === "BOSS" ? values.points : 0,
         attacks: attacks.map(({ description, effect, value, speed, allowed_stats }) => {
             const defaults = defaultAttackStats(effect);
             return {
@@ -95,7 +113,7 @@ export function normalizeDraft(values: GameMonster): Draft {
                 allowed_stats: defaults.length && allowed_stats !== undefined ? [...allowed_stats] : defaults,
             };
         }),
-        drop_item_id: kind === "MIMIC" ? drop_item_id : null,
+        drop_item_id: behavior === "MIMIC" || behavior === "BOSS" ? drop_item_id : null,
     };
 }
 
@@ -125,9 +143,13 @@ export function validateDraft(draft: Draft) {
         if (!validStat(value)) errors[key + "value"] = items.statRange;
         if (speed !== 1 && speed !== 2) errors[key + "speed"] = text.speedHint;
     });
-    if (draft.kind === "MIMIC") {
-        if (!validId(draft.drop_item_id)) errors.drop_item_id = text.missingItem;
-    }
+    if (behaviorOf(draft) === "BOSS") {
+        if (!validStat(draft.intellect, bossIntellectMin)) {
+            errors.intellect = text.bossIntellectError.replace("{min}", String(bossIntellectMin));
+        }
+        if (!validStat(draft.points)) errors.points = items.statRange;
+        if (!validId(draft.drop_item_id)) errors.drop_item_id = text.missingReward;
+    } else if (draft.kind === "MIMIC" && !validId(draft.drop_item_id)) errors.drop_item_id = text.missingItem;
     return errors;
 }
 
@@ -138,14 +160,17 @@ export function readMonster(row: Monster): Monster {
         || (row.image !== null && typeof row.image !== "string")
         || typeof row.drop_item_available !== "boolean"
         || !validStat(row.drop_chance, row.drop_item_available ? 1 : 0, 100)
-        || (row.kind === "MIMIC" ? typeof row.drop_item_name !== "string" || !row.drop_item_name.trim()
+        || (row.intelligence === "BOSS" ? row.drop_chance !== (row.drop_item_available ? 100 : 0)
+            : row.points !== undefined && row.points !== 0)
+        || (row.kind === "MIMIC" || row.intelligence === "BOSS"
+            ? typeof row.drop_item_name !== "string" || !row.drop_item_name.trim()
             : row.drop_item_id !== null || row.drop_item_name !== null || row.drop_chance !== 0)
         || !Array.isArray(row.attacks) || row.attacks.some(action =>
             !action || typeof action.description !== "string")) {
         throw new Error(text.invalidResponse);
     }
     const monster = {
-        ...baseStats, ...row,
+        ...baseStats, ...row, points: row.points ?? 0,
         attacks: row.attacks.map(action => action.allowed_stats === undefined
             ? { ...action, allowed_stats: defaultAttackStats(action.effect) } : action),
     };

@@ -58,7 +58,9 @@ function MonsterCounts({ userId, kind, max, rows, onChange }: MonsterProps) {
     const label = mimic ? text.mimicType : text.monsterType;
     const selected = new Set(rows.map(row => row.monster_id));
     const catalog = (query.data ?? []).filter(monster => monster.kind === kind);
-    const options = catalog.map(({ id, name }) => ({ value: id, label: name }));
+    const options = catalog.map(({ id, name, intelligence }) => ({
+        value: id, label: name, ...(intelligence === "BOSS" && { icon: <Icon name="crown" /> }),
+    }));
     const next = options.find(option => !selected.has(option.value));
 
     function update(index: number, patch: Partial<MonsterCount>) {

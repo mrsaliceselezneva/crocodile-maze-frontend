@@ -18,6 +18,7 @@ export type GameMonster = CombatStats & {
     health: number;
     defense: number;
     coins: number;
+    points: number;
     attacks: Attack[];
     drop_item_id: number | null;
     drop_chance: number;
@@ -27,7 +28,7 @@ export type GameMonster = CombatStats & {
 
 export type Behavior = GameMonster["intelligence"] | "MIMIC";
 
-export const intelligenceLevels = { STATIC: 0, MOBILE: 1, SMART: 2 } as const;
+export const intelligenceLevels = { STATIC: 0, MOBILE: 1, SMART: 2, BOSS: 3 } as const;
 export const defaultRadius = 3;
 
 export function defaultAttackStats(effect: Attack["effect"]): Stat[] {
@@ -45,7 +46,7 @@ export function behaviorOf(monster: Pick<GameMonster, "kind" | "intelligence">):
 }
 
 export function canRoam(behavior: Behavior) {
-    return behavior === "MOBILE" || behavior === "SMART";
+    return behavior === "MOBILE" || behavior === "SMART" || behavior === "BOSS";
 }
 
 export function behaviorFields(value: Behavior, radius = defaultRadius): Pick<GameMonster, "kind" | "intelligence" | "radius"> {

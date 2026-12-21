@@ -139,7 +139,30 @@ function Sorcerer() {
     );
 }
 
-const monsters = { STATIC: Golem, MOBILE: Bat, SMART: Sorcerer };
+function Boss() {
+    return <g>
+        <path fill="#863e40" d="M24 50 9 64 4 89h88l-5-25-15-14Z"/>
+        <path fill="#453e4d" d="m22 68 26-15 26 15 5 21H17Z"/>
+        {[false, true].map(mirror => (
+            <g key={String(mirror)} transform={mirror ? "translate(96) scale(-1 1)" : undefined}>
+                <path fill="#705438" d="m4 66 8-11-3-16 20 14 8 12-10 15Z"/>
+                <path fill="#e1ae55" d="m4 66 11-9 12-2 10 10-10 10Z"/>
+                <path fill="#ffe59b" stroke="none" d="m10 65 7-6 10-1 4 4-10-1Z"/>
+                <path fill="none" stroke="#ba8b4e" d="m29 77 19 9"/>
+            </g>
+        ))}
+        <path fill="#475461" d="M22 30q26-21 52 0l-4 30-22 15-22-15Z"/>
+        <path fill="#232128" d="m26 37 22 6 22-6-4 13-13 6v14H43V56l-13-6Z"/>
+        <path fill="#ffb05e" stroke="none" d="m31 42 13 4-3 3-8-2Zm34 0-13 4 3 3 8-2Z"/>
+        <path fill="#cd9143" d="m45 33 3-4 3 4v24l-3 5-3-5Z"/>
+        <path fill="#bd7a38" d="m19 11 15 10L48 4l14 17 15-10-6 23-23 5-23-5Z"/>
+        <path fill="#efc566" d="m23 26 25 4 25-4-2 8-23 5-23-5Z"/>
+        <path fill="#c74c44" d="m48 16 7 11-7 8-7-8ZM48 74l6 7-6 8-6-8Z"/>
+        <path fill="none" stroke="#ffe8a5" strokeWidth="2" d="m46 26 2-4m-19 8 8 1m21 0 8-1"/>
+    </g>;
+}
+
+const monsters = { STATIC: Golem, MOBILE: Bat, SMART: Sorcerer, BOSS: Boss };
 
 export default function MonsterArt({ image, kind, intelligence }: Props) {
     const [failed, setFailed] = useState<string | null>(null);

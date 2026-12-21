@@ -34,7 +34,8 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
     const catalog = monsters.data ?? [];
     const monster = monsterForCell(cell, catalog);
     const options = catalog.filter(m => m.kind === "MONSTER")
-        .map(m => ({ label: m.name, value: m.id, icon: <CellIcon type="MONSTER" /> }));
+        .map(m => ({ label: m.name, value: m.id,
+            icon: m.intelligence === "BOSS" ? <Icon name="crown" /> : <CellIcon type="MONSTER" /> }));
     const mimics = catalog.filter(m => m.kind === "MIMIC");
     const unbound = grid.objects.filter(unboundChest).length;
 

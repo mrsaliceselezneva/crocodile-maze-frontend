@@ -34,7 +34,7 @@ export type Assignment = {
 };
 
 export type Encounter = Pick<GameMonster,
-    "name" | "kind" | "intelligence" | "radius" | "health" | "defense" | "coins" | "attacks"
+    "name" | "kind" | "intelligence" | "radius" | "health" | "defense" | "coins" | "points" | "attacks"
     | "drop_item_name" | "drop_item_available"
 > & CombatStats & {
     drop_chance: number | null;

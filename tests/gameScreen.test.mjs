@@ -166,12 +166,22 @@ test("экран ученика различает проход, сундук, �
     const smart = render(hunt);
     assert.doesNotMatch(smart, /Монстр догнал тебя|Умный · Радиус|сохраняет опыт|Уже выбрано|62,5%|37,5%|Шансы в начале/);
     assert.match(smart, /battle-intent__face.*Яд/);
+    const bossBattle = { ...hunt, encounter: { ...hunt.encounter, name: "Король", intelligence: "BOSS",
+        points: 12, drop_item_name: "Латы", drop_chance: 100, drop_item_available: true, has_image: false } };
+    const boss = render(bossBattle);
+    assert.match(boss, /class="battle-boss"[^>]*aria-label="Босс · 4 единицы действия за ход"/);
+    assert.match(boss, /Король/);
+    assert.match(boss, /Действия 2 \/ 2/);
+    assert.match(boss, /battle-intent__face.*Яд/);
+    assert.doesNotMatch(boss, /Патрулирует|сохраняет опыт|Латы|Радиус|Действия 2 \/ 4/);
     const playerRoll = { side: "HERO", face: 14, bonus: 1, target: 10, damage: 2, stat: "strength" };
     const foeRoll = { ...playerRoll, side: "MONSTER", face: 8 };
     const rolled = render({ ...battle, rolls: [playerRoll, foeRoll, foeRoll] });
     assert.equal(rolled.match(/class="game-die"/g)?.length, 1);
     assert.match(rolled, /Твой бросок.*1 \/ 3.*Следующий бросок/);
     assert.doesNotMatch(rolled, /Бросок монстра/);
+    const bossRolls = render({ ...bossBattle, rolls: [playerRoll, foeRoll, foeRoll, foeRoll, foeRoll] });
+    assert.match(bossRolls, /Твой бросок.*1 \/ 5.*Следующий бросок/);
     const ambush = render({ ...battle, rolls: [foeRoll] });
     assert.match(ambush, /Бросок монстра.*Дальше/);
     for (const checkpoint of [0, null]) {
@@ -186,6 +196,18 @@ test("экран ученика различает проход, сундук, �
     assert.match(victory, /Победа!/);
     assert.equal(victory.match(/data-filled="false"/g)?.length, 3);
     assert.match(victory, /Получено 7 мон/);
+    const reward = "Получено 7 мон. Баллы развития +12.";
+    for (const event of ["VICTORY", "TAKE", "LEAVE", null]) {
+        const result = render({ cell: "EMPTY", event, log: [reward] });
+        assert.ok(result.includes(reward));
+    }
+    const loot = { id: 21, name: "Латы", category: "ARMOR", armor_part: "BODY", size: "LARGE",
+        rarity: "RARE", defense: 6, damage: null, allowed_stats: [], description: "", effects: [], action_type: "FULL" };
+    for (const event of ["VICTORY", null]) {
+        const choice = render({ cell: "EMPTY", event, hero: { ...hero, loot }, log: ["Победа над боссом", reward] });
+        assert.match(choice, /Новая добыча.*Получено 7 мон. Баллы развития \+12.*Латы/);
+        assert.doesNotMatch(choice, /battle-player|data-direction=/);
+    }
     assert.doesNotMatch(victory, /Отложенные награды|Забрать позже|passage__overlay|Открыть сундук/);
     // Пока ждём ответа, directions пуст. У клетки 4 выходы вверх, вниз и вправо (1 + 2 + 8).
     const camp = { cell: "CAMP", camp_pending: true, event: "CAMP", position: 4, directions: [],
@@ -248,12 +270,23 @@ test("редактор и обе карточки показывают ради�
     const { initialDraft } = await import("../src/pages/Admin/monsters/model.ts");
     const { behaviorFields } = await import("../src/components/MonsterCard/monster.ts");
     const defaults = initialDraft({ mode: "create" });
-    for (const behavior of ["MOBILE", "SMART", "STATIC", "MIMIC"]) {
-        const roaming = behavior === "MOBILE" || behavior === "SMART";
+    for (const behavior of ["MOBILE", "SMART", "BOSS", "STATIC", "MIMIC"]) {
+        const roaming = behavior === "MOBILE" || behavior === "SMART" || behavior === "BOSS";
         const values = { ...defaults, ...behaviorFields(behavior, 11),
+            ...(behavior === "BOSS" && { points: 13, intellect: 14, drop_item_id: 7, drop_item_name: "Панцирь",
+                drop_item_available: true, drop_chance: 100 }),
             attacks: [defaults.attacks[0], { ...defaults.attacks[0], effect: "DEFENSE" }] };
         const editor = renderToStaticMarkup(h(Fields, { values, errors: {}, userId: 1, disabled: false }));
         assert.equal(editor.includes('id="monster_radius"'), roaming);
+        assert.equal(editor.includes('id="monster_points"'), behavior === "BOSS");
+        if (behavior === "BOSS") {
+            assert.match(editor, /Интеллект от 10.*id="monster_intellect"[^>]*min="10"[^>]*value="14"/);
+            assert.match(editor, /Радиус.*без преследования.*учится между боями/);
+            assert.match(editor, /Награда босса.*Панцирь/);
+            assert.match(editor, /id="monster_points"[^>]*min="1"[^>]*value="13"/);
+            assert.match(editor, /<output id="monster_drop_chance">100%<\/output>/);
+            assert.doesNotMatch(editor, /Оружие мимика/);
+        }
         assert.doesNotMatch(editor, /_weight/);
         assert.equal(editor.split("50%").length - 1, 2);
         for (const compact of [false, true]) {
@@ -262,6 +295,11 @@ test("редактор и обе карточки показывают ради�
             const uploaded = renderToStaticMarkup(h(Card, { monster: values, image: "blob:portrait", compact }));
             assert.match(uploaded, /<img class="item-art monster-motion" src="blob:portrait"/);
             assert.equal(card.includes("Радиус 11"), roaming);
+            if (behavior === "BOSS") {
+                assert.match(card, /4 единицы действия за ход/);
+                assert.match(card, /Баллы развития <b>\+13<\/b>/);
+                assert.match(card, /Панцирь.*100%/);
+            }
             assert.equal(card.match(/class="monster-card__chance"[^>]*>50%/g)?.length, 2);
         }
     }

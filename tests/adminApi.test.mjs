@@ -53,25 +53,28 @@ test("учитель работает с группами и лабиринта�
     assert.ok(calls.every(call => call.headers.Authorization === "Bearer teacher"));
 });
 
-test("просмотр клетки только читает нужный шаблон, включая архивного монстра и награду мимика", async t => {
+test("просмотр клетки читает архивного монстра, награду мимика и баллы за босса", async t => {
     const guard = {
         id: 8, name: "Страж", description: "", image: null, is_active: false, is_archived: true, updated_at: "2026-12-20",
         kind: "MONSTER", intelligence: "STATIC", radius: 0, health: 9, defense: 0, coins: 3,
-        strength: 4, dexterity: 3, intellect: 2,
+        strength: 4, dexterity: 3, intellect: 2, points: 0,
         attacks: [{ effect: "DAMAGE", value: 4, speed: 2, description: "Укус", allowed_stats: ["strength", "dexterity"] }],
         drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 0,
     };
     const mimic = { ...guard, id: 9, name: "Мимик", kind: "MIMIC", is_active: true, is_archived: false,
         drop_item_id: 14, drop_item_name: "Ключ", drop_item_available: true, drop_chance: 35 };
-    const { client, calls } = api(t, ...[guard, mimic, guard, mimic].map(row => Response.json(row)));
+    const boss = { ...guard, id: 11, name: "Король", intelligence: "BOSS", intellect: 10, radius: 5, points: 4, is_archived: false,
+        is_active: true, drop_item_id: 17, drop_item_name: "Латы", drop_item_available: true, drop_chance: 100 };
+    const { client, calls } = api(t, ...[guard, mimic, boss, guard, mimic].map(row => Response.json(row)));
     const view = (type, monster_id) => inspectMonster(client, user.id, { type, monster_id, index: 3 });
     assert.equal(await view("CHEST"), null);
     assert.equal(calls.length, 0);
     assert.deepEqual(await view("MONSTER", 8), guard);
     assert.deepEqual(await view("CHEST", 9), mimic);
+    assert.deepEqual(await view("MONSTER", 11), boss);
     await assert.rejects(view("CHEST", 8), /данные монстра/);
     await assert.rejects(view("CHEST", 10), /данные монстра/);
-    assert.deepEqual(calls.map(c => c.url), [8, 9, 8, 10].map(id => `/api/admin/monsters/${id}/`));
+    assert.deepEqual(calls.map(c => c.url), [8, 9, 11, 8, 10].map(id => `/api/admin/monsters/${id}/`));
     assert.ok(calls.every(c => c.method === "GET" && !c.body));
 });
 

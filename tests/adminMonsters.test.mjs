@@ -5,9 +5,9 @@ import {
 } from "../src/components/MonsterCard/monster.ts";
 import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 import { listUrl, readMonsterFilter } from "../src/pages/Admin/listFilters.ts";
-import { initialDraft as newItem } from "../src/pages/Admin/items/model.ts";
+import { categoryDefaults, initialDraft as newItem } from "../src/pages/Admin/items/model.ts";
 import {
-    initialDraft, listParams, newAction, normalizeDraft, readMonster, readWeapon, validateDraft, weaponParams,
+    changeBehavior, dropParams, initialDraft, listParams, newAction, normalizeDraft, readDrop, readMonster, validateDraft,
 } from "../src/pages/Admin/monsters/model.ts";
 
 const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2, allowed_stats: ["strength"] };
@@ -45,7 +45,7 @@ test("здоровье и монеты положительные, базова�
     assert.ok(errors.health && errors.coins);
 });
 
-test("сила, ловкость и интеллект принимают положительные целые независимо от поведения", () => {
+test("у обычных монстров и мимиков сила, ловкость и интеллект принимают положительные целые", () => {
     const created = initialDraft({ mode: "create" });
     const previous = readMonster(mimic);
     for (const key of ["strength", "dexterity", "intellect"]) {
@@ -102,16 +102,16 @@ test("каждый приём сохраняет свой выбор, при к�
     }
 });
 
-test("интеллект имеет три уровня, мимик выбирается отдельно от статичного монстра", () => {
-    assert.deepEqual(intelligenceLevels, { STATIC: 0, MOBILE: 1, SMART: 2 });
-    for (const intelligence of ["STATIC", "MOBILE", "SMART"]) {
+test("у монстра четыре уровня поведения, мимик выбирается отдельно", () => {
+    assert.deepEqual(intelligenceLevels, { STATIC: 0, MOBILE: 1, SMART: 2, BOSS: 3 });
+    for (const intelligence of ["STATIC", "MOBILE", "SMART", "BOSS"]) {
         const fields = behaviorFields(intelligence);
         assert.deepEqual(fields, { kind: "MONSTER", intelligence, radius: intelligence === "STATIC" ? 0 : 3 });
         assert.equal(behaviorOf(fields), intelligence);
     }
     assert.deepEqual(behaviorFields("MIMIC"), { kind: "MIMIC", intelligence: "STATIC", radius: 0 });
     assert.equal(behaviorOf(mimic), "MIMIC");
-    for (const intelligence of ["MOBILE", "SMART"]) {
+    for (const intelligence of ["MOBILE", "SMART", "BOSS"]) {
         const stale = { ...mimic, intelligence };
         assert.equal(normalizeDraft(stale).intelligence, "STATIC");
         assert.ok(validateDraft(stale).intelligence);
@@ -159,16 +159,91 @@ test("скорость действия принимает только числ
 });
 
 test("мимику выбирают активное оружие с рассчитанным сервером шансом", () => {
-    const query = weaponParams({ page: 2, size: 10, search: "  Лука  " });
+    const query = dropParams({ page: 2, size: 10, search: "  Лука  " }, false);
     assert.deepEqual(Object.fromEntries(query), {
         page: "2", page_size: "10", category: "WEAPON", is_active: "true", search: "Лука", ordering: "name",
     });
     const weapon = { ...newItem({ mode: "create" }), id: 8, name: "Лук", image: null,
         is_archived: false, is_active: true, mimic_chance: 37 };
-    assert.equal(readWeapon(weapon).mimic_chance, 37);
+    assert.equal(readDrop(weapon, false).chance, 37);
     for (const invalid of [{ category: "CONSUMABLE" }, { is_active: false }, { is_archived: true },
         { mimic_chance: undefined }, { mimic_chance: 0 }, { mimic_chance: 101 }, { mimic_chance: 47.3 }]) {
-        assert.throws(() => readWeapon({ ...weapon, ...invalid }));
+        assert.throws(() => readDrop({ ...weapon, ...invalid }, false));
+    }
+});
+
+test("интеллект босса начинается с 10, при смене поведения более высокие значения сохраняются", () => {
+    const start = initialDraft({ mode: "create" });
+    for (const [intellect, expected] of [[NaN, 10], [1, 10], [9, 10], [10, 10], [12, 12], [2147483647, 2147483647]]) {
+        assert.equal(changeBehavior({ ...start, intellect }, "BOSS").intellect, expected);
+    }
+    const boss = { ...mimic, ...behaviorFields("BOSS"), points: 5, drop_chance: 100 };
+    for (const intellect of [0, 1, 9, 10.1, NaN, 2147483648]) {
+        assert.match(validateDraft(normalizeDraft({ ...boss, intellect })).intellect, /Интеллект босса.*от 10/);
+        assert.throws(() => readMonster({ ...boss, intellect }));
+    }
+    for (const intellect of [10, 11, 55, 2147483647]) {
+        assert.equal(readMonster({ ...boss, intellect }).intellect, intellect);
+    }
+});
+
+test("босс получает свой радиус, награду и баллы", () => {
+    const start = { ...initialDraft({ mode: "create" }), name: "Король" };
+    const values = { ...start, ...changeBehavior(start, "BOSS") };
+    assert.equal(behaviorOf(values), "BOSS");
+    assert.equal(values.intellect, 10);
+    assert.equal(values.radius, 3);
+    assert.equal(values.points, 1);
+    assert.ok(validateDraft(normalizeDraft(values)).drop_item_id);
+    const boss = readMonster({ ...mimic, ...behaviorFields("BOSS", 42), points: 15, intellect: 88, drop_chance: 100 });
+    for (const mode of ["edit", "copy"]) {
+        const draft = normalizeDraft(initialDraft({ mode, monster: boss }));
+        assert.deepEqual(validateDraft(draft), {});
+        assert.equal(draft.drop_item_id, 14);
+        assert.equal(draft.kind, "MONSTER");
+        assert.equal(draft.points, 15);
+        assert.equal(draft.radius, 42);
+        assert.equal(draft.intellect, 88);
+        assert.ok(!("drop_chance" in draft));
+        assert.ok(!("drop_item_name" in draft));
+        assert.deepEqual(validateDraft({ ...draft, points: 2147483647, intellect: 10 }), {});
+    }
+    for (const patch of [{ radius: 0 }, { drop_item_id: null }, { drop_chance: 99 }, { drop_chance: 0 },
+        { points: 0 }, { points: 1.5 }, { points: undefined }, { points: 2147483648 }, { points: -1 }]) {
+        assert.throws(() => readMonster({ ...boss, ...patch }));
+    }
+    const unavailable = readMonster({ ...boss, drop_item_available: false, drop_chance: 0 });
+    const draft = normalizeDraft(initialDraft({ mode: "edit", monster: unavailable }));
+    assert.ok(validateDraft(draft).drop_item_id);
+    assert.throws(() => readMonster({ ...mimic, points: 2 }));
+    for (const behavior of ["MIMIC", "SMART", "MOBILE", "STATIC"]) {
+        const previous = { ...boss, ...changeBehavior(boss, behavior) };
+        assert.equal(previous.points, 0);
+        assert.equal(previous.drop_item_id, null);
+        assert.equal(previous.intellect, 88);
+        assert.equal(normalizeDraft(previous).drop_item_id, null);
+        assert.equal(previous.radius, ["SMART", "MOBILE"].includes(behavior) ? 42 : 0);
+    }
+    const promoted = { ...mimic, ...changeBehavior(readMonster(mimic), "BOSS") };
+    assert.equal(promoted.drop_chance, 100);
+    assert.equal(promoted.drop_item_id, 14);
+    assert.equal(promoted.radius, 3);
+});
+
+test("награда босса гарантирована для любой активной игровой категории", () => {
+    const query = dropParams({ page: 1, size: 10, search: " настой " }, true);
+    assert.equal(query.get("is_active"), "true");
+    assert.equal(query.get("boss_reward"), "true");
+    assert.equal(query.get("search"), "настой");
+    assert.notEqual(query.get("category"), "WEAPON");
+    for (const category of ["WEAPON", "ARMOR", "SHIELD", "CONSUMABLE"]) {
+        const item = { ...newItem({ mode: "create" }), category, ...categoryDefaults(category), id: 8, name: "Награда",
+            image: null, is_archived: false, is_active: true, mimic_chance: category === "WEAPON" ? 11 : 0 };
+        assert.equal(readDrop(item, true).chance, 100);
+        for (const patch of [{ is_archived: true }, { is_active: false }, { category: "KEY" }, { category: "OTHER" }]) {
+            assert.throws(() => readDrop({ ...item, ...patch }, true));
+        }
+        if (category !== "WEAPON") assert.throws(() => readDrop(item, false));
     }
 });
 
@@ -235,7 +310,7 @@ test("ссылка на архив мимиков игнорирует стар�
 });
 
 test("фильтр интеллекта запрашивает обычных монстров и исключает мимиков даже для STATIC", () => {
-    for (const intelligence of ["STATIC", "MOBILE", "SMART"]) {
+    for (const intelligence of ["STATIC", "MOBILE", "SMART", "BOSS"]) {
         const filter = readMonsterFilter(new URLSearchParams({ intelligence }));
         assert.deepEqual(readMonsterFilter(listUrl(filter)), filter);
         assert.equal(listParams(filter).get("intelligence"), intelligence);

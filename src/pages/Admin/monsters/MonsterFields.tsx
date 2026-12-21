@@ -5,14 +5,14 @@ import Select from "@/components/Controls/Select";
 import { Hourglass } from "@/components/ItemCard/ItemMarks";
 import Intelligence from "@/components/MonsterCard/Intelligence";
 import {
-    actionChances, behaviorFields, behaviorOf, canRoam, chanceLabel, defaultAttackStats,
+    actionChances, behaviorOf, canRoam, chanceLabel, defaultAttackStats,
     intelligenceLevels, type Attack, type GameMonster,
 } from "@/components/MonsterCard/monster";
 import { items, monsters as text } from "@/i18n";
 import AllowedStats from "../catalog/AllowedStats";
 import { optionsFor } from "../options";
 import DropPicker from "./DropPicker";
-import { newAction } from "./model";
+import { bossIntellectMin, changeBehavior, newAction } from "./model";
 
 const { fields } = text;
 const behaviors = [
@@ -57,12 +57,12 @@ function input(name: string, error?: string) {
     };
 }
 
-type NumericProps = FieldProps & { value: number; onChange: (value: number) => void };
+type NumericProps = FieldProps & { value: number; min?: number; onChange: (value: number) => void };
 
-function NumberField({ name, label, error, value, onChange }: NumericProps) {
+function NumberField({ name, label, error, value, min = name === "defense" ? 0 : 1, onChange }: NumericProps) {
     return (
         <Field name={name} label={label} error={error}>
-            <input {...input(name, error)} type="number" inputMode="numeric" min={name === "defense" ? 0 : 1}
+            <input {...input(name, error)} type="number" inputMode="numeric" min={min}
                 step={1} required
                 value={Number.isFinite(value) ? value : ""} onChange={event => onChange(event.target.valueAsNumber)} />
         </Field>
@@ -131,8 +131,11 @@ export default function MonsterFields(props: Props) {
     const [selecting, setSelecting] = useState(false);
     const behavior = behaviorOf(values);
     const roaming = canRoam(behavior);
+    const boss = behavior === "BOSS";
+    const choose = boss ? text.chooseReward : text.dropItem;
+    const replace = boss ? text.replaceReward : text.replaceItem;
 
-    function number(name: "health" | "coins" | "defense" | "radius") {
+    function number(name: "health" | "coins" | "defense" | "radius" | "points") {
         return <NumberField name={name} label={fields[name]} value={values[name]} error={errors[name]}
             onChange={value => onChange({ [name]: value })} />;
     }
@@ -147,7 +150,7 @@ export default function MonsterFields(props: Props) {
                 <Field name="intelligence" label={fields.intelligence} error={errors.intelligence || errors.kind}>
                     <Select id="monster_intelligence" label={fields.intelligence} value={behavior}
                         options={behaviors} disabled={disabled}
-                        onChange={value => onChange(behaviorFields(value, roaming ? values.radius : undefined))} />
+                        onChange={value => onChange(changeBehavior(values, value))} />
                 </Field>
             </div>
             <div className="monster-stats">
@@ -158,33 +161,37 @@ export default function MonsterFields(props: Props) {
             </div>
             {roaming && <p className="monster-hint">{text.radiusDescription} {text.behavior[behavior]}</p>}
             <div className="monster-attributes">
-                {statKeys.map(stat => <NumberField key={stat} name={stat} label={items.stats[stat]}
+                {statKeys.map(stat => <NumberField key={stat} name={stat}
+                    label={boss && stat === "intellect" ? text.bossIntellect.replace("{min}", String(bossIntellectMin))
+                        : items.stats[stat]}
+                    min={boss && stat === "intellect" ? bossIntellectMin : 1}
                     value={values[stat]} error={errors[stat]} onChange={value => onChange({ [stat]: value })} />)}
             </div>
             <p className="monster-hint">{text.statsHint}</p>
-            {values.kind === "MIMIC" && (
-                <div className="monster-drop">
-                    <Field name="drop_item_id" label={fields.drop_item_id} error={errors.drop_item_id}>
+            {(boss || values.kind === "MIMIC") && (
+                <div className="monster-drop" data-boss={boss || undefined}>
+                    <Field name="drop_item_id" label={boss ? text.bossReward : fields.drop_item_id} error={errors.drop_item_id}>
                         <button type="button" className="maze-button" id="monster_drop_item_id"
-                            title={values.drop_item_id ? text.replaceItem : text.dropItem}
+                            title={values.drop_item_id ? replace : choose} aria-haspopup="dialog"
                             onClick={() => setSelecting(true)}>
                             <Icon name="chest" />
                             <span>{values.drop_item_name || text.choose}</span>
                             <Icon name={values.drop_item_id ? "edit" : "plus"} />
                         </button>
                     </Field>
+                    {boss && number("points")}
                     <Field name="drop_chance" label={fields.drop_chance}>
                         <output id="monster_drop_chance">
                             {values.drop_item_available ? `${values.drop_chance}%` : "—"}
                         </output>
                     </Field>
                     <p className="monster-hint">{values.drop_item_id && !values.drop_item_available
-                        ? text.unavailable : text.mimicHint}</p>
+                        ? (boss ? text.unavailableReward : text.unavailable) : (boss ? text.bossHint : text.mimicHint)}</p>
                     {selecting && (
-                        <DropPicker userId={userId} selected={values.drop_item_id} onClose={() => setSelecting(false)}
+                        <DropPicker userId={userId} boss={boss} selected={values.drop_item_id} onClose={() => setSelecting(false)}
                             onSelect={item => {
                                 onChange({ drop_item_id: item.id, drop_item_name: item.name,
-                                    drop_item_available: true, drop_chance: item.mimic_chance });
+                                    drop_item_available: true, drop_chance: item.chance });
                                 setSelecting(false);
                             }} />
                     )}

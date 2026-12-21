@@ -79,6 +79,7 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
+.battle-boss { color: #efc575; margin-right: .25em; vertical-align: -.1em; }
 .battle-intent {
     width: clamp(84px, calc(var(--portrait) * .4), 94px);
     aspect-ratio: .79;
