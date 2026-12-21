@@ -132,12 +132,16 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
         const entry = find(spell.id);
         const enchant = enchantment(spell, hero.mana);
         const automatic = spellOnly(spell.magic_effect);
+        const code = spell.magic_effect;
+        const title = !mobile && (code === "CRIT" || code === "FUMBLE") && spell.name === items.magicEffects[code]
+            ? text.criticalTitles[code] : spell.name;
         return {
             ...enchant,
             command: { action: "CAST", item_id: spell.id }, speed: 0, entry,
-            title: spell.name, effect: automatic ? items.noRoll : effectText(spell.value, "DAMAGE"),
+            title, effect: automatic ? items.noRoll : effectText(spell.value, "DAMAGE"),
             source: spell.slot ? slotLabel(spell.slot, entry?.item.size === "LARGE") : text.spells,
-            hint: [text.cast, !automatic && spell.bonus != null && items.stats.intellect + " +" + spell.bonus,
+            hint: [text.cast, title !== spell.name && spell.name,
+                !automatic && spell.bonus != null && items.stats.intellect + " +" + spell.bonus,
                 enchant.hint, automatic ? items.spellRules : text.castHint, spell.description].filter(Boolean).join(" · "),
             reason: spellBlocked(spell, hero, battle),
         };

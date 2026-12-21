@@ -55,6 +55,10 @@
     "magicActive": "Уже действует",
     "luckActive": "Удача уже действует",
     "jinxActive": "Неудача уже действует",
+    "criticalTitles": {
+        "CRIT": "Крит. удача",
+        "FUMBLE": "Крит. неудача"
+    },
     "criticalLuck": "Удача 20",
     "criticalJinx": "Неудача 1",
     "noEnchant": "Без чар",
