@@ -16,7 +16,20 @@ async function components(t) {
     return async path => (await vite.ssrLoadModule(path)).default;
 }
 
-test("экран ученика различает проход, сундук, бой, результат, торговца и закрытую карту", async t => {
+function assertOverlay(html, name) {
+    // Проверяем сами изображения в карточке, а не ссылки на предзагрузку из React.
+    const images = html.match(/<img\b[^>]*>/g) ?? [];
+    const layers = images.filter(tag => tag.includes("passage__overlay"));
+    assert.equal(layers.length, 1);
+    const classes = layers[0].match(/class="([^"]+)"/)[1].split(/\s+/);
+    assert.ok(classes.includes("passage__overlay"));
+    assert.ok(classes.includes("passage__overlay--" + name));
+    assert.ok(layers[0].includes("/" + name + '.png"'));
+    const room = images.find(tag => tag.includes("maze-deck__art") && !tag.includes("passage__overlay"));
+    assert.ok(room && images.indexOf(room) < images.indexOf(layers[0]));
+}
+
+test("экран ученика различает проход, сундук, костёр, бой, результат, торговца и закрытую карту", async t => {
     const component = await components(t);
     const Game = await component("/src/pages/Game/GamePage.tsx");
     const potion = { id: 100, name: "Зелье", speed: 1, value: 2, description: "Настой" };
@@ -36,7 +49,7 @@ test("экран ученика различает проход, сундук, �
     function render(state, queue = {}, url = "/game?run=1") {
         const run = {
             id: 1, group_id: 7, group_name: "А", code: "MZ-0001", width: 4, height: 3, moves: 3, revision: 3,
-            steps: 0, log: [], cell: "CHEST", hero, visited: [0], visited_exits: [1], directions: ["UP"],
+            steps: 0, log: [], cell: "CHEST", can_open: false, hero, visited: [0], visited_exits: [1], directions: ["UP"],
             position: 0, checkpoint: null, camp_pending: false, facing: "UP", ...state,
         };
         const client = new QueryClient();
@@ -60,11 +73,14 @@ test("экран ученика различает проход, сундук, �
         }
     }
     const chest = render({ can_open: true });
+    assertOverlay(chest, "chest");
     assert.match(chest, /Открыть сундук/);
     assert.doesNotMatch(chest, /Мимик|Клык|>\s*Сундук\s*<|Твои показатели|Зелье ×2|data-action="USE"/);
+    assert.doesNotMatch(render({ cell: "CHEST", can_open: false }), /passage__overlay|Открыть сундук/);
     const wounded = render({ cell: "EMPTY", hero: { ...hero, health: 5 } });
     assert.doesNotMatch(wounded, /Твои показатели/);
-    const combat = render({ ...battle, hero: { ...hero, health: 5 } });
+    const combat = render({ ...battle, event: "OPEN", hero: { ...hero, health: 5 } });
+    assert.doesNotMatch(combat, /passage__overlay/);
     for (const html of [wounded, combat]) {
         assert.match(html, /Зелье ×2/);
         assert.match(html, /Из кармана · 1 действие/);
@@ -108,13 +124,19 @@ test("экран ученика различает проход, сундук, �
     });
     assert.match(victory, /Победа!/);
     assert.match(victory, /Получено 7 мон/);
-    assert.doesNotMatch(victory, /Отложенные награды|Забрать позже/);
-    const camp = { cell: "CAMP", camp_pending: true, event: "CAMP", position: 4, directions: [] };
+    assert.doesNotMatch(victory, /Отложенные награды|Забрать позже|passage__overlay|Открыть сундук/);
+    // Пока ждём ответа, directions пуст. У клетки 4 выходы вверх, вниз и вправо (1 + 2 + 8).
+    const camp = { cell: "CAMP", camp_pending: true, event: "CAMP", position: 4, directions: [],
+        visited: [0, 4], visited_exits: [1, 11], facing: "RIGHT" };
     const queue = { camp_assignment_id: 1 };
     const first = render(camp, queue);
     const restored = render({ ...camp, event: null, checkpoint: 0 }, queue, "/game?run=2");
     const same = render({ ...camp, checkpoint: 4 }, queue, "/game");
     for (const html of [first, restored, same]) {
+        const dialog = html.match(/<dialog\b.*?<\/dialog>/s)?.[0];
+        assert.ok(dialog);
+        assertOverlay(dialog, "campfire");
+        assert.match(dialog, /<img\b[^>]*left-straight-right\.png/);
         assert.match(html, /<dialog\b.*Сохраниться у костра\?/s);
         assert.match(html, /Здоровье восстановлено/);
         assert.match(html, /<button\b(?![^>]*disabled)[^>]*>Да<\/button>/);
@@ -125,7 +147,9 @@ test("экран ученика различает проход, сундук, �
     assert.match(restored, /ранее сохранённому костру/);
     assert.match(same, /уже служит точкой возрождения/);
     for (const event of ["SAVE_CAMP", "SKIP_CAMP", "DEATH", null]) {
-        const answered = render({ ...camp, event, camp_pending: false, checkpoint: 4, steps: 1, directions: ["UP"] });
+        const answered = render({ ...camp, event, camp_pending: false, checkpoint: 4, steps: 1,
+            directions: ["UP", "RIGHT", "DOWN"] });
+        assertOverlay(answered, "campfire");
         assert.doesNotMatch(answered, /Сохраниться у костра/);
         assert.match(answered, /data-direction="UP"/);
     }
@@ -136,11 +160,16 @@ test("экран ученика различает проход, сундук, �
     const turned = { steps: 4, facing: "RIGHT", directions: ["UP", "RIGHT", "LEFT"] };
     const shop = render({ ...turned, cell: "MERCHANT", shop: { buy: [] } });
     assert.match(shop, /Торговать/);
-    assert.match(shop, /left-straight\.png.*passage__merchant.*merchant\.png/s);
+    assertOverlay(shop, "merchant");
+    assert.match(shop, /<img\b[^>]*left-straight\.png/);
     assert.doesNotMatch(shop, /data-direction="RIGHT"|Продать/);
     for (const dir of ["UP", "LEFT", "DOWN"]) assert.ok(shop.includes('data-direction="' + dir + '"'));
-    assert.doesNotMatch(render({ ...turned, cell: "EMPTY" }), /passage__merchant/);
-    assert.doesNotMatch(render({ ...turned, cell: "MERCHANT", closed: true }), /passage__merchant/);
+    assert.doesNotMatch(render({ ...turned, cell: "EMPTY" }), /passage__overlay/);
+    for (const cell of ["MERCHANT", "CAMP", "CHEST"]) {
+        for (const end of [{ closed: true }, { finished_at: "today" }]) {
+            assert.doesNotMatch(render({ ...turned, cell, can_open: cell === "CHEST", ...end }), /passage__overlay/);
+        }
+    }
     assert.doesNotMatch(render({ ...battle, closed: true }), /Атаковать|Выпить|Торговать|Открыть сундук|Забрать/);
 });
 

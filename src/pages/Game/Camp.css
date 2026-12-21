@@ -3,7 +3,12 @@
     gap: 10px;
 }
 
-.game-camp .maze-dialog__body p:first-child {
+.game-camp .maze-deck {
+    width: min(100%, 28dvh, 214px);
+    justify-self: center;
+}
+
+.game-camp .maze-dialog__body p:first-of-type {
     color: var(--color-accent-text);
 }
 

@@ -9,12 +9,46 @@ import rightUp from "@/assets/maze/straight-right.png";
 import crossroads from "@/assets/maze/left-straight-right.png";
 import entrance from "@/assets/maze/entrance.png";
 import merchant from "@/assets/maze/merchant.png";
+import campfire from "@/assets/maze/campfire.png";
+import chest from "@/assets/maze/chest.png";
 import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { directions, keys, mapDirection, passageIndex, swipe, type Direction, type Run } from "./model";
 
 const artwork = [deadEnd, left, straight, leftUp, right, across, rightUp, crossroads];
+const overlays = { merchant, campfire, chest };
 type Gesture = { id: number; x: number; y: number; revision: number };
+
+function overlayFor(run: Run) {
+    if (run.finished_at || run.closed) return;
+    switch (run.cell) {
+        case "MERCHANT": return "merchant";
+        case "CAMP": return "campfire";
+        case "CHEST": return run.can_open ? "chest" : undefined;
+    }
+}
+
+function visibleExits(run: Run) {
+    // До ответа у костра сервер скрывает команды движения. У посещённой клетки
+    // остаётся маска реальных проходов, из которой можно выбрать тот же рисунок.
+    if (run.camp_pending) {
+        const mask = run.visited_exits[run.visited.indexOf(run.position)] ?? 0;
+        const bits = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8 };
+        return directions.filter(dir => mask & bits[mapDirection(dir, run.facing)]);
+    }
+    return directions.filter(dir => run.directions.includes(mapDirection(dir, run.facing)));
+}
+
+export function PassageArt({ run, exits = visibleExits(run) }: { run: Run; exits?: Direction[] }) {
+    const src = run.finished_at ? entrance : artwork[passageIndex(exits)];
+    const cell = run.cell === "EMPTY" ? text.corridor : mazes.types[run.cell];
+    const overlay = overlayFor(run);
+    return <>
+        <img className="maze-deck__art" src={src} draggable={false} alt={cell} />
+        {overlay && <img className={`maze-deck__art passage__overlay passage__overlay--${overlay}`}
+            src={overlays[overlay]} draggable={false} alt="" />}
+    </>;
+}
 
 export default function Passage({ run, busy, onMove }: {
     run: Run; busy: boolean; onMove: (direction: Direction) => void;
@@ -25,9 +59,7 @@ export default function Passage({ run, busy, onMove }: {
     const card = useRef<HTMLDivElement>(null);
     const ended = !!run.finished_at || run.closed;
     const enabled = !ended && !busy && run.steps > 0;
-    const exits = directions.filter(dir => run.directions.includes(mapDirection(dir, run.facing)));
-    const src = run.finished_at ? entrance : artwork[passageIndex(exits)];
-    const cell = run.cell === "EMPTY" ? text.corridor : mazes.types[run.cell];
+    const exits = visibleExits(run);
 
     function attempt(direction: Direction) {
         if (!enabled) return;
@@ -84,9 +116,7 @@ export default function Passage({ run, busy, onMove }: {
                     const direction = swipe(event.clientX - start.x, event.clientY - start.y);
                     if (direction) attempt(direction);
                 }}>
-                <img className="maze-deck__art" src={src} draggable={false} alt={cell} />
-                {!ended && run.cell === "MERCHANT" &&
-                    <img className="maze-deck__art passage__merchant" src={merchant} draggable={false} alt="" />}
+                <PassageArt run={run} exits={exits} />
                 {blocked && <span className="passage__warning" role="status">{text.blocked}</span>}
             </div>
             {!ended && exits.map(dir =>

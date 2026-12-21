@@ -73,7 +73,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
         userId={userId} error={error} {...controls} />;
     const ended = !!run.finished_at || run.closed;
     if (run.camp_pending && !ended && !run.encounter && run.cell === "CAMP") {
-        return <Camp checkpoint={run.checkpoint} position={run.position} error={error} {...controls} />;
+        return <Camp run={run} error={error} {...controls} />;
     }
     const next = nextMaze(run, queue.results);
     const fighting = !!run.encounter && !ended;
