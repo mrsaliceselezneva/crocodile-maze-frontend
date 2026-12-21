@@ -21,9 +21,37 @@ function api(t, ...responses) {
 }
 
 const draft = {
-    id: 21, code: "MZ-0021", revision: 1, status: "DRAFT", width: 3, height: 2,
+    id: 21, code: "MZ-0021", revision: 1, status: "DRAFT", width: 3, height: 2, can_edit: true,
     path_length: null, camps: 0, chests: 0, merchants: 0, monsters: [], mimics: [],
 };
+
+test("учитель работает с группами и лабиринтами, монстров читает только для редактора", async t => {
+    const empty = { count: 0, results: [] };
+    const { client, calls } = api(t, Response.json(empty), Response.json(draft), Response.json(draft),
+        Response.json(empty), Response.json({ id: 6 }), new Response(new Blob(["file"], { type: "image/png" })));
+    client.setQueryData(sessionQuery.queryKey, { user: { ...user, role: "TEACHER" }, access: "teacher" });
+    await adminRequest(client, 8, "groups");
+    await adminRequest(client, 8, "mazes/generate", { method: "POST", body: { width: 3 } });
+    await changeMaze(client, 8, { action: "copy", row: { ...draft, id: 3 } });
+    await adminRequest(client, 8, "monsters", { query: new URLSearchParams({ is_active: "true" }) });
+    await adminRequest(client, 8, "monsters/6");
+    await adminImage(client, 8, "monsters/6/image");
+    for (const path of ["items", "users", "monsters", "users/2"]) {
+        await assert.rejects(adminRequest(client, 8, path), SessionExpiredError);
+    }
+    await assert.rejects(adminRequest(client, 8, "monsters/6", { method: "PATCH" }), SessionExpiredError);
+    await assert.rejects(adminImage(client, 8, "items/6/image"), SessionExpiredError);
+    for (const action of ["remove", "copy"]) {
+        await assert.rejects(changeMaze(client, 8, { action, row: { ...draft, can_edit: false } }), { message: mazes.viewOnly });
+    }
+    for (const role of ["GUEST", "STUDENT"]) {
+        client.setQueryData(sessionQuery.queryKey, { user: { ...user, role }, access: role });
+        await assert.rejects(adminRequest(client, 8, "groups"), SessionExpiredError);
+        await assert.rejects(adminRequest(client, 8, "mazes"), SessionExpiredError);
+    }
+    assert.equal(calls.length, 6);
+    assert.ok(calls.every(call => call.headers.Authorization === "Bearer teacher"));
+});
 
 test("просмотр клетки только читает нужный шаблон, включая архивного монстра и награду мимика", async t => {
     const guard = {

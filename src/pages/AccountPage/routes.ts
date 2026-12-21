@@ -11,12 +11,14 @@ const titles = account.sections;
 const home: AccountPageInfo = { path: "/", title: titles.home, icon: "home" };
 const profile: AccountPageInfo = { path: "/profile", title: titles.profile };
 const backpack: AccountPageInfo = { path: "/backpack", title: titles.backpack, icon: "bag" };
+const mazes: AccountPageInfo = { path: "/game", title: titles.mazes, icon: "maze" };
+const groups: AccountPageInfo = { path: "/groups", title: titles.groups, icon: "team" };
 const sections: Record<User["role"], AccountPageInfo[]> = {
     ADMIN: [
         home,
-        { path: "/game", title: titles.mazes, icon: "maze" },
+        mazes,
         { path: "/users", title: titles.users, icon: "users" },
-        { path: "/groups", title: titles.groups, icon: "team" },
+        groups,
         { path: "/items", title: titles.items, icon: "catalog" },
         { path: "/monsters", title: titles.monsters, icon: "monster" },
         backpack,
@@ -28,7 +30,7 @@ const sections: Record<User["role"], AccountPageInfo[]> = {
         backpack,
         profile,
     ],
-    TEACHER: [home, profile],
+    TEACHER: [home, mazes, groups, profile],
     GUEST: [profile],
 };
 

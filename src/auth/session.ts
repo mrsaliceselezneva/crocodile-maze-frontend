@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { AccessDeniedError, checkSession, loadSession, SessionExpiredError } from "../api/auth.ts";
+import { AccessDeniedError, checkSession, loadSession, SessionExpiredError, type User } from "../api/auth.ts";
 import { errors } from "../i18n/index.ts";
 
 export const sessionQuery = {
@@ -37,18 +37,18 @@ export function withAdminAccess<T>(
     adminId: number,
     request: (access: string) => Promise<T>,
 ): Promise<T> {
-    return withUserAccess(client, adminId, request, true);
+    return withUserAccess(client, adminId, request, ["ADMIN"]);
 }
 
 export function withUserAccess<T>(
     client: QueryClient,
     userId: number,
     request: (access: string) => Promise<T>,
-    requireAdmin = false,
+    roles?: readonly User["role"][],
 ): Promise<T> {
     function currentAccess() {
         const session = client.getQueryData<Session>(sessionQuery.queryKey);
-        if (session?.user.id !== userId || (requireAdmin && session.user.role !== "ADMIN")) {
+        if (session?.user.id !== userId || (roles && !roles.includes(session.user.role))) {
             throw new SessionExpiredError(errors.sessionExpired);
         }
         return session.access;

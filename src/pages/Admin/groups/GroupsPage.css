@@ -183,3 +183,41 @@
     .group-choice input, .group-choice .dice-avatar { grid-row: 1 / 4; }
     .group-choice > :is(strong, small, span:not(.dice-avatar)) { grid-column: 3; margin-left: 0; }
 }
+
+.group-teacher, .group-invites li, .group-invites li > span {
+    display: flex;
+    align-items: center;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.group-teacher > span, .group-list th small, .group-teacher .maze-button { font-weight: 500; }
+.group-teacher > span { color: #b9c3b5; font-size: 15px; }
+.group-teacher .maze-button { text-align: left; min-width: 0; white-space: normal; }
+.group-form .group-teacher, #group-invite .group-hint { margin-top: 14px; }
+.group-form .group-teachers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-block: 12px; }
+.group-teachers .maze-search { width: 100%; }
+.group-teachers .group-choice {
+    width: 100%;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    overflow-wrap: anywhere;
+    grid-template-columns: 38px minmax(0, 1fr);
+}
+.group-teachers .group-choice > :is(strong, span:not(.dice-avatar)) { grid-column: 2; }
+.group-teachers .group-choice:is(:hover, :focus-visible) { border-color: var(--color-accent-text); }
+.group-teachers .group-choice[aria-pressed=true] { background: var(--color-accent-soft); color: var(--color-accent-text); }
+.group-invites { margin: 0; padding: 0; list-style: none; }
+.group-invites li { padding: 9px 16px; flex-wrap: nowrap; justify-content: space-between; }
+.group-invites li + li { border-top: 1px solid #39423d; }
+.group-invites .maze-button:is(:hover,:focus-visible), .maze-button.group-delete:is(:hover,:focus-visible) {
+    background: #482d26;
+    color: #ffa08a;
+}
+@container groups (max-width: 500px) {
+    .group-tools h2:has(+ button + .group-delete) { flex-basis: calc(100% - 104px); }
+    .group-delete { order: 3; }
+    .group-teacher .maze-button { max-width: 100%; }
+}

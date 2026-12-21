@@ -23,7 +23,7 @@ export default function AdminLayout({ user, requests, monsters, groups }: Props)
             <div className="admin-content">
                 <Suspense fallback={<div className="admin-loading" role="status">{common.loading}</div>}>
                     {requests ? <UsersPage user={user} requests={requests} />
-                        : groups ? <GroupsPage userId={user.id} />
+                        : groups ? <GroupsPage userId={user.id} teacher={user.role === "TEACHER"} />
                         : monsters ? <MonstersPage user={user} /> : <ItemsPage user={user} />}
                 </Suspense>
             </div>

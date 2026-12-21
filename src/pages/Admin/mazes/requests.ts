@@ -15,6 +15,7 @@ export async function inspectMonster(client: QueryClient, userId: number, cell: 
 export type MazeChange = { action: "copy" | "remove"; row: MazeSummary };
 
 export async function changeMaze(client: QueryClient, userId: number, { action, row }: MazeChange) {
+    if (!row.can_edit) throw new Error(text.viewOnly);
     const path = "mazes/" + row.id;
     // Версия берётся из строки, для которой пользователь открыл меню или подтвердил удаление.
     if (action === "remove") {

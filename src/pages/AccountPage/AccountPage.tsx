@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "@/components/Controls/Controls.css";
 import type { User } from "@/api/auth";
 import { account, common, mazes } from "@/i18n";
@@ -7,6 +8,7 @@ import crocodile from "@/assets/auth/crocodile.png";
 import entrance from "@/assets/maze/entrance.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import Rewards from "../Game/Rewards";
+import { invitationsQuery } from "../Game/invitationQuery";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
 import { useRegistrationRequests } from "./useRegistrationRequests";
@@ -91,11 +93,11 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const users = user.role === "ADMIN" && page.icon === "users";
     const items = user.role === "ADMIN" && page.icon === "catalog";
     const monsters = user.role === "ADMIN" && page.icon === "monster";
-    // Адрес общий с игровым экраном ученика. Загружаем схему только для администратора.
-    const manageMazes = user.role === "ADMIN" && page.path === "/game";
+    const manager = user.role === "ADMIN" || user.role === "TEACHER";
+    const manageMazes = manager && page.path === "/game";
     const [mazeHeader, setMazeHeader] = useState<HTMLDivElement | null>(null);
     const unsavedMaze = useRef(false);
-    const groups = user.role === "ADMIN" && page.icon === "team";
+    const groups = manager && page.icon === "team";
     const studentGame = user.role === "STUDENT" && page.path === "/game";
     const [params] = useSearchParams();
     const run = studentGame ? Number(params.get("run")) : 0;
@@ -103,7 +105,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const home = page.path === "/" && !guest;
     const backpack = page.path === "/backpack";
     const requests = useRegistrationRequests(user, users);
-    const count = user.role === "ADMIN" ? requests.pendingCount ?? 0 : 0;
+    const invitations = useQuery({ ...invitationsQuery(useQueryClient(), user.id), enabled: user.role === "STUDENT" });
+    const count = user.role === "ADMIN" ? requests.pendingCount : user.role === "STUDENT" ? invitations.data?.length : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
     const overlayOpen = overlay && expanded && links.length > 0;
@@ -120,7 +123,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         toggleRef={toggle}
                         onToggle={() => setExpanded(open => !open)}
                         onSelect={closeOverlay}
-                        pendingCount={count}
+                        pendingCount={count ?? 0}
+                        pendingSection={user.role === "STUDENT" ? "maze" : "users"}
                     />
                 )}
                 {manageMazes ? <div ref={setMazeHeader} className="maze-heading" /> : <h1>{page.title}</h1>}
@@ -146,7 +150,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     </Suspense>
                 ) : manageMazes ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
-                        {mazeHeader && <MazesPage key={user.id} userId={user.id} header={mazeHeader} dirty={unsavedMaze} />}
+                        {mazeHeader && <MazesPage key={user.role + user.id} userId={user.id} header={mazeHeader} dirty={unsavedMaze} />}
                     </Suspense>
                 ) : studentGame ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>

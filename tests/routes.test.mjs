@@ -43,11 +43,14 @@ test("гостю доступны только профиль и статус з
     assert.equal(destination("/profile#status", pages), "/profile#status");
 });
 
-test("учителю доступны только главная и профиль", () => {
+test("учителю доступны главная, лабиринты с редактором, группы и профиль", () => {
     const pages = pagesFor("TEACHER");
-    assert.deepEqual(pages.map(page => page.path), ["/", "/profile"]);
-    assert.equal(destination("/profile", pages), "/profile");
-    for (const path of ["/users", "/items", "/game", "/backpack"]) {
+    assert.deepEqual(pages.map(page => page.path), ["/", "/game", "/groups", "/profile"]);
+    assert.equal(pages.find(page => page.path === "/game").title, account.sections.mazes);
+    for (const path of ["/profile", "/game?maze=4&edit=1", "/game?maze=new", "/groups?group=3"]) {
+        assert.equal(destination(path, pages), path);
+    }
+    for (const path of ["/users", "/items", "/monsters", "/backpack"]) {
         assert.equal(destination(path, pages), "/");
     }
 });

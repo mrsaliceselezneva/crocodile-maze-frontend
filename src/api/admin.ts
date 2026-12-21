@@ -1,9 +1,17 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { withAdminAccess } from "../auth/session.ts";
+import { withUserAccess } from "../auth/session.ts";
 import { admin, errors } from "../i18n/index.ts";
 import { authorizedRequest, validationMessages } from "./auth.ts";
 
 export type AdminPage<T> = { count: number; results: T[] };
+
+// Доступ к каталогу монстров для учителя ограничен чтением шаблонов в редакторе.
+function rolesFor(path: string, method: string, query?: URLSearchParams) {
+    const shared = /^(groups|mazes)(\/|$)/.test(path) || (method === "GET" && (
+        (path === "monsters" && query?.get("is_active") === "true") || /^monsters\/\d+(\/image)?$/.test(path)
+    ));
+    return shared ? ["ADMIN", "TEACHER"] as const : ["ADMIN"] as const;
+}
 
 type Options = {
     method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
@@ -48,7 +56,7 @@ function apiError(response: Response, data: unknown, path: string) {
 export function adminRequest<T>(
     client: QueryClient, adminId: number, path: string, { method = "GET", signal, body, query }: Options = {},
 ): Promise<T> {
-    return withAdminAccess(client, adminId, async access => {
+    return withUserAccess(client, adminId, async access => {
         const response = await authorizedRequest(path.replace(/\/$/, ""), access, {
             scope: "admin", allowMissing: true, method, signal, query,
             ...(!body ? {} : body instanceof FormData ? { body } : {
@@ -66,11 +74,11 @@ export function adminRequest<T>(
             throw new AdminApiError(admin.invalid);
         }
         return data as T;
-    });
+    }, rolesFor(path.replace(/\/$/, ""), method, query));
 }
 
 export function adminImage(client: QueryClient, adminId: number, path: string, signal?: AbortSignal): Promise<Blob> {
-    return withAdminAccess(client, adminId, async access => {
+    return withUserAccess(client, adminId, async access => {
         const response = await authorizedRequest(path.replace(/\/$/, ""), access, {
             scope: "admin", allowMissing: true, signal, headers: { Accept: "image/*" },
         });
@@ -78,5 +86,5 @@ export function adminImage(client: QueryClient, adminId: number, path: string, s
         const blob = await response.blob();
         if (!blob.size || !/^image\/(png|jpeg|webp)$/.test(blob.type)) throw new AdminApiError(admin.invalid);
         return blob;
-    });
+    }, rolesFor(path.replace(/\/$/, ""), "GET"));
 }

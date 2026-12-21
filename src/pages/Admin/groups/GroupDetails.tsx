@@ -17,6 +17,7 @@ import { courseFor, fullName, studentResult, type Course, type Group } from "./m
 
 type Props = {
     group: Group;
+    teacher: boolean;
     busy: boolean;
     edit: (dialog: GroupDialog) => void;
     grant: GrantHandler;
@@ -55,7 +56,7 @@ function StudentProgress({ course, studentId, selected }: {
     );
 }
 
-export default function GroupDetails({ group, busy, edit, grant }: Props) {
+export default function GroupDetails({ group, teacher, busy, edit, grant }: Props) {
     const roster = useRef<HTMLElement>(null);
     const [filter, setFilter] = useState("");
     const [target, setTarget] = useState<number>();
@@ -68,6 +69,7 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
     const students = useLocalPage(group.students.filter(student =>
         !term || [fullName(student), student.last_name + " " + student.first_name, student.username]
             .some(name => name.toLowerCase().includes(term))));
+    const waiting = useLocalPage(group.invitations);
     const options = [{ value: undefined, label: text.allMazes },
         ...newestFirst.map(row => ({ value: row.id, label: row.number + ". " + row.code }))];
 
@@ -136,9 +138,10 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                 <div className="group-tools">
                     <h3>{text.students} <small>{group.student_count}</small></h3>
                     <button className="maze-button maze-button--primary" type="button" disabled={busy}
-                        aria-label={text.addStudents} title={text.addStudents} aria-haspopup="dialog"
-                        onClick={() => edit({ action: "students", group })}>
-                        <Icon name="addUser" />{text.add}
+                        aria-label={teacher ? text.inviteStudent : text.addStudents}
+                        title={teacher ? text.inviteStudent : text.addStudents} aria-haspopup="dialog"
+                        onClick={() => edit(teacher ? { action: "invite", groupId: group.id } : { action: "students", group })}>
+                        <Icon name="addUser" />{teacher ? text.invite : text.add}
                     </button>
                     {!!group.students.length && (
                         <Search label={account.requests.search} value={filter}
@@ -165,7 +168,8 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                                             <DiceAvatar avatar={student.avatar} />{fullName(student)}
                                         </div></th>
                                         <td><CodeforcesHandle username={student.username} /></td>
-                                        <td><StepGrant groupId={group.id} student={student} busy={busy} grant={grant} /></td>
+                                        <td>{teacher ? student.steps :
+                                            <StepGrant groupId={group.id} student={student} busy={busy} grant={grant} />}</td>
                                         <td>{course.length ? <StudentProgress course={course} selected={selected}
                                             studentId={student.id} /> : "—"}</td>
                                         <td>
@@ -183,6 +187,23 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                     </div>
                 )}
             </section>
+            {waiting.rows.length > 0 && <section className="group-section" aria-label={text.pending}>
+                <div className="group-tools">
+                    <h3>{text.pending} <small>{group.invitations.length}</small></h3>
+                    {waiting.pages}
+                </div>
+                <ul className="admin-panel group-invites">
+                    {waiting.rows.map(invitation => <li key={invitation.id}>
+                        <span><strong>{fullName(invitation.student)}</strong>
+                            <CodeforcesHandle username={invitation.student.username} /></span>
+                        <button className="maze-button maze-button--quiet maze-button--icon" type="button"
+                            title={text.revoke} disabled={busy} aria-label={text.revoke + " · " + invitation.student.username}
+                            onClick={() => edit({ action: "revoke", groupId: group.id, invitation })}>
+                            <Icon name="close" />
+                        </button>
+                    </li>)}
+                </ul>
+            </section>}
         </>
     );
 }

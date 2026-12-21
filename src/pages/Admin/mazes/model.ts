@@ -35,6 +35,7 @@ type MonsterCount = { monster_id: number; name: string; count: number };
 export type MazeSummary = {
     id: number;
     code: string;
+    can_edit: boolean;
     revision: number;
     width: number;
     height: number;
@@ -47,6 +48,11 @@ export type MazeSummary = {
     mimics: MonsterCount[];
 };
 export type SavedMaze = MazeGrid & MazeSummary;
+
+export function canEditMaze(maze: MazeSummary) {
+    return maze.can_edit && maze.status !== "IN_USE";
+}
+
 export const cellIcons = {
     EMPTY: "square", START: "start", FINISH: "finish", CAMP: "camp",
     MONSTER: "beast", CHEST: "treasure", MERCHANT: "merchant",
@@ -70,7 +76,7 @@ function validCounts(rows: MonsterCount[]) {
 
 export function readSummary(maze: MazeSummary) {
     if (!maze || !integer(maze.id, 1) || !integer(maze.revision, 1) || typeof maze.code !== "string" || !maze.code
-        || !integer(maze.width, 2, 200) || !integer(maze.height, 2, 200)
+        || typeof maze.can_edit !== "boolean" || !integer(maze.width, 2, 200) || !integer(maze.height, 2, 200)
         || !Object.prototype.hasOwnProperty.call(text.status, maze.status)
         || ![maze.camps, maze.chests, maze.merchants].every(n => integer(n, 0))
         || !validCounts(maze.monsters) || !validCounts(maze.mimics)
@@ -198,7 +204,7 @@ export function readyError(grid: MazeGrid) {
 }
 
 export function saveRequest(grid: MazeGrid, status: "DRAFT" | "READY", original?: MazeSummary) {
-    if (original?.status === "IN_USE") throw new Error(text.readOnly);
+    if (original && !canEditMaze(original)) throw new Error(original.can_edit ? text.readOnly : text.viewOnly);
     if (grid.objects.some(unboundChest)) throw new Error(text.unboundChests);
     const { width, height, walls, objects, generation, min_path } = grid;
     return {

@@ -1,0 +1,26 @@
+.game-invitations {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.game-invitations h2 svg, .game-invitations [role="status"] { color: var(--color-accent-text); }
+.game-invitations ul { list-style: none; margin: 0; padding: 0; border-color: #687e52; }
+.game-invitations li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: clamp(12px, 2vw, 20px);
+}
+.game-invitations li + li { border-top: 1px solid var(--edge); }
+.game-invitations li > :first-child { flex: 1 1 220px; min-width: 0; }
+.game-invitations h3 { margin-bottom: 4px; }
+.game-invitations__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-invitations__actions .maze-button { min-height: 42px; }
+
+@media (max-width: 620px) {
+    .game-invitations__actions { width: 100%; }
+    .game-invitations__actions .maze-button { flex: 1; padding-inline: 8px; }
+}

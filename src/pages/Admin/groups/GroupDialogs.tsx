@@ -10,19 +10,23 @@ import { account, common } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { defaultPageSize } from "@/pagination";
 import { useSearchDelay } from "../useSearchDelay";
-import { batchLimit, fullName, toggleChoice, type Assignment, type Candidate, type Group, type GroupRow,
+import { batchLimit, fullName, toggleChoice, type Assignment, type Candidate, type Group, type GroupRow, type Invitation,
     type PickKind, type Student } from "./model";
 import { candidates, type Change } from "./requests";
 
 export type GroupDialog =
     | { action: "create" }
-    | { action: "rename"; row: GroupRow }
+    | { action: "rename"; row: GroupRow; chooseTeacher?: boolean }
+    | { action: "deleteGroup"; row: GroupRow }
+    | { action: "invite"; groupId: number }
+    | { action: "revoke"; groupId: number; invitation: Invitation }
     | { action: PickKind; group: Group }
     | { action: "removeStudent"; groupId: number; student: Student }
     | { action: "removeMaze"; groupId: number; maze: Assignment };
 
 type Props = {
     userId: number;
+    teacher: boolean;
     dialog: GroupDialog;
     busy: boolean;
     error: string;
@@ -30,12 +34,51 @@ type Props = {
     onSave: (change: Change) => void;
 };
 
-function NameDialog({ dialog, busy, error, onClose, onSave }: Props) {
+function TeacherSelect({ userId, selected, onSelect, busy }: {
+    userId: number; selected: number | null; onSelect: (candidate: Candidate | null) => void; busy: boolean;
+}) {
+    const client = useQueryClient();
+    const [filter, setFilter] = useState({ search: "", page: 1, size: defaultPageSize });
+    const waiting = useSearchDelay(filter.search.trim());
+    const query = useQuery({
+        queryKey: ["admin-users", userId, "group-teachers", filter],
+        queryFn: ({ signal }) => candidates(client, userId, "teachers", filter, signal),
+        enabled: !waiting, retry: false, gcTime: 0, networkMode: "always",
+    });
+    const count = query.data?.count;
+    return <div className="group-teachers">
+        <Search label={account.requests.search} maxLength={150} value={filter.search}
+            onChange={search => setFilter({ ...filter, search, page: 1 })} />
+        {waiting || query.isPending ? <p role="status">{common.loading}</p>
+            : query.error ? <p role="alert" className="maze-error">{query.error.message}{" "}
+                <button className="maze-button" type="button" onClick={() => void query.refetch()}>{common.retry}</button>
+            </p> : !count ? <p role="status">{filter.search ? text.noMatches : text.noTeachers}</p>
+            : query.data.results.map(row => (
+                <button type="button" key={row.id} className="group-choice" disabled={busy}
+                    aria-pressed={selected === row.id} onClick={() => onSelect(row)}>
+                    <DiceAvatar avatar={row.avatar} />
+                    <strong>{row.title}</strong><span>@{row.subtitle.replace(/^@+/, "")}</span>
+                </button>
+            ))}
+        {count !== undefined && count > defaultPageSize &&
+            <Pagination page={filter.page} size={filter.size} total={count}
+                onChange={(page, size) => setFilter({ ...filter, page, size })} />}
+        {selected !== null && <button type="button" className="maze-button" disabled={busy}
+            onClick={() => onSelect(null)}>{text.noTeacher}</button>}
+    </div>;
+}
+
+function NameDialog({ dialog, userId, teacher, busy, error, onClose, onSave }: Props) {
     const row = dialog.action === "rename" ? dialog.row : undefined;
     const [name, setName] = useState(row?.name ?? "");
-    const disabled = busy || !name.trim() || name.trim() === row?.name;
+    const [choosing, setChoosing] = useState(dialog.action === "rename" && !!dialog.chooseTeacher);
+    const [selected, setSelected] = useState<Candidate | null>(row?.teacher
+        ? { id: row.teacher.id, title: fullName(row.teacher), subtitle: row.teacher.username } : null);
+    const teacherId = selected?.id ?? null;
+    const changed = !teacher && teacherId !== (row?.teacher?.id ?? null);
+    const disabled = busy || !name.trim() || (name.trim() === row?.name && !changed);
     return (
-        <Dialog title={row ? text.rename : text.create} busy={busy} onClose={onClose} footer={<>
+        <Dialog className="group-form" title={row ? text.rename : text.create} busy={busy} onClose={onClose} footer={<>
             <button type="button" className="maze-button" disabled={busy} onClick={onClose}>{account.requests.cancel}</button>
             <button type="submit" className="maze-button maze-button--accent" form="group-name" disabled={disabled}>
                 {row ? text.save : text.create}
@@ -43,19 +86,56 @@ function NameDialog({ dialog, busy, error, onClose, onSave }: Props) {
         </>}>
             <form id="group-name" onSubmit={event => {
                 event.preventDefault();
-                if (!disabled) onSave(row ? { action: "rename", groupId: row.id, name } : { action: "create", name });
+                const fields = changed ? { name, teacherId } : { name };
+                if (!disabled) onSave(row ? { action: "rename", groupId: row.id, ...fields } : { action: "create", ...fields });
             }}>
                 <label className="maze-field">{text.name}
                     <input className="maze-input" maxLength={150} required value={name} disabled={busy}
                         autoComplete="off" onChange={event => setName(event.target.value)} />
                 </label>
-                {error && <p className="maze-error" role="alert">{error}</p>}
             </form>
+            {!teacher && <>
+                <div className="group-teacher">
+                    <span>{text.teacher}</span>
+                    <button className="maze-button" type="button" disabled={busy} aria-expanded={choosing}
+                        onClick={() => setChoosing(!choosing)}>
+                        <Icon name={selected ? "edit" : "addUser"} />
+                        {selected ? selected.title + " · @" + selected.subtitle.replace(/^@+/, "") : text.assignTeacher}
+                    </button>
+                </div>
+                {choosing && <TeacherSelect userId={userId} selected={teacherId} busy={busy}
+                    onSelect={row => { setSelected(row); setChoosing(false); }} />}
+                {row?.teacher && changed && <p className="group-hint">{text.teacherHint}</p>}
+            </>}
+            {error && <p className="maze-error" role="alert">{error}</p>}
         </Dialog>
     );
 }
 
-function Picker({ userId, group, kind, busy, error, onClose, onSave }: Omit<Props, "dialog"> & {
+function InviteDialog({ groupId, busy, error, onClose, onSave }: Props & { groupId: number }) {
+    const [value, setValue] = useState("");
+    const disabled = busy || !value.trim().replace(/^@+/, "").trim();
+    return <Dialog title={text.inviteStudent} busy={busy} onClose={onClose} footer={<>
+        <button type="button" className="maze-button" disabled={busy} onClick={onClose}>{account.requests.cancel}</button>
+        <button type="submit" className="maze-button maze-button--accent" form="group-invite" disabled={disabled}>
+            {text.invite}
+        </button>
+    </>}>
+        <form id="group-invite" onSubmit={event => {
+            event.preventDefault();
+            if (!disabled) onSave({ action: "invite", groupId, username: value });
+        }}>
+            <label className="maze-field">{text.inviteHandle}
+                <input className="maze-input" maxLength={151} required value={value} disabled={busy}
+                    autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={event => setValue(event.target.value)} />
+            </label>
+            <p className="group-hint">{text.inviteHint}</p>
+            {error && <p className="maze-error" role="alert">{error}</p>}
+        </form>
+    </Dialog>;
+}
+
+function Picker({ userId, teacher, group, kind, busy, error, onClose, onSave }: Omit<Props, "dialog"> & {
     group: Group; kind: PickKind;
 }) {
     const client = useQueryClient();
@@ -65,8 +145,8 @@ function Picker({ userId, group, kind, busy, error, onClose, onSave }: Omit<Prop
     const maps = kind === "mazes";
     const existing = new Set(maps ? group.assignments.map(row => row.maze_id) : group.students.map(row => row.id));
     const query = useQuery({
-        queryKey: [maps ? "admin-mazes" : "admin-users", userId, "group-picker", filter],
-        queryFn: ({ signal }) => candidates(client, userId, kind, filter, signal),
+        queryKey: [maps ? "admin-mazes" : "admin-users", userId, "group-picker", teacher, filter],
+        queryFn: ({ signal }) => candidates(client, userId, kind, filter, signal, teacher),
         enabled: !waiting,
         retry: false,
         gcTime: 0,
@@ -137,6 +217,18 @@ function Picker({ userId, group, kind, busy, error, onClose, onSave }: Omit<Prop
 export default function GroupDialogs(props: Props) {
     const { dialog, busy, error, onClose, onSave } = props;
     if (dialog.action === "create" || dialog.action === "rename") return <NameDialog {...props} />;
+    if (dialog.action === "invite") return <InviteDialog {...props} groupId={dialog.groupId} />;
+    if (dialog.action === "deleteGroup" || dialog.action === "revoke") {
+        const remove = dialog.action === "deleteGroup";
+        const title = remove ? text.deleteQuestion.replace("{name}", () => dialog.row.name)
+            : text.revokeQuestion.replace("{name}", () => fullName(dialog.invitation.student));
+        return <Confirm className="group-remove" title={title} disabled={busy} onClose={onClose}
+            description={remove ? text.deleteHint : undefined} label={text[dialog.action]}
+            onConfirm={() => onSave(remove ? { action: "deleteGroup", groupId: dialog.row.id }
+                : { action: "revoke", groupId: dialog.groupId, id: dialog.invitation.id })}>
+            {error && <p className="maze-error" role="alert">{error}</p>}
+        </Confirm>;
+    }
     if ("group" in dialog) return <Picker {...props} kind={dialog.action} group={dialog.group} />;
 
     const student = dialog.action === "removeStudent";

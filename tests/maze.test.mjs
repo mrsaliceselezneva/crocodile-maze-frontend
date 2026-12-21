@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mazes } from "../src/i18n/index.ts";
 import {
-    bindChests, coordinates, edgeAt, emptyMaze, isEncounter, mazeActions, monsterForCell, readGrid, readMaze, readyError, saveRequest,
+    bindChests, canEditMaze, coordinates, edgeAt, emptyMaze, isEncounter, mazeActions, monsterForCell, readGrid, readMaze, readyError, saveRequest,
     setCell, toggleWall,
 } from "../src/pages/Admin/mazes/model.ts";
 import {
@@ -10,7 +10,7 @@ import {
 } from "../src/pages/Admin/mazes/geometry.ts";
 
 const draft = {
-    id: 8, revision: 3, code: "M-008", status: "DRAFT", path_length: null,
+    id: 8, revision: 3, code: "M-008", status: "DRAFT", path_length: null, can_edit: true,
     camps: 0, chests: 0, merchants: 0, monsters: [], mimics: [],
 };
 
@@ -34,6 +34,20 @@ test("у используемой карты в меню остаются тол
     assert.deepEqual(mazeActions.IN_USE, ["view", "copy"]);
     for (const status of ["DRAFT", "READY"]) {
         assert.deepEqual(mazeActions[status], ["view", "edit", "copy", "remove"]);
+    }
+});
+
+test("чужой лабиринт доступен учителю только для просмотра при любом статусе", () => {
+    const grid = setCell(setCell(emptyMaze(3, 2), 0, "START"), 5, "FINISH");
+    for (const status of ["DRAFT", "READY", "IN_USE"]) {
+        const row = readMaze({ ...grid, ...draft, status, path_length: 3, can_edit: false });
+        assert.equal(canEditMaze(row), false);
+        assert.equal(canEditMaze({ ...row, can_edit: true }), status !== "IN_USE");
+        assert.throws(() => saveRequest(grid, "READY", row), { message: mazes.viewOnly });
+        assert.throws(() => saveRequest(grid, "DRAFT", row), { message: mazes.viewOnly });
+    }
+    for (const can_edit of [null, undefined, 0, "true"]) {
+        assert.throws(() => readMaze({ ...grid, ...draft, can_edit }), { message: mazes.invalid });
     }
 });
 

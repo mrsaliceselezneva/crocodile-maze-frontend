@@ -12,6 +12,7 @@ import { byGroup, nextMaze, type Assignment, type Queue } from "./model";
 import { Enemy, Journal, Player } from "./Adventure";
 import DiceThrow from "./DiceThrow";
 import Merchant from "./Merchant";
+import Invitations from "./Invitations";
 import useRun from "./useRun";
 import Passage from "./Passage";
 import Loot from "./Loot";
@@ -165,6 +166,7 @@ export default function GamePage({ userId }: { userId: number }) {
             </button>
             {current && <h2>{current.code} <span className="game-note">{current.group_name}</span></h2>}
         </div>}
+        {!(id > 0) && <Invitations userId={userId} />}
         {list.isPending && <p role="status">{common.loading}</p>}
         {list.error && <Failure error={list.error} retry={() => void list.refetch()} />}
         {queue && !list.error && (id > 0 ? !current || current.locked

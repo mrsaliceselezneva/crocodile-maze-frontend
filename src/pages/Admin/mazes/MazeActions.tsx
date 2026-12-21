@@ -50,6 +50,19 @@ export default function MazeActions({ row, busy, onAction }: Props) {
         items[next].focus();
     }
 
+    if (!row.can_edit) return (
+        <div className="maze-list__actions">
+            <button type="button" className="maze-button maze-button--icon" title={text.viewOnly}
+                aria-label={text.view + " · " + row.code} disabled={busy}
+                onClick={event => {
+                    event.stopPropagation();
+                    onAction("view");
+                }}>
+                <Icon name="eye" />
+            </button>
+        </div>
+    );
+
     return (
         <div className="maze-list__actions" onClick={event => event.stopPropagation()}>
             <button type="button" className="maze-button maze-button--icon" ref={trigger} disabled={busy}

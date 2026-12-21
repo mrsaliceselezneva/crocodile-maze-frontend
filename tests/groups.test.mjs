@@ -10,7 +10,7 @@ import { candidates, changeGroup, groupRequest } from "../src/pages/Admin/groups
 const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3 };
 const map = { id: 7, maze_id: 23, code: "MZ-0023", width: 5, height: 7, path_length: 14,
     winner: null, won_at: null, closes_at: null, closed: false, progress: [] };
-const group = { id: 12, name: "7А", student_count: 1, maze_count: 1, students: [student], assignments: [map] };
+const group = { teacher: null, invitations: [], id: 12, name: "7А", student_count: 1, maze_count: 1, students: [student], assignments: [map] };
 
 function api(t, ...responses) {
     const client = new QueryClient();
@@ -48,7 +48,7 @@ test("очередь сохраняет порядок выбора с разн�
 });
 
 test("выбор учеников запрашивает активную роль STUDENT, выбор лабиринтов исключает черновики", async t => {
-    const row = { ...map, id: map.maze_id, revision: 1, status: "IN_USE",
+    const row = { ...map, id: map.maze_id, can_edit: true, revision: 1, status: "IN_USE",
         camps: 0, merchants: 0, chests: 0, monsters: [], mimics: [] };
     const { client, calls } = api(t,
         { count: 13, results: [{ ...student, role: "STUDENT" }] }, { count: 13, results: [row] },
@@ -281,4 +281,41 @@ test("ученику принадлежат только обычные сунд
         assert.throws(() => readPositions({ ...roster, encounters: { ...encounters, objects } }, target, 35, player.id));
     }
     assert.throws(() => readPositions({ ...roster, students: [{ ...player, respawn_pending: "нет" }] }, target, 35));
+});
+
+test("назначение и снятие учителя, приглашение по хендлу и удаление группы", async t => {
+    const teacher = { id: 22, username: "owl_t", first_name: "Анна", last_name: "Миронова" };
+    const pending = { id: 4, student: { ...student, id: 9, username: "panda" } };
+    const assigned = { ...group, teacher };
+    const { client, calls } = api(t, { count: 1, results: [{ ...teacher, role: "TEACHER" }] },
+        assigned, { ...assigned, invitations: [pending] }, assigned, group, new Response(null, { status: 204 }));
+    const groupId = group.id;
+    const people = await candidates(client, 1, "teachers", { page: 1, size: 12, search: "" }, new AbortController().signal);
+    assert.equal(people.results[0].id, teacher.id);
+    assert.match(calls[0].url, /role=TEACHER.*is_active=true/);
+    const change = command => changeGroup(client, 1, { groupId, ...command });
+    assert.equal((await change({ action: "rename", teacherId: teacher.id, name: "7А" })).teacher.id, teacher.id);
+    assert.deepEqual(JSON.parse(calls[1].body), { name: "7А", teacher_id: 22 });
+    const result = await change({ action: "invite", username: " @panda " });
+    assert.deepEqual(result.invitations, [pending]);
+    assert.deepEqual(JSON.parse(calls[2].body), { username: "panda" });
+    assert.equal(calls[2].url, "/api/admin/groups/12/invitations/");
+    await change({ action: "revoke", id: 4 });
+    assert.equal(calls[3].method, "DELETE");
+    assert.equal(calls[3].url, "/api/admin/groups/12/invitations/4/");
+    await change({ action: "rename", name: "7А", teacherId: null });
+    assert.deepEqual(JSON.parse(calls[4].body), { name: "7А", teacher_id: null });
+    assert.equal(await change({ action: "deleteGroup" }), null);
+    assert.equal(calls[5].url, "/api/admin/groups/12/");
+    assert.equal(calls[5].method, "DELETE");
+    assert.throws(() => groupRequest({ action: "invite", groupId, username: " @" }));
+    assert.throws(() => readGroup({ ...group, teacher: { id: -1 } }));
+    assert.throws(() => readGroup({ ...group, invitations: [{ ...pending, student: {} }] }));
+});
+
+test("учитель выбирает только собственные карты во всех страницах списка", async t => {
+    const { client, calls } = api(t, { count: 0, results: [] });
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role: "TEACHER" }, access: "token" });
+    await candidates(client, 1, "mazes", { page: 1, size: 12, search: "" }, new AbortController().signal, true);
+    assert.match(calls[0].url, /mine=true/);
 });

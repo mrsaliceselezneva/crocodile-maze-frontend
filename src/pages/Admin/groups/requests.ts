@@ -8,32 +8,37 @@ import {
 } from "./model.ts";
 
 export async function candidates(
-    client: QueryClient, userId: number, kind: PickKind, filter: Filter, signal: AbortSignal,
+    client: QueryClient, userId: number, kind: PickKind | "teachers", filter: Filter, signal: AbortSignal, mine = false,
 ): Promise<AdminPage<Candidate>> {
     const query = pageParams(filter);
-    if (kind === "students") {
-        query.set("role", "STUDENT");
+    if (kind !== "mazes") {
+        const role = kind === "teachers" ? "TEACHER" : "STUDENT";
+        query.set("role", role);
         query.set("is_active", "true");
         query.set("ordering", "last_name");
         const page = await adminRequest<AdminPage<AdminUser>>(client, userId, "users", { query, signal });
         const results = page.results.map(readAdminUser).map(student => {
-            if (student.role !== "STUDENT") throw new Error(text.invalid);
+            if (student.role !== role) throw new Error(text.invalid);
             return { id: student.id, title: fullName(student), subtitle: student.username, avatar: student.avatar };
         });
         return { count: page.count, results };
     }
     query.set("status", "READY,IN_USE");
+    if (mine) query.set("mine", "true");
     const page = await adminRequest<AdminPage<MazeSummary>>(client, userId, "mazes", { query, signal });
     const results = page.results.map(readSummary).map(maze => {
-        if (maze.status === "DRAFT") throw new Error(text.invalid);
+        if (maze.status === "DRAFT" || (mine && !maze.can_edit)) throw new Error(text.invalid);
         return { id: maze.id, title: maze.code, subtitle: maze.width + " × " + maze.height };
     });
     return { count: page.count, results };
 }
 
 export type Change =
-    | { action: "create"; name: string }
-    | { action: "rename"; groupId: number; name: string }
+    | { action: "create"; name: string; teacherId?: number | null }
+    | { action: "rename"; groupId: number; name: string; teacherId?: number | null }
+    | { action: "deleteGroup"; groupId: number }
+    | { action: "invite"; groupId: number; username: string }
+    | { action: "revoke"; groupId: number; id: number }
     | { action: PickKind; groupId: number; ids: number[] }
     | { action: "removeStudent" | "removeMaze"; groupId: number; id: number }
     | { action: "steps"; groupId: number; studentId: number; amount: number; requestId: string };
@@ -45,8 +50,18 @@ export function groupRequest(change: Change) {
         case "rename": {
             const name = change.name.trim();
             if (!name || name.length > 150) throw new Error(text.invalidName);
-            return { path, method: change.action === "create" ? "POST" as const : "PATCH" as const, body: { name } };
+            const body = change.teacherId === undefined ? { name } : { name, teacher_id: change.teacherId };
+            return { path, method: change.action === "create" ? "POST" as const : "PATCH" as const, body };
         }
+        case "deleteGroup":
+            return { path, method: "DELETE" as const };
+        case "invite": {
+            const username = change.username.trim().replace(/^@+/, "").trim();
+            if (!username || username.length > 150) throw new Error(text.invalidHandle);
+            return { path: path + "/invitations", method: "POST" as const, body: { username } };
+        }
+        case "revoke":
+            return { path: path + "/invitations/" + change.id, method: "DELETE" as const };
         case "students":
         case "mazes": {
             const ids = [...new Set(change.ids)];
@@ -77,5 +92,6 @@ export function groupRequest(change: Change) {
 export async function changeGroup(client: QueryClient, userId: number, change: Change) {
     const { path, ...options } = groupRequest(change);
     const result = await adminRequest<Group>(client, userId, path, options);
+    if (change.action === "deleteGroup") return null;
     return readGroup(result, change.action === "create" ? undefined : change.groupId);
 }

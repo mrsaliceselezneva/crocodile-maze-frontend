@@ -12,12 +12,12 @@ import { pageCount, readPageSize } from "@/pagination";
 import { useSearchDelay } from "../useSearchDelay";
 import GroupDetails from "./GroupDetails";
 import GroupDialogs, { type GroupDialog } from "./GroupDialogs";
-import { pageParams, readGroup, readGroupRow, type Group, type GroupRow } from "./model";
+import { fullName, pageParams, readGroup, readGroupRow, type Group, type GroupRow } from "./model";
 import { changeGroup, type Change } from "./requests";
 import "./GroupsPage.css";
 
-type Props = { userId: number };
-type Panel = Props & { busy: boolean; edit: (dialog: GroupDialog) => void; open: (id?: number) => void };
+type Props = { userId: number; teacher: boolean };
+type Panel = Pick<Props, "userId"> & { busy: boolean; edit: (dialog: GroupDialog) => void; open: (id?: number) => void };
 
 function message(error: Error) {
     const fields = error instanceof AdminApiError && Object.values(error.fields).flat().join(" ");
@@ -43,7 +43,7 @@ function GroupsTable({ rows, open }: { rows: GroupRow[]; open: (id: number) => v
                 <tbody>
                     {rows.map(row => (
                         <tr key={row.id} onClick={() => open(row.id)}>
-                            <th scope="row">{row.name}</th>
+                            <th scope="row">{row.name}<small>{row.teacher ? fullName(row.teacher) : text.noTeacher}</small></th>
                             <td><span title={text.students}><Icon name="users" />{row.student_count}</span></td>
                             <td><span title={text.mazes}><Icon name="finish" />{row.maze_count}</span></td>
                             <td><button className="maze-button maze-button--icon" type="button"
@@ -105,7 +105,7 @@ function GroupList({ userId, busy, edit, open }: Panel) {
     );
 }
 
-function GroupScreen({ userId, groupId }: Props & { groupId?: number }) {
+function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number }) {
     const [url, setUrl] = useSearchParams();
     const client = useQueryClient();
     const notify = useToast();
@@ -117,7 +117,7 @@ function GroupScreen({ userId, groupId }: Props & { groupId?: number }) {
         ),
         enabled: !!groupId,
         // Пока ученики играют, запрашиваем новые финиши и состояние очереди, как на странице игры.
-        refetchInterval: query => query.state.data?.maze_count ? 30_000 : false,
+        refetchInterval: query => query.state.data?.invitations.length ? 10_000 : query.state.data?.maze_count ? 30_000 : false,
         networkMode: "always",
         gcTime: 0,
         retry: false,
@@ -129,11 +129,12 @@ function GroupScreen({ userId, groupId }: Props & { groupId?: number }) {
         gcTime: 0,
         onSuccess: async (group, command) => {
             // Ответ содержит актуальный состав. Поздний GET не должен перезаписать новые назначения.
-            const key = ["admin-group", userId, group.id];
+            const key = ["admin-group", userId, group?.id ?? groupId];
             await client.cancelQueries({ queryKey: key });
-            client.setQueryData(key, group);
+            if (group) client.setQueryData(key, group);
+            else client.removeQueries({ queryKey: key });
             void client.invalidateQueries({ queryKey: ["admin-groups", userId] });
-            if (command.action === "mazes" || command.action === "removeMaze") {
+            if (command.action === "mazes" || command.action === "removeMaze" || command.action === "deleteGroup") {
                 void client.invalidateQueries({ queryKey: ["admin-mazes", userId] });
                 void client.invalidateQueries({ queryKey: ["admin-maze", userId] });
             }
@@ -171,6 +172,9 @@ function GroupScreen({ userId, groupId }: Props & { groupId?: number }) {
                             <button type="button" className="maze-button maze-button--icon maze-button--quiet"
                                 disabled={busy} title={text.rename} aria-label={text.rename}
                                 onClick={() => edit({ action: "rename", row: query.data })}><Icon name="edit" /></button>
+                            <button type="button" className="maze-button maze-button--icon maze-button--quiet group-delete"
+                                disabled={busy} title={text.deleteGroup} aria-label={text.deleteGroup}
+                                onClick={() => edit({ action: "deleteGroup", row: query.data })}><Icon name="trash" /></button>
                         </>}
                         <button className="maze-button maze-button--icon group-refresh" type="button"
                             disabled={busy || query.isFetching} onClick={() => void query.refetch()}
@@ -178,22 +182,36 @@ function GroupScreen({ userId, groupId }: Props & { groupId?: number }) {
                     </div>
                     {query.isPending && <p className="admin-loading" role="status">{common.loading}</p>}
                     {query.error && <LoadError error={query.error} retry={() => void query.refetch()} />}
-                    {query.data && <GroupDetails group={query.data} busy={busy} edit={edit}
-                        grant={(command, done) => change.mutate(command, { onSuccess: done })} />}
+                    {query.data && !query.error && <>
+                        {!teacher && <div className="group-teacher">
+                            <span>{text.teacher}</span>
+                            <button className="maze-button" type="button" disabled={busy} aria-haspopup="dialog"
+                                title={query.data.teacher ? text.changeTeacher : text.assignTeacher}
+                                onClick={() => edit({ action: "rename", row: query.data, chooseTeacher: true })}>
+                                <Icon name={query.data.teacher ? "edit" : "addUser"} />
+                                {query.data.teacher ? fullName(query.data.teacher) : text.assignTeacher}
+                            </button>
+                        </div>}
+                        <GroupDetails group={query.data} teacher={teacher} busy={busy} edit={edit}
+                            grant={(command, done) => change.mutate(command, { onSuccess: done })} />
+                    </>}
                 </section>
             )}
-            {dialog && <GroupDialogs dialog={dialog} userId={userId} error={change.error ? message(change.error) : ""}
+            {dialog && <GroupDialogs dialog={dialog} teacher={teacher} userId={userId} error={change.error ? message(change.error) : ""}
                 onClose={() => { if (!busy) setDialog(undefined); }} busy={busy}
                 onSave={command => change.mutate(command, {
-                    onSuccess: group => { if (command.action === "create") open(group.id); },
+                    onSuccess: group => {
+                        if (command.action === "create" && group) open(group.id);
+                        if (command.action === "deleteGroup") open();
+                    },
                 })} />}
         </>
     );
 }
 
-export default function GroupsPage({ userId }: Props) {
+export default function GroupsPage({ userId, teacher }: Props) {
     const [url] = useSearchParams();
     const value = Number(url.get("group"));
     const groupId = Number.isSafeInteger(value) && value > 0 ? value : undefined;
-    return <GroupScreen key={groupId ?? "list"} userId={userId} groupId={groupId} />;
+    return <GroupScreen key={groupId ?? "list"} userId={userId} teacher={teacher} groupId={groupId} />;
 }

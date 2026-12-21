@@ -1,7 +1,9 @@
 import type { Avatar } from "../../../api/avatar.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
 
-export type GroupRow = { id: number; name: string; student_count: number; maze_count: number };
+export type Person = Pick<Student, "id" | "username" | "first_name" | "last_name">;
+export type Invitation = { id: number; student: Person };
+export type GroupRow = { id: number; name: string; student_count: number; maze_count: number; teacher: Person | null };
 export type Student = {
     id: number;
     username: string;
@@ -24,7 +26,7 @@ export type Assignment = {
     closed: boolean;
     progress: Progress[];
 };
-export type Group = GroupRow & { students: Student[]; assignments: Assignment[] };
+export type Group = GroupRow & { students: Student[]; assignments: Assignment[]; invitations: Invitation[] };
 export type PickKind = "students" | "mazes";
 export type Candidate = { id: number; title: string; subtitle: string; avatar?: Avatar | null };
 export type Filter = { page: number; size: number; search: string };
@@ -39,9 +41,14 @@ function timestamp(value: string | null) {
     return value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
 }
 
+function person(value: Person) {
+    return value && integer(value.id, 1) && typeof value.username === "string" && value.username.trim()
+        && typeof value.first_name === "string" && typeof value.last_name === "string";
+}
+
 export function readGroupRow(row: GroupRow) {
     if (!row || !integer(row.id, 1) || typeof row.name !== "string" || !row.name.trim()
-        || !integer(row.student_count) || !integer(row.maze_count)) throw new Error(text.invalid);
+        || (row.teacher !== null && !person(row.teacher)) || !integer(row.student_count) || !integer(row.maze_count)) throw new Error(text.invalid);
     return row;
 }
 
@@ -52,12 +59,13 @@ export function readGroup(group: Group, expectedId?: number) {
         || group.students.length !== group.student_count || group.assignments.length !== group.maze_count) {
         throw new Error(text.invalid);
     }
+    if (!Array.isArray(group.invitations) || group.invitations.some(invite =>
+        !invite || !integer(invite.id, 1) || !person(invite.student))) throw new Error(text.invalid);
     const students = new Set<number>();
     for (const student of group.students) {
-        if (!student || !integer(student.id, 1) || students.has(student.id)
-            || typeof student.username !== "string" || !student.username.trim()
-            || typeof student.first_name !== "string" || typeof student.last_name !== "string"
-            || !integer(student.steps) || student.steps > maxSteps) throw new Error(text.invalid);
+        if (!person(student) || students.has(student.id) || !integer(student.steps) || student.steps > maxSteps) {
+            throw new Error(text.invalid);
+        }
         students.add(student.id);
     }
     const mazes = new Set<number>();

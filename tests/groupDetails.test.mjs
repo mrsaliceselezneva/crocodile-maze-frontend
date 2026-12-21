@@ -30,7 +30,7 @@ test("новые назначения идут первыми до пагина�
     Object.assign(assignments.at(-1), {
         winner: "fox", won_at: "2026-12-31T19:58:00Z", closes_at: "2026-12-31T23:00:00+03:00",
     });
-    const group = { id: 3, student_count: 1, students: [student], maze_count, assignments };
+    const group = { invitations: [], teacher: null, id: 3, student_count: 1, students: [student], maze_count, assignments };
     const original = structuredClone(group);
     const html = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group, busy: false })));
     const rows = [...html.matchAll(/<td>(\d+)<\/td><th scope="row"><a[^>]*>(MZ-\d+)<\/a>/g)];
@@ -65,4 +65,16 @@ test("подсказки о новых шагах, торговце и срок�
         assert.match(hint, /в полночь/i);
         assert.doesNotMatch(hint, /Москв|МСК|UTC/);
     }
+});
+
+test("учитель приглашает вместо прямого добавления, видит ответы и не начисляет шаги", async () => {
+    const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
+    const student = { id: 9, username: "red", first_name: "Саша", last_name: "Лис", steps: 4 };
+    const group = { id: 3, student_count: 1, students: [student], maze_count: 0, assignments: [],
+        invitations: [{ id: 41, student: { ...student, id: 11, username: "guest7" } }] };
+    const html = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group, teacher: true, busy: false })));
+    assert.match(html, /Пригласить ученика/);
+    assert.match(html, /Отозвать приглашение · guest7/);
+    assert.doesNotMatch(html, /Добавить учеников|Начислить шаги/);
+    assert.match(html, /Добавить лабиринты/);
 });

@@ -2,6 +2,7 @@ import type { CSSProperties, Ref } from "react";
 import Icon from "@/components/Controls/Icon";
 import { NavLink } from "react-router";
 import { account } from "@/i18n";
+import invitations from "@/i18n/ru/invitations.json";
 import type { AccountPageInfo } from "./routes";
 import "./icons.css";
 import "./SectionDeck.css";
@@ -14,13 +15,15 @@ type Props = {
     onToggle: () => void;
     onSelect: () => void;
     pendingCount: number;
+    pendingSection: "users" | "maze";
 };
 
-export default function SectionDeck({ links, current, expanded, toggleRef, onToggle, onSelect, pendingCount }: Props) {
+export default function SectionDeck({ links, current, expanded, toggleRef, onToggle, onSelect, pendingCount, pendingSection }: Props) {
     const front = current.icon ? current : links[0];
     const label = expanded ? account.menu.collapse : account.menu.expand;
+    const notice = pendingSection === "maze" ? invitations.title : account.requests.title;
     const badge = pendingCount > 0
-        ? <span className="request-count" title={account.requests.title}>{pendingCount}</span>
+        ? <span className="request-count" title={notice}>{pendingCount}</span>
         : null;
 
     return (
@@ -30,7 +33,7 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
                 ref={toggleRef}
                 className="section-toggle"
                 aria-label={label}
-                aria-description={!expanded && pendingCount ? `${account.requests.title} · ${pendingCount}` : undefined}
+                aria-description={!expanded && pendingCount ? `${notice} · ${pendingCount}` : undefined}
                 title={label}
                 aria-expanded={expanded}
                 aria-controls="sections"
@@ -46,13 +49,14 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
                         className="section-link"
                         style={{ "--index": index } as CSSProperties}
                         data-front={path === front.path || undefined}
+                        aria-description={icon === pendingSection && pendingCount ? notice : undefined}
                         onClick={onSelect}
                     >
                         {icon === "home" || icon === "catalog"
                             ? <span className="account-icon account-icon--line"><Icon name={icon === "home" ? icon : "archive"} /></span>
                             : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                         <span className="section-link__title">{title}</span>
-                        {expanded && icon === "users" && badge}
+                        {expanded && icon === pendingSection && badge}
                     </NavLink>
                 ))}
             </div>

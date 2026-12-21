@@ -13,7 +13,7 @@ import GroupMaze from "./GroupMaze";
 import MazeBoard, { Tool } from "./MazeBoard";
 import MazeList, { MazeBadge } from "./MazeList";
 import NewMaze from "./NewMaze";
-import { readMaze, readyError, saveRequest, type MazeGrid, type SavedMaze } from "./model";
+import { canEditMaze, readMaze, readyError, saveRequest, type MazeGrid, type SavedMaze } from "./model";
 import "../AdminLayout.css";
 import "./MazesPage.css";
 
@@ -39,7 +39,7 @@ function Editor({ initial, editing, header, userId, dirty, back, saved }: Props 
     const [past, setPast] = useState<MazeGrid[]>([]);
     const [future, setFuture] = useState<MazeGrid[]>([]);
     const [error, setError] = useState("");
-    const locked = original && (original.status === "IN_USE" || !(editing ?? (original.status === "DRAFT")));
+    const locked = original && (!canEditMaze(original) || !(editing ?? (original.status === "DRAFT")));
     const changed = !locked && grid !== original;
     const allowExit = useRef(false);
     const blocker = useBlocker(() => changed && !allowExit.current);
