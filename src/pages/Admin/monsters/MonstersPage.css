@@ -79,6 +79,7 @@
 .monster-drop .maze-button { justify-content: flex-start; }
 .monster-drop .maze-button span { overflow: hidden; text-overflow: ellipsis; }
 .monster-drop .maze-button svg:last-child { margin-left: auto; }
+.monster-drop output { display: flex; align-items: center; min-height: 36px; font-weight: 700; }
 .monster-drop .monster-hint { grid-column: 1 / -1; margin: 0; }
 .monster-actions { padding-top: 4px; }
 .monster-action {

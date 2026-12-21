@@ -5,8 +5,9 @@ import {
 } from "../src/components/MonsterCard/monster.ts";
 import { destination, pagesFor } from "../src/pages/AccountPage/routes.ts";
 import { listUrl, readMonsterFilter } from "../src/pages/Admin/listFilters.ts";
+import { initialDraft as newItem } from "../src/pages/Admin/items/model.ts";
 import {
-    initialDraft, listParams, newAction, normalizeDraft, readMonster, validateDraft,
+    initialDraft, listParams, newAction, normalizeDraft, readMonster, readWeapon, validateDraft, weaponParams,
 } from "../src/pages/Admin/monsters/model.ts";
 
 const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2, allowed_stats: ["strength"] };
@@ -29,7 +30,7 @@ test("новому монстру достаточно дать имя, у не�
     assert.ok(draft.coins > 0 && draft.health > 0);
     assert.ok(draft.attacks.some(action => action.effect === "DAMAGE" && action.value > 0 && action.speed > 0));
     assert.equal(draft.drop_item_id, null);
-    assert.equal(draft.drop_chance, 0);
+    assert.ok(!("drop_chance" in draft));
 });
 
 test("здоровье и монеты положительные, базовая защита может быть нулевой", () => {
@@ -157,10 +158,26 @@ test("скорость действия принимает только числ
     assert.ok(validateDraft({ ...draft, attacks: [hit, { ...block, effect: "UNKNOWN" }] }).attacks_1_effect);
 });
 
-test("мимику нужен предмет и целый шанс от 1 до 100 процентов", () => {
+test("мимику выбирают активное оружие с рассчитанным сервером шансом", () => {
+    const query = weaponParams({ page: 2, size: 10, search: "  Лука  " });
+    assert.deepEqual(Object.fromEntries(query), {
+        page: "2", page_size: "10", category: "WEAPON", is_active: "true", search: "Лука", ordering: "name",
+    });
+    const weapon = { ...newItem({ mode: "create" }), id: 8, name: "Лук", image: null,
+        is_archived: false, is_active: true, mimic_chance: 37 };
+    assert.equal(readWeapon(weapon).mimic_chance, 37);
+    for (const invalid of [{ category: "CONSUMABLE" }, { is_active: false }, { is_archived: true },
+        { mimic_chance: undefined }, { mimic_chance: 0 }, { mimic_chance: 101 }, { mimic_chance: 47.3 }]) {
+        assert.throws(() => readWeapon({ ...weapon, ...invalid }));
+    }
+});
+
+test("шанс проверяется при чтении мимика и не передаётся при сохранении", () => {
     const draft = normalizeDraft(mimic);
-    for (const drop_chance of [1, 35, 100]) assert.deepEqual(validateDraft({ ...draft, drop_chance }), {});
-    for (const drop_chance of [0, -1, 10.5, 101, NaN]) assert.ok(validateDraft({ ...draft, drop_chance }).drop_chance);
+    for (const drop_chance of [1, 35, 100]) assert.equal(readMonster({ ...mimic, drop_chance }).drop_chance, drop_chance);
+    for (const drop_chance of [0, -1, 10.5, 101, NaN]) assert.throws(() => readMonster({ ...mimic, drop_chance }));
+    assert.equal(readMonster({ ...mimic, drop_item_available: false, drop_chance: 0 }).drop_chance, 0);
+    assert.ok(!("drop_chance" in draft));
     for (const drop_item_id of [null, 0, -1, 1.5]) assert.ok(validateDraft({ ...draft, drop_item_id }).drop_item_id);
     assert.equal(draft.drop_item_id, 14);
     for (const key of ["id", "image", "drop_item_name", "drop_item_available", "is_archived"]) assert.ok(!(key in draft));
@@ -169,7 +186,7 @@ test("мимику нужен предмет и целый шанс от 1 до 
 test("при превращении мимика в обычного монстра сбрасывается только добыча", () => {
     const values = initialDraft({ mode: "edit", monster: readMonster(mimic) });
     const draft = normalizeDraft({ ...values, ...behaviorFields("STATIC") });
-    assert.deepEqual(draft, { ...normalizeDraft(mimic), kind: "MONSTER", drop_item_id: null, drop_chance: 0 });
+    assert.deepEqual(draft, { ...normalizeDraft(mimic), kind: "MONSTER", drop_item_id: null });
     assert.deepEqual(validateDraft(draft), {});
 });
 
@@ -266,7 +283,7 @@ test("подвижному и умному нужен положительный
         assert.ok(validateDraft(draft).radius);
     }
     const original = readMonster({ ...mimic, ...monster, ...behaviorFields("SMART", 40_000),
-        drop_item_name: null, drop_item_available: false });
+        drop_item_name: null, drop_item_available: false, drop_chance: 0 });
     assert.equal(initialDraft({ mode: "copy", monster: original }).radius, 40_000);
 });
 

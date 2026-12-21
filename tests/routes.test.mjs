@@ -43,11 +43,11 @@ test("гостю доступны только профиль и статус з
     assert.equal(destination("/profile#status", pages), "/profile#status");
 });
 
-test("учителю доступны главная, лабиринты с редактором, группы и профиль", () => {
+test("учителю доступны главная, лабиринты с редактором и группы", () => {
     const pages = pagesFor("TEACHER");
-    assert.deepEqual(pages.map(page => page.path), ["/", "/game", "/groups", "/profile"]);
+    assert.deepEqual(pages.map(page => page.path), ["/", "/game", "/groups"]);
     assert.equal(pages.find(page => page.path === "/game").title, account.sections.mazes);
-    for (const path of ["/profile", "/game?maze=4&edit=1", "/game?maze=new", "/groups?group=3"]) {
+    for (const path of ["/game?maze=4&edit=1", "/game?maze=new", "/groups?group=3"]) {
         assert.equal(destination(path, pages), path);
     }
     for (const path of ["/users", "/items", "/monsters", "/backpack"]) {
@@ -55,10 +55,18 @@ test("учителю доступны главная, лабиринты с ре
     }
 });
 
+test("после одобрения заявки страница ожидания всегда ведёт на главную", () => {
+    for (const role of ["TEACHER", "STUDENT", "ADMIN"]) {
+        for (const path of ["/profile", "/profile/", "/profile?check=1#status"]) {
+            assert.equal(destination(path, pagesFor(role)), "/");
+        }
+    }
+});
+
 test("ученик и администратор возвращаются на запрошенную страницу", () => {
     for (const role of ["STUDENT", "ADMIN"]) {
         const pages = pagesFor(role);
-        for (const path of ["/", "/game?level=2#room", "/game/?level=2", "/profile"]) {
+        for (const path of ["/", "/game?level=2#room", "/game/?level=2"]) {
             assert.equal(destination(path, pages), path);
         }
     }

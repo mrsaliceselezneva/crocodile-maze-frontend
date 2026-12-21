@@ -23,6 +23,7 @@ export type Assignment = {
     code: string;
     width: number;
     height: number;
+    started: boolean;
     moves: number;
     finished_at: string | null;
     winner: string | null;
@@ -69,6 +70,7 @@ export type Hero = CombatStats & {
     shields: Option[];
     swaps: { item_id: number; hand_id: number; incoming: string; outgoing: string; to_bag: boolean }[];
     potions: Potion[];
+    tent_id: number | null;
     loot: Loot | null;
 };
 export type Battle = {
@@ -88,9 +90,16 @@ export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot:
 export type Loot = Offer;
 export type Shop = { buy: (Offer & { offer_index: number; remaining: number })[]; resets_at: string };
 
+// Первый финиш может случиться за секунду до смены дня, когда closes_at ещё не получен.
+export function queueInterval(now = Date.now(), limit = 30_000) {
+    const day = 86_400_000;
+    const elapsed = (now + 4 * 3_600_000) % day;
+    return Math.min(limit, day - elapsed + 100);
+}
+
 // Подгружаем новый ассортимент к полуночи сервера, даже если окно магазина открыто.
 export function refreshInterval(shop?: Shop | null, now = Date.now()) {
-    if (!shop) return 30_000;
+    if (!shop) return queueInterval(now);
     const untilReset = Date.parse(shop.resets_at) - now;
     // У торговца другие ученики могут забрать последний товар.
     return untilReset > 0 ? Math.min(5_000, untilReset + 100) : 5_000;
@@ -100,6 +109,7 @@ export type CardAction = { action: "DODGE" | "FLEE" }
     | { action: "ATTACK" | "GUARD" | "USE"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
 export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
+    | { action: "PITCH"; item_id: number }
     | { action: "BUY"; item_id: number; offer_index: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] };
@@ -111,6 +121,8 @@ export type Run = Assignment & {
     position: number;
     checkpoint: number | null;
     camp_pending: boolean;
+    camping: boolean;
+    rest_at: string | null;
     respawn_pending: boolean;
     facing: Direction;
     directions: Direction[];
@@ -128,6 +140,12 @@ export type Run = Assignment & {
 };
 
 export type Queue = { loot_assignment_id?: number; camp_assignment_id?: number; steps: number; results: Assignment[] };
+
+export function needsStart(queue: Queue, id: number) {
+    if (queue.camp_assignment_id || queue.loot_assignment_id) return false;
+    const maze = queue.results.find(row => row.id === id);
+    return !!maze && !maze.started && !maze.moves && !maze.locked && !maze.closed && !maze.finished_at;
+}
 
 // Игрок выбирает, где освободить место. Внутри каждого отделения расходуем один экземпляр.
 export function groupPotions(potions: Potion[]) {
@@ -182,7 +200,9 @@ export function canPlay(run: Run, command: Command): boolean {
         item => item.item_id === command.item_id && item.hand_id === command.hand_id);
     if (run.encounter) return false;
     switch (command.action) {
-        case "OPEN": return run.cell === "CHEST" && run.can_open;
+        case "PITCH": return !!run.started && !run.camping && !run.battle && !!run.hero.tent_id
+            && run.hero.tent_id === command.item_id;
+        case "OPEN": return !run.camping && run.cell === "CHEST" && run.can_open;
         case "TAKE":
         case "LEAVE": return false;
         case "BUY": return run.cell === "MERCHANT" && !!run.shop?.buy.some(
@@ -203,6 +223,7 @@ export function byGroup(list: Assignment[]) {
 }
 
 export function nextMaze(current: Assignment, list: Assignment[]) {
+    if (!current.closed) return;
     return list.find(item => item.group_id === current.group_id && item.id > current.id
         && !item.locked && !item.finished_at && !item.closed);
 }

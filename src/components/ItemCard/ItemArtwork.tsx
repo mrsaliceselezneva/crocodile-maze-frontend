@@ -1,11 +1,30 @@
 import { useState } from "react";
 import type { GameItem } from "./item";
+import AdventureArt from "../AdventureArt";
 import StarterArt from "./StarterArt";
 import "./ItemCard.css";
 
-type Props = { item: Pick<GameItem, "category" | "image" | "size" | "illustration"> };
+type Props = { item: Pick<GameItem, "category" | "image" | "size" | "illustration" | "armor_part"> };
 
-function Illustration({ category, size }: Props["item"]) {
+function Illustration({ category, size, armor_part }: Props["item"]) {
+    if (armor_part === "HELMET") return <g>
+        <path fill="#576c78" d="M16 43C16 1 80 1 80 43L84 74 61 85 48 69 35 85 12 74Z"/>
+        <path fill="#90a5a9" d="M17 42Q21 9 48 11L43 48 25 58Z"/>
+        <path fill="#263238" d="m18 44 30 5 30-5-7 11-17 4v17l-6-4-6 4V59l-17-4Z"/>
+        <path fill="#d0a252" d="M12 37 44 42 43 10 48 6 53 10 52 42 84 37 83 45 53 50 51 68 45 68 43 50 13 45Z"/>
+        <path stroke="#d4e4d8" fill="none" d="M25 31Q29 19 37 19M23 64l-1 6 10 5"/>
+        <path stroke="#293c46" d="m65 66-1 7m7-10-1 7"/>
+    </g>;
+    if (armor_part === "BOOTS") return <g>
+        {[0, 1].map(index => <g key={index} transform={`translate(${5 + index * 36} ${8 + index * 9})`}>
+            <path fill="#814930" d="m6 11 28 1-3 32 14 8q6 4 5 14H29L8 62l-1-18Z"/>
+            <path fill="#a8673e" d="m5 7 32 1-1 12-31-1Z"/>
+            <path fill="#493529" d="m7 59 20 3 23-1v7H29l-9-3-1 3H7Z"/>
+            <path fill="#66818a" d="M10 22 32 21 29 38 21 44 13 39Z"/>
+            <path fill="#e1ae61" d="m7 45 25-2 2 6-26 3Z"/>
+            <path stroke="#ceddd7" fill="none" d="M15 27l1 7 4 3"/>
+        </g>)}
+    </g>;
     switch (category === "WEAPON" && size === "SMALL" ? "DAGGER" : category) {
         case "SHIELD":
             return (
@@ -93,6 +112,7 @@ function Illustration({ category, size }: Props["item"]) {
 
 export default function ItemArtwork({ item }: Props) {
     const [failed, setFailed] = useState<string | null>(null);
+    if (item.category === "TENT") return <AdventureArt tile="tent" className="item-art" />;
     const viewBox = item.category === "CONSUMABLE" && item.size === "SMALL" ? "-12 -12 120 120" : "0 0 96 96";
     if (item.illustration && !item.image && item.category !== "SHIELD") {
         return <StarterArt name={item.illustration.toLowerCase()} viewBox={viewBox} />;

@@ -8,7 +8,7 @@ import entrance from "@/assets/maze/entrance.png";
 import { common, mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
-import { byGroup, nextMaze, type Assignment, type Queue } from "./model";
+import { byGroup, needsStart, nextMaze, queueInterval, type Assignment, type Queue } from "./model";
 import { Enemy, Journal, Player } from "./Adventure";
 import DiceThrow from "./DiceThrow";
 import Merchant from "./Merchant";
@@ -24,7 +24,7 @@ type Open = (id?: number) => void;
 function Result({ maze }: { maze: Assignment }) {
     if (!maze.winner) return null;
     return <p className="game-note">{text.winner} · {maze.winner}
-        {!maze.finished_at && !maze.closed && <> · {text.deadline}</>}</p>;
+        {!maze.closed && <> · {text.deadline}</>}</p>;
 }
 
 function Groups({ queue, open }: { queue: Queue; open: Open }) {
@@ -46,12 +46,14 @@ function Groups({ queue, open }: { queue: Queue; open: Open }) {
                             <h3>{maze.code} <span className="game-note">{maze.width} × {maze.height}</span></h3>
                             <Result maze={maze} />
                         </div>
-                        <span className="game-note">{maze.moves > 0 && <>{text.moves} · {maze.moves}</>}</span>
+                        <span className="game-note">{active && !maze.started
+                            ? <>{text.startSteps} · +{Math.floor(Math.sqrt(Math.min(maze.width, maze.height)))}</>
+                            : maze.moves > 0 && <>{text.moves} · {maze.moves}</>}</span>
                         {maze.locked ? <span className="game-note">{text.locked}</span> :
                             <button type="button" className={active ? "maze-button maze-button--accent" : "maze-button"}
-                                aria-label={active && maze.moves ? text.continue : undefined}
+                                aria-label={active && maze.started ? text.continue : undefined}
                                 onClick={() => open(maze.id)}>
-                                {done ? text.done : maze.closed ? text.closed : maze.moves
+                                {done ? text.done : maze.closed ? text.closed : maze.started
                                     ? <span className="game-resume">{text.continue}</span> : text.start}
                                 <Icon name={active ? "forward" : "eye"} />
                             </button>}
@@ -69,7 +71,7 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
 }
 
 function Play({ id, userId, queue, open }: { id: number; userId: number; queue: Queue; open: Open }) {
-    const { query, play, busy, error, event, rolls, warning, dismiss } = useRun(userId, id);
+    const { query, play, busy, error, event, rolls, warning, dismiss } = useRun(userId, id, needsStart(queue, id));
     const [seen, setSeen] = useState<number>();
     const run = query.data;
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
@@ -122,8 +124,12 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {!ended && run.shop && run.cell === "MERCHANT" && <Merchant shop={run.shop} userId={userId} assignment={id}
                     coins={run.hero.coins} log={run.log} error={error} {...controls} />}
                 <Passage run={run} busy={busy} onMove={direction => play({ direction })} />
+                {!ended && run.camping && <div className="game-panel game-rest" role="status">
+                    <strong>{run.rest_at ? text.resting : text.rested}</strong>
+                    <span>{text.covered}</span>
+                </div>}
                 {player}
-                {journal}
+                {!run.camping && journal}
             </>}
         </div>
         {(ended || run.winner) && <aside>
@@ -145,7 +151,7 @@ export default function GamePage({ userId }: { userId: number }) {
     const client = useQueryClient();
     const api = gameApi(client, userId);
     const list = useQuery({
-        queryKey: ["game", userId, "list"], retry: false, refetchInterval: 30000,
+        queryKey: ["game", userId, "list"], retry: false, refetchInterval: () => queueInterval(),
         queryFn: ({ signal }) => api.queue(signal),
     });
     const queue = list.data;

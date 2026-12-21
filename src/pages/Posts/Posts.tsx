@@ -12,6 +12,7 @@ import { common } from "@/i18n";
 import text from "@/i18n/ru/posts.json";
 import { defaultPageSize, pageCount } from "@/pagination";
 import { applyChange, parseRules, type Change, type Page } from "./model";
+import Dragon from "./Dragon";
 import "./Posts.css";
 
 const icons: IconName[] = ["forward", "shield", "heart", "beast", "treasure", "camp"];
@@ -175,6 +176,7 @@ export default function Posts({ user }: { user: User }) {
     }
 
     return <section className="post-feed" aria-label={text.title}>
+        {user.role === "STUDENT" && page === 1 && <Dragon userId={user.id} />}
         {admin && <div className="post-tools">
             {mutation.isSuccess && <span role="status"><Icon name="check" /> {notice[mutation.data.kind]}</span>}
             <button type="button" className="maze-button maze-button--accent" disabled={busy}

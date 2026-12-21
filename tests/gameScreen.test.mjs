@@ -51,6 +51,7 @@ test("экран ученика различает проход, сундук, �
     function render(state, queue = {}, url = "/game?run=1") {
         const run = {
             id: 1, group_id: 7, group_name: "А", code: "MZ-0001", width: 4, height: 3, moves: 3, revision: 3,
+            started: true, closed: false, locked: false, winner: null, finished_at: null,
             steps: 0, log: [], cell: "CHEST", can_open: false, hero, visited: [0], visited_exits: [1], directions: ["UP"],
             position: 0, checkpoint: null, camp_pending: false, facing: "UP", ...state,
         };
@@ -64,6 +65,19 @@ test("экран ученика различает проход, сундук, �
     }
     const empty = render({}, { results: [] }, "/game");
     assert.match(empty, /Пока нет лабиринтов/);
+    const newMap = render({ started: false, moves: 0, revision: 0, width: 24, height: 11 }, {}, "/game");
+    assert.match(newMap, /Шаги за старт · \+3/);
+    assert.match(newMap, />Начать</);
+    const returned = render({ moves: 0, revision: 0 }, {}, "/game");
+    assert.match(returned, /aria-label="Продолжить"/);
+    assert.doesNotMatch(returned, /Шаги за старт/);
+    const winner = { id: 1, group_id: 7, started: true, finished_at: "today", winner: "owl", cell: "FINISH" };
+    const next = { id: 2, group_id: 7, started: false, moves: 0 };
+    const waiting = render(winner, { results: [winner, { ...next, locked: true }] });
+    assert.match(waiting, /Лабиринт закроется в полночь/);
+    assert.doesNotMatch(waiting, /Следующий лабиринт/);
+    const closed = { ...winner, closed: true };
+    assert.match(render(closed, { results: [closed, next] }), /Следующий лабиринт/);
     assert.match(render({}, {}, "/game"), /aria-label="Продолжить"[^>]*><span class="game-resume">Продолжить<\/span>/);
     assert.match(empty, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*maze-deck__art/);
     for (const [directions, hasTorch] of [
@@ -206,6 +220,12 @@ test("экран ученика различает проход, сундук, �
     assert.doesNotMatch(respawn, /Поражение|Вернуться на старт/);
     assert.match(respawn, /Ты вернулся на старт/);
     const turned = { steps: 4, facing: "RIGHT", directions: ["UP", "RIGHT", "LEFT"] };
+    const shelter = render({ ...turned, camping: true, rest_at: "2027-01-20T00:00:00+04:00" });
+    assert.match(shelter, /passage__tent/);
+    assert.match(shelter, /В полночь здоровье восстановится/);
+    assert.match(render({ ...turned, camping: true, rest_at: null }), /Здоровье полностью восстановлено/);
+    assert.match(render({ ...turned, hero: { ...hero, tent_id: 17 } }), /Поставить палатку/);
+    assert.doesNotMatch(render({ ...battle, hero: { ...hero, tent_id: 17 } }), /Поставить палатку/);
     const shop = render({ ...turned, cell: "MERCHANT", shop: { buy: [] } });
     assert.match(shop, /Торговать/);
     assertOverlay(shop, "merchant");
@@ -255,9 +275,17 @@ test("правила закреплены, админ управляет все�
     const message = { ...rules, id: 2, title: "Объявление", body: "<b>Привет</b>\nВторая строка", author: "owl", is_rules: false };
     for (const role of ["ADMIN", "TEACHER", "STUDENT"]) {
         const client = new QueryClient();
+        client.setQueryData(["solutions", 9], { streak: 7, record_days: 184 });
         client.setQueryData(["posts", 9, 1], { count: 2, results: [rules, message] });
         const html = renderToStaticMarkup(h(QueryClientProvider, { client },
             h(MemoryRouter, null, h(Posts, { user: { id: 9, role } }))));
+        assert.equal(html.includes("Страж сокровищ"), role === "STUDENT");
+        if (role === "STUDENT") {
+            assert.match(html, /184 дня/);
+            assert.match(html, /ещё 358 дней/);
+            assert.match(html, /viewBox="0 492 488 532"/);
+            assert.match(html, /hoard__treasure[^>]*data-level="3"/);
+        }
         assert.match(html, /Правила лабиринта/);
         assert.match(html, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*post-rules__art/);
         assert.match(html, /Лечение/);

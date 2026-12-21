@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { withUserAccess } from "../auth/session.ts";
-import { displayItem, validateItemFields } from "../components/ItemCard/item.ts";
+import { displayItem, gameCategories, validateItemFields } from "../components/ItemCard/item.ts";
 import { inventory as text, items } from "../i18n/index.ts";
 import { fits, occupants, slots, type Entry } from "../pages/Inventory/slots.ts";
 import { authorizedRequest, validationMessages } from "./auth.ts";
@@ -23,7 +23,7 @@ function readInventory(data: Inventory): Inventory {
         ids.add(entry.id);
         validateItemFields(entry.item);
         const item = displayItem(entry.item);
-        if (!entry.item.category || (item.category && !Object.keys(items.categories).includes(item.category))
+        if (!entry.item.category || (item.category && !Object.keys(gameCategories).includes(item.category))
             || !Object.keys(items.rarities).includes(item.rarity)
             || !fits(item, entry.slot)) throw new Error(text.invalid);
         entry.item = item;

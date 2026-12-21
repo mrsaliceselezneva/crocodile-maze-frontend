@@ -124,10 +124,24 @@ test("шапка, компактный баланс с улучшениями и
     assert.match(inventory, /Карман I · Зелье · Здоровье \+2 · Маленький · Быстрое · 1 действие/);
     assert.match(inventory, /из кармана или рюкзака/);
     assert.match(inventory, /Карман II · Кинжал · 1 урон · Маленький · Быстрое действие/);
-    assert.match(inventory, /0\/2/);
+    assert.match(inventory, /0\/3/);
     assert.deepEqual([...inventory.matchAll(/data-slot="([^"]+)"/g)].map(match => match[1]),
-        ["right_hand", "pocket_1", "pocket_2", "bag_1", "bag_2", "armor_1", "armor_2"]);
+        ["right_hand", "pocket_1", "pocket_2", "bag_1", "bag_2", "bag_3", "armor_3", "armor_1", "armor_2"]);
     assert.doesNotMatch(inventory, /Аксессуар/);
+    const plate = { ...bow, category: "ARMOR", armor_part: "BODY", name: "Латы", damage: null, defense: 3, illustration: null };
+    const helm = { ...plate, size: "SMALL", armor_part: "HELMET", name: "Шлем" };
+    client.setQueryData(["inventory", 8], { items: [
+        { id: 1, slot: "bag_2", item: bow, destinations: ["bag_1"] },
+        { ...items[1], slot: "bag_1" },
+        { id: 4, slot: "armor_1", item: plate, destinations: [] },
+        { id: 5, slot: "armor_3", item: helm, destinations: [] },
+    ] });
+    const packed = render(h(MemoryRouter, null, h(Inventory, { userId: 8 })));
+    assert.match(packed, /3\/3/);
+    assert.match(packed, /Ячейки 2–3 · Лук/);
+    assert.match(packed, /Доспех и ботинки · Латы/);
+    assert.match(packed, /Шлем · Шлем/);
+    assert.doesNotMatch(packed, /data-slot="(?:bag_3|armor_2)"/);
 
     const { default: Card } = await vite.ssrLoadModule("/src/components/ItemCard/ItemCard.tsx");
     const { default: Fields } = await vite.ssrLoadModule("/src/pages/Admin/items/ItemFields.tsx");

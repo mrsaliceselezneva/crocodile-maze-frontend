@@ -3,7 +3,7 @@ import { statNames } from "@/components/combatStats";
 import { items as text } from "@/i18n";
 import ItemArtwork from "./ItemArtwork";
 import ItemMarks from "./ItemMarks";
-import { hasDefense, weaponStats, type GameItem } from "./item";
+import { gameCategories, hasDefense, weaponStats, type GameItem } from "./item";
 import "./ItemCard.css";
 
 function translated(labels: Record<string, string>, code: string, fallback: string) {
@@ -26,8 +26,9 @@ export default function ItemCard({ item, badge, footer }: Props) {
             </div>
             <div className="item-card__content">
                 <div className="item-card__meta">
-                    <span>{text.rarities[rarity]}</span>
-                    <span>{category ? text.categories[category] : text.uncategorized}</span>
+                    {category !== "TENT" && <span>{text.rarities[rarity]}</span>}
+                    {item.armor_part && <span>{text.armorParts[item.armor_part]}</span>}
+                    <span>{category ? gameCategories[category] : text.uncategorized}</span>
                 </div>
                 <h3>{item.name || text.untitled}</h3>
                 {item.description && <p>{item.description}</p>}

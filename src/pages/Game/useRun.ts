@@ -5,7 +5,7 @@ import { canPlay, refreshInterval, type Action, type Command, type Queue, type R
 
 export type Controls = { busy: boolean; act: (action: Action) => void };
 
-export default function useRun(userId: number, id: number) {
+export default function useRun(userId: number, id: number, entering: boolean) {
     const client = useQueryClient();
     const api = gameApi(client, userId);
     const gameKey = ["game", userId];
@@ -14,10 +14,34 @@ export default function useRun(userId: number, id: number) {
     const balanceKey = rewardsKey(userId);
     const inventoryKey = ["inventory", userId];
     const sending = useRef(false);
+
+    function updateSummary(run: Run) {
+        const balance = client.setQueryData<Rewards>(balanceKey, data => data && {
+            ...data, steps: run.steps, coins: run.hero.coins,
+        });
+        if (!balance) void client.invalidateQueries({ queryKey: balanceKey });
+        client.setQueryData<Queue>(queueKey, data => data && {
+            ...data,
+            loot_assignment_id: run.hero.loot ? id : undefined,
+            camp_assignment_id: run.camp_pending ? id : undefined,
+            steps: run.steps, results: data.results.map(row => row.id === id
+                ? { ...row, started: run.started, moves: run.moves, finished_at: run.finished_at, winner: run.winner,
+                    closed: run.closed, won_at: run.won_at, closes_at: run.closes_at } : row),
+        });
+    }
+
     const query = useQuery<Run>({
         queryKey: key, retry: false, gcTime: 0,
         refetchInterval: query => refreshInterval(query.state.data?.shop),
-        queryFn: ({ signal }) => api.game(id, signal),
+        queryFn: async ({ signal }) => {
+            if (!entering || client.getQueryData<Run>(key)?.started) return api.game(id, signal);
+            const run = await api.start(id, signal);
+            // Ответ старого запроса шапки или очереди не должен затереть стартовые шаги.
+            await Promise.all([queueKey, balanceKey].map(queryKey => client.cancelQueries({ queryKey })));
+            signal.throwIfAborted();
+            updateSummary(run);
+            return run;
+        },
     });
     const mutation = useMutation({
         mutationFn: ({ command, revision }: { command: Command; revision: number }) =>
@@ -26,18 +50,8 @@ export default function useRun(userId: number, id: number) {
         onMutate: () => client.cancelQueries({ queryKey: gameKey }),
         onSuccess: async (run, { command }) => {
             await Promise.all([gameKey, balanceKey].map(queryKey => client.cancelQueries({ queryKey })));
-            const balance = client.setQueryData<Rewards>(balanceKey, data => data && {
-                ...data, steps: run.steps, coins: run.hero.coins,
-            });
-            if (!balance) void client.invalidateQueries({ queryKey: balanceKey });
+            updateSummary(run);
             client.setQueryData(key, run);
-            client.setQueryData<Queue>(queueKey, data => data && {
-                loot_assignment_id: run.hero.loot ? id : undefined,
-                camp_assignment_id: run.camp_pending ? id : undefined,
-                steps: run.steps, results: data.results.map(row => row.id === id
-                    ? { ...row, moves: run.moves, finished_at: run.finished_at, winner: run.winner,
-                        closed: run.closed, won_at: run.won_at, closes_at: run.closes_at } : row),
-            });
             if ("action" in command || run.battle) void client.invalidateQueries({ queryKey: inventoryKey });
             if (run.finished_at) await client.invalidateQueries({ queryKey: queueKey });
         },

@@ -6,7 +6,7 @@ import { Symbols } from "@/components/ItemCard/ItemMarks";
 import { common, inventory as text, items } from "@/i18n";
 import MoveDialog from "./MoveDialog";
 import {
-    cells, equipment, hands, itemStat, occupants, pockets, secondHalf, slotLabel, type Entry, type Slot,
+    armorSlots, cells, hands, itemStat, occupants, occupiedSlots, pockets, secondHalf, slotLabel, type Entry, type Slot,
 } from "./slots";
 import { useInventory, useInventoryPicture } from "./useInventory";
 import "./InventoryPage.css";
@@ -20,11 +20,13 @@ function Marks({ item }: Pick<Entry, "item">) {
     );
 }
 
-function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+function Section({ title, note, children, triple }: {
+    title: string; note?: ReactNode; children: ReactNode; triple?: boolean;
+}) {
     return (
         <section>
             <header><h2>{title}</h2>{note}</header>
-            <div className="gear-row">{children}</div>
+            <div className="gear-row" data-triple={triple}>{children}</div>
         </section>
     );
 }
@@ -71,8 +73,10 @@ export default function InventoryPage({ userId }: { userId: number }) {
     function target(slot: Slot, wide = false) {
         const second = wide && secondHalf(slot);
         const accepts = (cell: Slot) => !inBattle && drag?.destinations.includes(cell);
-        const eligible = accepts(slot) || (second && accepts(second));
+        const lastPair = slot === "bag_3" && drag?.item.size === "LARGE" && accepts("bag_2");
+        const eligible = lastPair || accepts(slot) || (second && accepts(second));
         function destination(event: DragEvent) {
+            if (lastPair) return "bag_2";
             const rect = event.currentTarget.getBoundingClientRect();
             const right = event.clientX > rect.left + rect.width / 2;
             return second && accepts(second) && (!accepts(slot) || right) ? second : slot;
@@ -115,7 +119,7 @@ export default function InventoryPage({ userId }: { userId: number }) {
     function gear(slot: Slot) {
         const [entry] = occupants(entries, slot);
         const spans = entry?.item.size === "LARGE";
-        if (spans && !secondHalf(slot)) return null;
+        if (spans && occupiedSlots(entry)[0] !== slot) return null;
         const label = slotLabel(slot, spans);
         return (
             <div key={slot} className={entry ? "gear-slot" : "gear-slot gear-empty"}
@@ -155,13 +159,15 @@ export default function InventoryPage({ userId }: { userId: number }) {
                 <Section title={text.pockets} note={<small>{text.pocketRule}</small>}>
                     {pockets.map(gear)}
                 </Section>
-                <Section title={text.bag} note={<>
+                <Section triple title={text.bag} note={<>
                     {!inBattle && used === cells.length && <small>{text.bagHint}</small>}
                     <b>{text.capacity.replace("{count}", String(used))}</b>
                 </>}>
                     {cells.map(gear)}
                 </Section>
-                <Section title={text.equipment}>{equipment.map(gear)}</Section>
+                <Section triple title={text.equipment} note={<small>{text.armorHint}</small>}>
+                    {Object.values(armorSlots).map(gear)}
+                </Section>
             </>}
             {selected && <MoveDialog key={selected.id + "-" + inBattle} userId={userId} entry={selected}
                 entries={entries} busy={busy} inBattle={inBattle} error={error} close={() => inspect()}

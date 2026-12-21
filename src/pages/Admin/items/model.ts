@@ -1,13 +1,16 @@
 import { validAllowedStats, validStat, type Stat } from "../../../components/combatStats.ts";
 import {
-    codePattern, displayItem, hasDefense, itemAction, validateItemFields, weaponStats,
+    codePattern, displayItem, hasDefense, itemAction, validArmorPart, validateItemFields, weaponStats,
 } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
 export { imageRequest } from "../catalog/requests.ts";
 
-export type Item = GameItem & { id: number; is_archived: boolean; updated_at: string; merchant_price: number | null };
+export type Item = GameItem & {
+    id: number; is_active: boolean; is_archived: boolean; updated_at: string;
+    merchant_price: number | null; mimic_chance?: number;
+};
 export type Editor = { mode: "create" } | { mode: "copy" | "edit"; item: Item };
 export type Draft = Omit<GameItem, "image">;
 export type Filters = {
@@ -47,6 +50,7 @@ export function categoryDefaults(category: GameItem["category"]) {
     const allowed_stats: Stat[] = category === "WEAPON" ? ["strength"] : [];
     return {
         allowed_stats,
+        armor_part: category === "ARMOR" ? "BODY" as const : "" as const,
         damage: category === "WEAPON" ? 1 : null,
         defense: hasDefense(category) ? 1 : null,
         ...(category === "SHIELD" && { size: "SMALL" as const }),
@@ -66,6 +70,8 @@ export function initialDraft(editor: Editor): Draft {
     return {
         name: editor.mode === "copy" ? (text.copyName + name).slice(0, 150) : name,
         description, category, rarity, size, action_type: itemAction(editor.item), damage, defense,
+        armor_part: category === "ARMOR" && editor.mode === "copy"
+            ? editor.item.armor_part || "BODY" : editor.item.armor_part ?? "",
         allowed_stats: weaponStats(editor.item),
         effects: effects.map(effect => ({ ...effect })),
     };
@@ -79,6 +85,7 @@ export function normalizeDraft(values: Draft): Draft {
         category,
         rarity: values.rarity,
         size: values.size,
+        armor_part: category === "ARMOR" ? values.armor_part ?? "BODY" : "",
         action_type: itemAction(values),
         damage: category === "WEAPON" ? values.damage : null,
         allowed_stats: weaponStats(values),
@@ -93,6 +100,7 @@ export function validateDraft(draft: Draft) {
     else if (draft.name.length > 150) errors.name = text.maxName;
     if (!Object.keys(text.categories).includes(draft.category)) errors.category = text.chooseCategory;
     if (!Object.keys(text.sizes).includes(draft.size)) errors.size = text.required;
+    if (!validArmorPart(draft)) errors.armor_part = text.armorPartError;
     if (!Object.keys(text.actionTypes).includes(draft.action_type)) errors.action_type = text.required;
     if (draft.category === "WEAPON" && !validStat(draft.damage)) errors.damage = text.statRange;
     if (!validAllowedStats(draft.allowed_stats, draft.category === "WEAPON")) errors.allowed_stats = text.allowedStatsError;

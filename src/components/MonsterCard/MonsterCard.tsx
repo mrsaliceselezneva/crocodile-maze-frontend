@@ -70,7 +70,7 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                     <div className="monster-card__loot">
                         <Icon name="chest" />
                         <span>{monster.drop_item_name || text.fields.drop_item_id}</span>
-                        <b>{stat(monster.drop_chance)}%</b>
+                        <b>{monster.drop_item_available ? `${stat(monster.drop_chance)}%` : "—"}</b>
                     </div>
                 )}
                 {mimic && monster.drop_item_id && !monster.drop_item_available && <p>{text.unavailable}</p>}

@@ -22,15 +22,13 @@ const sections: Record<User["role"], AccountPageInfo[]> = {
         { path: "/items", title: titles.items, icon: "catalog" },
         { path: "/monsters", title: titles.monsters, icon: "monster" },
         backpack,
-        profile,
     ],
     STUDENT: [
         home,
         { path: "/game", title: titles.maze, icon: "maze" },
         backpack,
-        profile,
     ],
-    TEACHER: [home, mazes, groups, profile],
+    TEACHER: [home, mazes, groups],
     GUEST: [profile],
 };
 

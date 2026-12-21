@@ -36,7 +36,7 @@ test("новые назначения идут первыми до пагина�
     const rows = [...html.matchAll(/<td>(\d+)<\/td><th scope="row"><a[^>]*>(MZ-\d+)<\/a>/g)];
     assert.deepEqual(rows.map(([, number, code]) => [Number(number), code]),
         Array.from({ length: defaultPageSize }, (_, i) => [maze_count - i, assignments.at(-1 - i).code]));
-    assert.match(html, /<small>MZ-49<\/small>/);
+    assert.match(html, /<small>MZ-50<\/small>/);
     assert.deepEqual(group, original);
     for (const label of ["Добавить лабиринты", "Добавить учеников"]) {
         const button = html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>.*?</button>`))?.[0];

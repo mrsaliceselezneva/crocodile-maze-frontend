@@ -11,6 +11,7 @@ const { fields } = text;
 const categories = optionsFor(text.categories);
 const rarities = optionsFor(text.rarities);
 const sizes = optionsFor(text.sizes);
+const parts = optionsFor(text.armorParts);
 const actions = optionsFor(text.actionTypes);
 const effectTypes = optionsFor(text.effects);
 
@@ -88,10 +89,18 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
                     onChange={event => onChange({ description: event.target.value })} />
             </Field>
             {imageField}
+            {values.category === "ARMOR" && <Field name="armor_part" label={fields.armor_part} error={errors.armor_part}>
+                <Select id="item_armor_part" label={fields.armor_part} value={values.armor_part ?? ""}
+                    options={values.armor_part ? parts : [{ value: "" as const, label: text.legacyArmor }, ...parts]}
+                    disabled={disabled} onChange={armor_part => onChange({
+                        armor_part, size: armor_part === "HELMET" || armor_part === "BOOTS" ? "SMALL" : values.size,
+                    })} />
+            </Field>}
             <div className="item-editor__stats">
                 <Field name="size" label={fields.size} error={errors.size}>
                     <Select id="item_size" label={fields.size} value={values.size}
-                        options={sizes} disabled={disabled} onChange={size => onChange({ size })} />
+                        options={sizes} disabled={disabled || values.armor_part === "HELMET" || values.armor_part === "BOOTS"}
+                        onChange={size => onChange({ size })} />
                 </Field>
                 {values.category === "WEAPON" && numberField("damage")}
                 {hasDefense(values.category) && numberField("defense")}

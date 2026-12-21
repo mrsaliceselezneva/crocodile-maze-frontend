@@ -9,6 +9,7 @@ import { useToast } from "@/components/Controls/useToast";
 import { account, common } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { pageCount, readPageSize } from "@/pagination";
+import { queueInterval } from "../../Game/model";
 import { useSearchDelay } from "../useSearchDelay";
 import GroupDetails from "./GroupDetails";
 import GroupDialogs, { type GroupDialog } from "./GroupDialogs";
@@ -117,7 +118,8 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
         ),
         enabled: !!groupId,
         // Пока ученики играют, запрашиваем новые финиши и состояние очереди, как на странице игры.
-        refetchInterval: query => query.state.data?.invitations.length ? 10_000 : query.state.data?.maze_count ? 30_000 : false,
+        refetchInterval: query => query.state.data?.invitations.length ? queueInterval(Date.now(), 10_000)
+            : query.state.data?.maze_count ? queueInterval() : false,
         networkMode: "always",
         gcTime: 0,
         retry: false,

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
 import {
-    byGroup, canPlay, groupPotions, mapDirection, nextMaze, passageIndex, refreshInterval, swipe,
+    byGroup, canPlay, groupPotions, mapDirection, needsStart, nextMaze, passageIndex, queueInterval, refreshInterval, swipe,
 } from "../src/pages/Game/model.ts";
 import { gameApi } from "../src/pages/Game/api.ts";
 
@@ -19,16 +19,44 @@ test("после поражения только явный возврат, в �
 
 test("очереди независимы, закрытая карта не задерживает следующую", () => {
     const list = [
-        { id: 1, group_id: 7, finished_at: "today" },
-        { id: 2, group_id: 8 },
-        { id: 3, group_id: 7, closed: true },
-        { id: 4, group_id: 7 },
-        { id: 5, group_id: 7, locked: true },
+        { id: 1, group_id: 7, started: true, finished_at: "today" },
+        { id: 2, group_id: 8, started: false },
+        { id: 3, group_id: 7, started: false, closed: true },
+        { id: 4, group_id: 7, started: false },
+        { id: 5, group_id: 7, started: false, locked: true },
     ];
     assert.deepEqual(byGroup(list).map(group => group.map(row => row.id)), [[1, 3, 4, 5], [2]]);
-    assert.equal(nextMaze(list[0], list)?.id, 4);
+    assert.equal(nextMaze(list[0], list), undefined);
+    assert.equal(nextMaze({ ...list[0], closed: true }, list)?.id, 4);
     assert.equal(nextMaze(list[3], list), undefined);
     assert.equal(nextMaze(list[1], list), undefined);
+});
+
+test("начисление шагов запрашивается только для первого входа в открытую карту", async t => {
+    const row = { id: 8, started: false, moves: 0 };
+    const queue = { steps: 0, results: [row] };
+    assert.equal(needsStart(queue, 8), true);
+    assert.equal(needsStart(queue, 9), false);
+    for (const change of [{ locked: true }, { closed: true }, { started: true }, { finished_at: "today" }]) {
+        assert.equal(needsStart({ ...queue, results: [{ ...row, ...change }] }, 8), false);
+    }
+    assert.equal(needsStart({ ...queue, camp_assignment_id: 8 }, 8), false);
+    assert.equal(needsStart({ ...queue, loot_assignment_id: 9 }, 8), false);
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        calls.push([url, options.method ?? "GET", options.body]);
+        return Response.json({ ...row, started: true, steps: 3 });
+    });
+    const api = gameApi(client, 42);
+    const { signal } = new AbortController();
+    const entered = await api.start(8, signal);
+    assert.equal(entered.steps, 3);
+    assert.equal(needsStart({ ...queue, results: [entered] }, 8), false);
+    await api.game(8, signal);
+    assert.deepEqual(calls, [["/api/game/8/start/", "POST", "{}"], ["/api/game/8/", "GET", undefined]]);
+    client.clear();
 });
 
 test("свайп и короткое касание не путаются, диагональ не тратит шаг", () => {
@@ -241,6 +269,10 @@ test("общий ассортимент запрашивается каждые 
     assert.equal(refreshInterval(market.shop, midnight - 500), 600);
     assert.equal(refreshInterval(market.shop, midnight + 100), 5_000);
     assert.equal(refreshInterval(null, midnight), 30_000);
+    assert.equal(refreshInterval(null, midnight - 500), 600);
+    assert.equal(queueInterval(midnight - 500), 600);
+    assert.equal(queueInterval(midnight - 300_000), 30_000);
+    assert.equal(queueInterval(midnight - 10_000, 5_000), 5_000);
 });
 
 test("у торговца проверяются остатки, монеты и режим игры, шаги не нужны", () => {

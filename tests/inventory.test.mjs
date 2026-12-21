@@ -40,35 +40,62 @@ test("при смене оружия обе руки освобождаются 
     assert.equal(secondHalf("right_hand"), "left_hand");
 });
 
-test("две ячейки рюкзака вмещают одну большую вещь или две маленькие, затем доступны пустые карманы", () => {
+test("три ячейки рюкзака вмещают большую и маленькую вещь или три маленьких, затем доступны карманы", () => {
     const large = entry(1, "bag_1", staff);
-    const small = [entry(2, "bag_1"), entry(3, "bag_2")];
+    const small = [entry(2, "bag_1"), entry(3, "bag_2"), entry(4, "bag_3")];
     assert.deepEqual(occupiedSlots(large), ["bag_1", "bag_2"]);
     assert.equal(firstFreeCell([], staff), "bag_1");
-    assert.equal(firstFreeCell(small.slice(0, 1), staff), undefined);
+    assert.equal(firstFreeCell(small.slice(0, 1), staff), "bag_2");
+    assert.equal(firstFreeCell([small[1]], staff), undefined);
     assert.equal(firstFreeCell(small.slice(0, 1), sword), "bag_2");
     assert.equal(firstFreeCell(small, potion), "pocket_1");
-    assert.equal(firstFreeCell([large, entry(4, "pocket_1", potion)], sword), "pocket_2");
-    assert.equal(firstFreeCell([large, entry(4, "pocket_1"), entry(5, "pocket_2")], sword), undefined);
-    assert.equal(fits(staff, "bag_2"), false);
-    assert.deepEqual(exchangedItems(small, large, "bag_1"), small);
+    const full = [large, small[2], entry(5, "pocket_1", potion)];
+    assert.equal(firstFreeCell(full, sword), "pocket_2");
+    assert.equal(firstFreeCell([...full, entry(6, "pocket_2")], sword), undefined);
+    assert.equal(fits(staff, "bag_2"), true);
+    assert.equal(fits(staff, "bag_3"), false);
+    assert.deepEqual(exchangedItems(small, large, "bag_1"), small.slice(0, 2));
+    assert.deepEqual(exchangedItems(small, large, "bag_2"), small.slice(1));
     assert.equal(slotLabel(secondHalf("bag_1")), "Ячейка 2");
-    assert.equal(slotLabel("bag_1", true), inventory.bothCells);
+    assert.equal(slotLabel("bag_1", true), inventory.firstPair);
+    assert.equal(slotLabel("bag_2", true), inventory.lastPair);
 });
 
 test("большому зелью нужны две свободные ячейки рюкзака, маленькое помещается и в карман", () => {
     const large = { ...potion, size: "LARGE" };
     assert.equal(firstFreeCell([], large), "bag_1");
     assert.deepEqual(occupiedSlots(entry(1, "bag_1", large)), ["bag_1", "bag_2"]);
-    for (const slot of ["bag_1", "bag_2"]) {
-        assert.equal(firstFreeCell([entry(1, slot)], large), undefined);
-    }
-    assert.equal(fits(large, "bag_2"), false);
+    assert.deepEqual(occupiedSlots(entry(1, "bag_2", large)), ["bag_2", "bag_3"]);
+    assert.equal(firstFreeCell([entry(1, "bag_1")], large), "bag_2");
+    assert.equal(firstFreeCell([entry(1, "bag_2")], large), undefined);
+    assert.equal(fits(large, "bag_2"), true);
     for (const slot of ["pocket_1", "pocket_2"]) {
         assert.equal(fits(large, slot), false);
         assert.equal(fits(potion, slot), true);
     }
-    assert.equal(firstFreeCell([entry(1, "bag_1", large)], potion), "pocket_1");
+    assert.equal(firstFreeCell([entry(1, "bag_1", large)], potion), "bag_3");
+});
+
+test("палатка занимает пару соседних мест только в рюкзаке", () => {
+    const tent = { ...staff, category: "TENT", damage: null };
+    for (const slot of ["bag_1", "bag_2"]) assert.ok(fits(tent, slot));
+    for (const slot of ["bag_3", "armor_1", "pocket_2", "left_hand"]) assert.ok(!fits(tent, slot));
+});
+
+test("шлем остаётся при обмене лёгкого доспеха и ботинок на тяжёлый доспех", async t => {
+    const pieces = ["BODY", "BOOTS", "HELMET"].map((armor_part, index) =>
+        entry(index + 1, "armor_" + (index + 1), { ...vest, armor_part }));
+    for (const piece of pieces) {
+        for (const target of pieces) assert.equal(fits(piece.item, target.slot), piece === target);
+    }
+    const plate = entry(4, "bag_2", { ...armor, armor_part: "BODY" });
+    assert.ok(!fits(plate.item, "armor_2"));
+    assert.ok(!fits(plate.item, "armor_3"));
+    assert.deepEqual(exchangedItems(pieces, plate, "armor_1"), pieces.slice(0, 2));
+    const items = [...pieces, plate, entry(5, "bag_1")];
+    const { client } = api(t, Response.json({ items }));
+    assert.deepEqual(await inventoryRequest(client, 8), { items });
+    client.clear();
 });
 
 test("крупная броня занимает обе ячейки даже при размещении во второй", () => {
@@ -162,7 +189,9 @@ test("клиент показывает ответ сервера при кон�
     const message = "Освободи две соседние ячейки для двуручного оружия.";
     const bad = [
         [entry(1, "left_hand", staff), entry(2, "right_hand")],
-        [entry(1, "pocket_1", armor)], [entry(1, "bag_2", armor)], [entry(1, "bag_3")],
+        [entry(1, "pocket_1", armor)], [entry(1, "bag_3", armor)], [entry(1, "bag_4")],
+        [entry(1, "bag_2", armor), entry(2, "bag_3")],
+        [entry(1, "armor_3", { ...vest, armor_part: "BOOTS" })],
         [entry(1, "armor_2", armor), entry(2, "armor_1", vest)],
         [entry(1, "bag_1", staff), entry(2, "bag_2")], [entry(1, "accessory")],
         [entry(1, "bag_1"), entry(1, "bag_2")], [entry(1, "bag_7")],

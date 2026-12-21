@@ -3,6 +3,7 @@ import {
 } from "../../../components/MonsterCard/monster.ts";
 import { statKeys, validAllowedStats, validStat } from "../../../components/combatStats.ts";
 import { items, monsters as text } from "../../../i18n/index.ts";
+import { listParams as itemParams, readItem, type Item } from "../items/model.ts";
 
 export type Monster = GameMonster & {
     id: number;
@@ -12,7 +13,7 @@ export type Monster = GameMonster & {
     updated_at: string;
 };
 export type Editor = { mode: "create" } | { mode: "copy" | "edit"; monster: Monster };
-export type Draft = Omit<GameMonster, "drop_item_name" | "drop_item_available">;
+export type Draft = Omit<GameMonster, "drop_item_name" | "drop_item_available" | "drop_chance">;
 export type Filters = {
     page: number;
     size: number;
@@ -25,6 +26,21 @@ export type Filters = {
 };
 
 const baseStats = { strength: 1, dexterity: 1, intellect: 1 };
+
+export function weaponParams(filter: Pick<Filters, "search" | "page" | "size">) {
+    const params = itemParams({ ...filter, category: "WEAPON" });
+    params.set("is_active", "true");
+    params.set("ordering", "name");
+    return params;
+}
+
+export function readWeapon(item: Item) {
+    const weapon = readItem(item);
+    const chance = weapon.mimic_chance;
+    if (weapon.category !== "WEAPON" || !weapon.is_active || weapon.is_archived
+        || typeof chance !== "number" || !validStat(chance, 1, 100)) throw new Error(text.invalidResponse);
+    return { ...weapon, mimic_chance: chance };
+}
 
 export function newAction(attacks: Attack[]): Attack {
     const effects = Object.keys(text.effects) as Attack["effect"][];
@@ -50,7 +66,7 @@ export function initialDraft(editor: Editor): GameMonster {
         return {
             name: "", description: "", ...behaviorFields("MOBILE"), ...baseStats, health: 6, defense: 0, coins: 12,
             attacks: [{ ...newAction([]), value: 3 }],
-            drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 50,
+            drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 0,
         };
     }
     const original = editor.monster;
@@ -62,12 +78,12 @@ export function initialDraft(editor: Editor): GameMonster {
         drop_item_id: keepItem ? original.drop_item_id : null,
         drop_item_name: keepItem ? original.drop_item_name : null,
         drop_item_available: original.drop_item_available,
-        drop_chance: original.drop_chance || 50,
+        drop_chance: original.drop_item_available ? original.drop_chance : 0,
     };
 }
 
 export function normalizeDraft(values: GameMonster): Draft {
-    const { name, description, kind, health, defense, coins, attacks, drop_item_id, drop_chance } = values;
+    const { name, description, kind, health, defense, coins, attacks, drop_item_id } = values;
     const { strength, dexterity, intellect } = { ...baseStats, ...values };
     return {
         name: name.trim(), description: description.trim(), ...behaviorFields(behaviorOf(values), values.radius),
@@ -80,7 +96,6 @@ export function normalizeDraft(values: GameMonster): Draft {
             };
         }),
         drop_item_id: kind === "MIMIC" ? drop_item_id : null,
-        drop_chance: kind === "MIMIC" ? drop_chance : 0,
     };
 }
 
@@ -112,7 +127,6 @@ export function validateDraft(draft: Draft) {
     });
     if (draft.kind === "MIMIC") {
         if (!validId(draft.drop_item_id)) errors.drop_item_id = text.missingItem;
-        if (!validStat(draft.drop_chance, 1, 100)) errors.drop_chance = text.dropHint;
     }
     return errors;
 }
@@ -123,6 +137,7 @@ export function readMonster(row: Monster): Monster {
         || typeof row.is_archived !== "boolean" || typeof row.is_active !== "boolean"
         || (row.image !== null && typeof row.image !== "string")
         || typeof row.drop_item_available !== "boolean"
+        || !validStat(row.drop_chance, row.drop_item_available ? 1 : 0, 100)
         || (row.kind === "MIMIC" ? typeof row.drop_item_name !== "string" || !row.drop_item_name.trim()
             : row.drop_item_id !== null || row.drop_item_name !== null || row.drop_chance !== 0)
         || !Array.isArray(row.attacks) || row.attacks.some(action =>

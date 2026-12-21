@@ -1,17 +1,21 @@
 import { items as text } from "../../i18n/index.ts";
 import { validAllowedStats, validStat, type Stat } from "../combatStats.ts";
 
+// Палатку продаёт только торговец, в редактор каталога она не попадает.
+export const gameCategories = { ...text.categories, TENT: text.tent };
 export type Category = keyof typeof text.categories;
 export type Rarity = keyof typeof text.rarities;
 export type ItemEffect = { code: string; value: number };
+export type ArmorPart = keyof typeof text.armorParts;
 
 export type GameItem = {
     name: string;
     description: string;
-    category: Category | "";
+    category: keyof typeof gameCategories | "";
     rarity: Rarity;
     image: string | null;
     illustration?: string | null;
+    armor_part?: ArmorPart | "";
     size: keyof typeof text.sizes;
     action_type: keyof typeof text.actionTypes;
     damage: number | null;
@@ -56,6 +60,7 @@ export function hasDefense(category: GameItem["category"]) {
 }
 
 export function sizeHint({ category, size }: Pick<GameItem, "category" | "size">) {
+    if (category === "TENT") return text.tentSize;
     if (category === "WEAPON") return text.weaponHints[size];
     if (category === "SHIELD") return text.shieldHints[size];
     if (category === "ARMOR") return text.armorHints[size];
@@ -63,9 +68,14 @@ export function sizeHint({ category, size }: Pick<GameItem, "category" | "size">
     return text.sizeHints[size];
 }
 
+export function validArmorPart({ category, armor_part: part, size }: Pick<GameItem, "category" | "armor_part" | "size">) {
+    if (part === undefined || part === "") return true;
+    return category === "ARMOR" && (part === "BODY" || (size === "SMALL" && (part === "BOOTS" || part === "HELMET")));
+}
+
 export function validateItemFields(item: GameItem) {
     if (!item || typeof item.name !== "string"
-        || !item.name.trim() || typeof item.description !== "string"
+        || !item.name.trim() || typeof item.description !== "string" || !validArmorPart(item)
         || !Object.keys(text.sizes).includes(item.size) || !Object.keys(text.actionTypes).includes(item.action_type)
         || (item.category === "WEAPON" ? !validStat(item.damage) : item.damage !== null)
         || (item.allowed_stats !== undefined && !validAllowedStats(item.allowed_stats, item.category === "WEAPON"))

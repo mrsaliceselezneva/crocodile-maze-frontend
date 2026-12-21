@@ -9,25 +9,26 @@ import ItemArtwork from "@/components/ItemCard/ItemArtwork";
 import { common, items, monsters as text } from "@/i18n";
 import { defaultPageSize } from "@/pagination";
 import { useStoredImage } from "../catalog/useCatalogImage";
-import { listParams, readItem, type Item } from "../items/model";
+import type { Item } from "../items/model";
+import { readWeapon, weaponParams } from "./model";
 import { useSearchDelay } from "../useSearchDelay";
 
+type Weapon = ReturnType<typeof readWeapon>;
 type Props = {
     userId: number;
     selected: number | null;
-    onSelect: (item: Item) => void;
+    onSelect: (item: Weapon) => void;
     onClose: () => void;
 };
 
-function DropOption({ item, userId, selected, onSelect }: Omit<Props, "onClose"> & { item: Item }) {
+function DropOption({ item, userId, selected, onSelect }: Omit<Props, "onClose"> & { item: Weapon }) {
     const image = useStoredImage("items", userId, item);
     return (
         <button className="monster-option" type="button" aria-pressed={selected === item.id}
             onClick={() => onSelect(item)}>
             <ItemArtwork item={{ ...item, image: image.url }} />
             <span>{item.name}
-                <small>{item.category ? items.categories[item.category] : items.uncategorized}
-                    {" · "}{items.rarities[item.rarity]} · #{item.id}</small>
+                <small>{items.rarities[item.rarity]} · {text.fields.drop_chance} {item.mimic_chance}% · #{item.id}</small>
             </span>
             {selected === item.id && <Icon name="check" />}
         </button>
@@ -41,11 +42,9 @@ export default function DropPicker({ userId, selected, onSelect, onClose }: Prop
     const query = useQuery({
         queryKey: ["admin-items", userId, "mimic", filter],
         queryFn: async ({ signal }) => {
-            const query = listParams(filter);
-            query.set("is_active", "true");
-            query.set("ordering", "name");
+            const query = weaponParams(filter);
             const page = await adminRequest<AdminPage<Item>>(client, userId, "items", { query, signal });
-            return { count: page.count, results: page.results.map(readItem) };
+            return { count: page.count, results: page.results.map(readWeapon) };
         },
         enabled: !waiting,
         retry: false,

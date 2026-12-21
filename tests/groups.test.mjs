@@ -97,19 +97,20 @@ test("повтор начисления после сбоя отправляет
     for (const amount of [-1, 0, 3.5, maxSteps + 1]) assert.throws(() => groupRequest({ ...operation, amount }));
 });
 
-test("следующая карта открывается каждому ученику независимо, после собственного финиша", () => {
+test("даже победитель ждёт полуночи на той же карте, что и остальные ученики", () => {
     const progress = { student_id: 8, moves: 19, finished_at: "2026-12-20T14:00:00Z" };
     const course = courseFor([
         { ...map, progress: [progress], winner: "owl", won_at: progress.finished_at, closes_at: "2026-12-20T21:00:00Z" },
         { ...map, id: 8, maze_id: 4, code: "MZ-0004", progress: [{ student_id: 8, moves: 2, finished_at: null }] },
     ]);
     assert.deepEqual(course.map(row => [row.number, row.maze_id, row.finished]), [[1, 23, 1], [2, 4, 0]]);
-    assert.equal(studentResult(course, 8).map.maze_id, 4);
-    assert.equal(studentResult(course, 8).state, "inProgress");
+    assert.equal(studentResult(course, 8).map.maze_id, 23);
+    assert.equal(studentResult(course, 8).state, "finished");
+    assert.equal(studentResult(course, 8, course[1]).state, "locked");
     assert.equal(studentResult(course, 8, course[0]).state, "finished");
     assert.equal(studentResult(course, 9).state, "notStarted");
     assert.equal(studentResult(course, 9, course[1]).state, "locked");
-    assert.equal(studentResult(course.slice(0, 1), 8).state, "completed");
+    assert.equal(studentResult(course.slice(0, 1), 8).state, "finished");
 });
 
 test("после закрытия открывается следующая карта без зачёта чужого финиша", () => {

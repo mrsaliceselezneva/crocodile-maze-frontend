@@ -68,7 +68,7 @@ export default function MoveDialog({ userId, entry, entries, busy, inBattle, err
             {choices.length > 0 && <div className="move-options">{choices.map(choice)}</div>}
             {showBag && <>
                 <p className="move-dialog__heading">{text.bag}</p>
-                <div className="move-options">{large ? choice("bag_1") : cells.map(choice)}</div>
+                <div className="move-options">{(large ? cells.slice(0, -1) : cells).map(choice)}</div>
             </>}
             {!showBag && !choices.length && <p className="move-dialog__heading">{inBattle ? text.battleRule : text.full}</p>}
         </Dialog>

@@ -117,8 +117,8 @@ export function courseFor(assignments: Assignment[]) {
 export type Course = ReturnType<typeof courseFor>;
 
 export function studentResult(course: Course, studentId: number, selected?: Course[number]) {
-    // Закрытые карты больше не блокируют следующую, но в счётчик входят только личные финиши.
-    const current = course.find(item => !item.closed && !item.runs.get(studentId)?.finished_at);
+    // У всей группы общая текущая карта до полуночи, а в счётчик входят только личные финиши.
+    const current = course.find(item => !item.closed);
     const map = selected ?? current;
     const run = map?.runs.get(studentId);
     const completed = course.filter(item => item.runs.get(studentId)?.finished_at).length;

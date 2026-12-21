@@ -1,0 +1,43 @@
+.hoard {
+    background: radial-gradient(ellipse at 9% 85%, #62502a52, transparent 53%),
+        linear-gradient(115deg, #21261f, #1d2421 75%);
+    border: 1px solid #625a3e;
+    border-radius: 22px;
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 3vw, 32px);
+    padding: 18px var(--pad) 18px 18px;
+    font-size: 15px;
+    line-height: 1.4;
+    color: #c1c8b9;
+}
+.hoard__body { flex: 1; min-width: 0; display: grid; gap: 12px; }
+.hoard__art { position: relative; width: 28%; max-width: 218px; aspect-ratio: 1.1; }
+.hoard__dragon, .hoard__treasure { position: absolute; filter: drop-shadow(0 5px 5px #0006); }
+.hoard__dragon { right: 0; top: 0; width: 100%; height: 100%; }
+.hoard__art:has(.hoard__treasure) .hoard__dragon { width: 91%; height: 88%; }
+.hoard__treasure { bottom: 0; left: 0; width: 46%; aspect-ratio: 1; }
+.hoard__treasure[data-level="1"], .hoard__treasure[data-level="2"] { left: 13%; }
+.hoard__treasure[data-level="8"] { width: 54%; left: -5%; }
+.hoard__header, .hoard__counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.hoard__header { justify-content: space-between; }
+.hoard h2 { font: 600 24px/1.12 Georgia, serif; color: #fff1d2; margin: 0; }
+.hoard b { color: #f0f3e7; font-weight: 600; }
+.hoard__bonus { font-size: 13px; color: #efca7b; }
+.hoard__levels { list-style: none; display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; }
+.hoard__levels li { font-size: 13px; font-variant-numeric: tabular-nums; }
+.hoard__levels li b { color: #e6c782; font-size: 12px; }
+.hoard__levels li[data-done=true] { color: #c8df94; }
+.hoard__track { overflow: hidden; display: block; height: 6px; border-radius: 6px; background: #455042; margin-bottom: 5px; }
+.hoard__track span { display: block; height: 100%; background: #b8d985; border-radius: 6px; }
+.hoard p { margin: 0; font-size: 14px; }
+@media (max-width: 640px) {
+    .hoard { display: grid; grid-template-columns: 35% 1fr; gap: 10px 14px; padding: 14px 16px; }
+    .hoard__body { display: contents; }
+    .hoard__art { width: 100%; grid-row: span 2; }
+    .hoard h2 { font-size: 20px; }
+    .hoard__counts { gap: 2px 12px; font-size: 13px; }
+    .hoard__levels, .hoard p { grid-column: 1 / -1; }
+    .hoard p { font-size: 13px; }
+    .hoard__levels li { display: grid; text-align: center; }
+}

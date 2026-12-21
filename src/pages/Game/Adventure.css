@@ -59,7 +59,17 @@
     background: #2a3927;
 }
 
-.game-market { --dialog-width: 1060px; }
+.passage__tent {
+    position: absolute;
+    inset: auto 10% 12%;
+    width: 80%;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 6px #000b);
+}
+.game-pitch svg { width: 60px; height: 60px; flex: none; }
+.game-rest { display: grid; text-align: center; gap: 4px; font-size: 14px; }
+.game-rest strong { color: var(--color-accent-text); }
+.game-market { --dialog-width: 1160px; }
 .game-market:has(.game-market__grid > :only-child) { --dialog-width: 380px; }
 .game-market__tools {
     position: sticky;

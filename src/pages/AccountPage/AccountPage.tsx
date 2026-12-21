@@ -168,9 +168,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         <div className="maze-deck">
                             <TorchArt src={entrance} className="maze-deck__art" />
                         </div>
-                        {guest
-                            ? <GuestRequest user={user} checking={checking} onCheck={onCheck} />
-                            : <p className="opening-soon">{common.comingSoon}</p>}
+                        <GuestRequest user={user} checking={checking} onCheck={onCheck} />
                     </>
                 )}
             </main>

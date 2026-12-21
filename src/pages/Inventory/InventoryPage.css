@@ -61,6 +61,10 @@
     gap: var(--gap);
 }
 
+.gear-row[data-triple] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gear-row[data-triple] .gear-slot:not([data-wide]) .gear-piece { gap: 8px; }
+.gear-row[data-triple] .gear-slot:not([data-wide]) .gear-description strong { font-size: 17px; }
+
 .gear-slot {
     position: relative;
     min-width: 0;
@@ -212,6 +216,9 @@
     .gear-piece { gap: 10px; }
     .gear-description strong { font-size: 18px; }
     .gear-marks { gap: 2px; }
+    .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-art { width: 58px; }
+    .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-marks { right: 6px; }
+    .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-description small { padding-right: 55px; }
 }
 
 @container backpack (max-width: 624px) {
@@ -237,4 +244,10 @@
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
     }
+    .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-art { width: 100%; }
+    .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-description small { padding: 0; }
+    .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-description strong { font-size: 14px; }
+    .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-marks { right: auto; }
+    .gear-row[data-triple] .gear-description { overflow-wrap: anywhere; }
+    .gear-row[data-triple] .gear-details b { white-space: normal; }
 }

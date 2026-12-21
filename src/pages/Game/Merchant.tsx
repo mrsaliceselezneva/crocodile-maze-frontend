@@ -3,9 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import ItemCard from "@/components/ItemCard/ItemCard";
-import { displayItem } from "@/components/ItemCard/item";
+import { displayItem, gameCategories } from "@/components/ItemCard/item";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
-import { items, mazes } from "@/i18n";
+import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
 import type { Shop } from "./model";
@@ -41,7 +41,7 @@ function MarketCard({ item, userId, assignment, coins, busy, act }: CardProps) {
 }
 
 export function MarketGrid({ shop, ...controls }: Omit<Props, "error" | "log">) {
-    const offers = shop.buy.filter(item => Object.prototype.hasOwnProperty.call(items.categories, item.category));
+    const offers = shop.buy.filter(item => Object.prototype.hasOwnProperty.call(gameCategories, item.category));
     if (!offers.length) return <p>{text.nothingToBuy}</p>;
     return <div className="game-market__grid">
         {offers.map(item => <MarketCard key={item.offer_index} item={item} {...controls} />)}

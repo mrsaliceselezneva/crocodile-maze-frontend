@@ -57,13 +57,13 @@ function input(name: string, error?: string) {
     };
 }
 
-type NumericProps = FieldProps & { value: number; max?: number; onChange: (value: number) => void };
+type NumericProps = FieldProps & { value: number; onChange: (value: number) => void };
 
-function NumberField({ name, label, error, value, max, onChange }: NumericProps) {
+function NumberField({ name, label, error, value, onChange }: NumericProps) {
     return (
         <Field name={name} label={label} error={error}>
             <input {...input(name, error)} type="number" inputMode="numeric" min={name === "defense" ? 0 : 1}
-                max={max} step={1} required
+                step={1} required
                 value={Number.isFinite(value) ? value : ""} onChange={event => onChange(event.target.valueAsNumber)} />
         </Field>
     );
@@ -132,8 +132,8 @@ export default function MonsterFields(props: Props) {
     const behavior = behaviorOf(values);
     const roaming = canRoam(behavior);
 
-    function number(name: "health" | "coins" | "defense" | "radius" | "drop_chance", max?: number) {
-        return <NumberField name={name} label={fields[name]} value={values[name]} error={errors[name]} max={max}
+    function number(name: "health" | "coins" | "defense" | "radius") {
+        return <NumberField name={name} label={fields[name]} value={values[name]} error={errors[name]}
             onChange={value => onChange({ [name]: value })} />;
     }
 
@@ -173,13 +173,18 @@ export default function MonsterFields(props: Props) {
                             <Icon name={values.drop_item_id ? "edit" : "plus"} />
                         </button>
                     </Field>
-                    {number("drop_chance", 100)}
+                    <Field name="drop_chance" label={fields.drop_chance}>
+                        <output id="monster_drop_chance">
+                            {values.drop_item_available ? `${values.drop_chance}%` : "—"}
+                        </output>
+                    </Field>
                     <p className="monster-hint">{values.drop_item_id && !values.drop_item_available
                         ? text.unavailable : text.mimicHint}</p>
                     {selecting && (
                         <DropPicker userId={userId} selected={values.drop_item_id} onClose={() => setSelecting(false)}
                             onSelect={item => {
-                                onChange({ drop_item_id: item.id, drop_item_name: item.name, drop_item_available: true });
+                                onChange({ drop_item_id: item.id, drop_item_name: item.name,
+                                    drop_item_available: true, drop_chance: item.mimic_chance });
                                 setSelecting(false);
                             }} />
                     )}

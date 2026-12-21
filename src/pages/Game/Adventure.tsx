@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import AdventureArt from "@/components/AdventureArt";
 import Icon from "@/components/Controls/Icon";
 import BattleCards, { Speed } from "./BattleCards";
 import AttackArt from "./AttackArt";
@@ -70,9 +71,16 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
     hero: Hero; battle: Battle | null; userId: number;
 }) {
     if (!battle) {
-        if (hero.health >= hero.max_health || !hero.potions.length) return null;
+        const tent = hero.tent_id;
+        const potions = hero.health < hero.max_health ? groupPotions(hero.potions) : [];
+        if (!tent && !potions.length) return null;
         return <div className="game-player game-potions">
-            {groupPotions(hero.potions).map(potion => <button key={potion.id}
+            {tent && <button type="button" className="maze-button game-choice game-pitch"
+                disabled={controls.busy} onClick={() => controls.act({ action: "PITCH", item_id: tent })}>
+                <AdventureArt tile="tent" />
+                <span><strong>{text.pitch}</strong><small>{text.pitchHint}</small></span>
+            </button>}
+            {potions.map(potion => <button key={potion.id}
                 type="button" className="maze-button game-choice" data-action="USE" disabled={controls.busy}
                 onClick={event => {
                     if (event.detail <= 1) controls.act({ action: "USE", item_id: potion.id });

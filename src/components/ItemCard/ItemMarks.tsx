@@ -53,7 +53,7 @@ export default function ItemMarks({ item }: Props) {
     return (
         <div className="item-card__marks">
             <Mark kind="size" label={sizeHint(item)} double={item.size === "LARGE"} />
-            <Mark kind="action" label={actionHint(item)} double={itemAction(item) === "FULL"} />
+            {item.category !== "TENT" && <Mark kind="action" label={actionHint(item)} double={itemAction(item) === "FULL"} />}
         </div>
     );
 }

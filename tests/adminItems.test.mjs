@@ -38,6 +38,23 @@ test("редактор и копия предмета сохраняют бол�
     }
 });
 
+test("новой броне задаём часть экипировки, старую универсальную можно сохранить", () => {
+    const armor = { ...item, category: "ARMOR", ...categoryDefaults("ARMOR"), defense: 2 };
+    assert.equal(armor.armor_part, "BODY");
+    for (const armor_part of ["HELMET", "BOOTS"]) {
+        const row = readItem({ ...armor, armor_part, size: "SMALL" });
+        const draft = normalizeDraft(initialDraft({ mode: "edit", item: row }));
+        assert.deepEqual(validateDraft(draft), {});
+        assert.equal(draft.armor_part, armor_part);
+        assert.ok(validateDraft({ ...draft, size: "LARGE" }).armor_part);
+        assert.throws(() => readItem({ ...row, size: "LARGE" }));
+    }
+    assert.throws(() => readItem({ ...item, armor_part: "BODY" }));
+    const old = readItem({ ...armor, armor_part: "" });
+    assert.equal(normalizeDraft(initialDraft({ mode: "edit", item: old })).armor_part, "");
+    assert.equal(initialDraft({ mode: "copy", item: old }).armor_part, "BODY");
+});
+
 test("оружие сохраняет несколько разрешённых характеристик в заданном порядке", () => {
     assert.deepEqual(item.allowed_stats, ["strength"]);
     const weapon = readItem({ ...item, allowed_stats: ["intellect", "strength"] });
