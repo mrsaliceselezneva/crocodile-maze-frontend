@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import treasures from "@/assets/maze/treasures.png";
 import AdventureArt from "@/components/AdventureArt";
+import { common } from "@/i18n";
 import posts from "@/i18n/ru/posts.json";
 import { gameApi, rewardsKey, type Rewards } from "../Game/api";
-import { dragonProgress, thresholds, treasureLevel } from "./dragonProgress";
+import { dragonProgress, treasureLevel } from "./dragonProgress";
 import "./Dragon.css";
 
 const text = posts.dragon;
@@ -13,11 +14,11 @@ function days(n: number) {
     return n + " " + text.days[form === "one" || form === "few" ? form : "many"];
 }
 
-function Treasure({ level, foreground = false }: { level: number; foreground?: boolean }) {
+function Treasure({ level }: { level: number }) {
     // Атлас 2 × 4. Оставляем по краям запас, чтобы не было полос от соседнего зала.
     const x = level % 2 ? 446 : 2;
     const y = Math.round(Math.floor(level / 2) * 443.5) + 2;
-    return <svg className={foreground ? "hoard__treasure hoard__front" : "hoard__treasure"}
+    return <svg className="hoard__treasure"
         aria-hidden="true" data-level={level}
         viewBox={`${x} ${y} 439 439`} preserveAspectRatio="xMidYMax slice" overflow="hidden">
         <image href={treasures} width="887" height="1774" />
@@ -38,7 +39,7 @@ function Avalanche() {
 }
 
 export function Hoard({ streak, record_days }: Pick<Rewards, "streak" | "record_days">) {
-    const { stage, best, goal, remaining, bonus } = dragonProgress(streak, record_days);
+    const { stage, best } = dragonProgress(streak, record_days);
     const level = treasureLevel(streak);
     return <section className="hoard" aria-label={text.title}>
         <div className="hoard__art" role="img" aria-label={text.names[stage] + " · " + text.legend}>
@@ -46,41 +47,25 @@ export function Hoard({ streak, record_days }: Pick<Rewards, "streak" | "record_
             <div className="hoard__guardian" data-stage={stage}>
                 <AdventureArt tile={stage} className="hoard__dragon" />
             </div>
-            {level >= 5 && <>
-                <Treasure level={level} foreground />
-                <Avalanche />
-            </>}
+            {level >= 5 && <Avalanche />}
         </div>
-        <div className="hoard__body">
-            <div className="hoard__header">
-                <h2>{text.names[stage]}</h2>
-                {stage > 0 && <span className="hoard__bonus">{text.permanent} +{bonus}</span>}
-            </div>
-            <div className="hoard__counts">
-                <span>{text.best} <b>{days(best)}</b></span>
-                <span>{text.streak} <b>{days(streak)}</b></span>
-                <span>{text.treasure} <b>{level}/7</b></span>
-            </div>
-            <ol className="hoard__levels" aria-label={text.goals}>
-                {thresholds.map((target, i) => <li key={target} data-done={best >= target}
-                    aria-current={target === goal ? "step" : undefined}>
-                    <span className="hoard__track"><span style={{
-                        width: (best >= target ? 100 : target === goal ? 100 * streak / target : 0) + "%",
-                    }} /></span>
-                    <span>{best >= target ? "✓ " : ""}{target}</span> <b>+0,{i + 1}</b>
-                </li>)}
-            </ol>
-            <p>{goal ? text.next.replace("{days}", days(remaining)) : text.complete}</p>
-        </div>
+        <dl className="hoard__counts">
+            <div><dt>{text.best}</dt><dd>{days(best)}</dd></div>
+            <div><dt>{text.streak}</dt><dd>{days(streak)}</dd></div>
+        </dl>
     </section>;
 }
 
 export default function Dragon({ userId }: { userId: number }) {
     const client = useQueryClient();
     // Шапка отвечает за загрузку и ночные обновления общего баланса.
-    const { data } = useQuery({
+    const { data, isError, refetch } = useQuery({
         queryKey: rewardsKey(userId), enabled: false,
         queryFn: ({ signal }) => gameApi(client, userId).rewards(signal),
     });
-    return data && <Hoard streak={data.streak} record_days={data.record_days} />;
+    if (data) return <Hoard streak={data.streak} record_days={data.record_days} />;
+    if (isError) return <div role="alert" className="maze-error">
+        {text.unavailable} <button type="button" className="maze-button" onClick={() => void refetch()}>{common.retry}</button>
+    </div>;
+    return <p role="status">{common.loading}</p>;
 }

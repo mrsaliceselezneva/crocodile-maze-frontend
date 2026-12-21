@@ -77,6 +77,38 @@ html:has(.account) {
         url("@/assets/account/logobg.svg") center / 100% 100% no-repeat;
 }
 
+button.account-logo { cursor: pointer; }
+button.account-logo:is(:hover, :focus-visible) { outline: 2px solid #b8d985; outline-offset: 2px; }
+
+.maze-dialog.hoard-dialog {
+    --dialog-width: min(720px, max(280px, 100dvh - 112px));
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.maze-dialog.hoard-dialog::backdrop {
+    background: #070d0cef;
+    backdrop-filter: blur(6px);
+}
+.hoard-dialog .maze-dialog__header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    padding: 0;
+}
+.hoard-dialog .maze-dialog__header h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.hoard-dialog .maze-dialog__body { grid-row: 2; padding: 0; }
+.hoard-dialog .maze-dialog__footer { display: none; }
+.hoard-dialog .maze-dialog__body > :is(p, .maze-error) { padding: 48px 12px; text-align: center; }
+
 .account__avatar {
     display: block;
     border: 0;

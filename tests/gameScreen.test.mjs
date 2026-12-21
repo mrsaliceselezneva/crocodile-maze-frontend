@@ -267,6 +267,16 @@ test("редактор и обе карточки показывают ради�
     }
 });
 
+test("крокодил открывает сокровищницу только у ученика, при загрузке она скрыта", async t => {
+    const Logo = await (await components(t))("/src/pages/AccountPage/AccountLogo.tsx");
+    const plain = renderToStaticMarkup(h(Logo, { onOpen() {} }));
+    const student = renderToStaticMarkup(h(Logo, { studentId: 9, onOpen() {} }));
+    assert.match(plain, /<span class="account-logo">/);
+    assert.doesNotMatch(plain, /<button/);
+    assert.match(student, /<button[^>]+aria-label="Дракон и серия решений"[^>]+aria-haspopup="dialog"[^>]+aria-expanded="false"/);
+    assert.doesNotMatch(student, /<dialog|hoard__|dragon\.png/);
+});
+
 test("в сокровищнице живой дракон появляется за рекорд, осыпь монет зависит только от серии", async t => {
     const component = await components(t);
     const Dragon = await component("/src/pages/Posts/Dragon.tsx");
@@ -277,12 +287,23 @@ test("в сокровищнице живой дракон появляется �
             const html = renderToStaticMarkup(h(QueryClientProvider, { client }, h(Dragon, { userId: 9 })));
             assert.ok(html.includes(`data-stage="${stage}"`));
             assert.ok(html.includes(`data-level="${Math.min(streak, 7)}"`));
+            assert.equal(html.split("hoard__treasure").length - 1, 1);
+            assert.ok(html.includes(stage < 2 ? "dragon-hatching.png" : "/dragon.png"));
             for (const effect of ["wing", "lid", "steam"]) {
                 assert.equal(html.includes(`class="hoard__${effect}"`), stage > 0);
             }
             assert.equal(html.includes('class="hoard__coin"'), streak >= 5);
         }
     }
+    client.setQueryData(["solutions", 9], { streak: 7, record_days: 184 });
+    const guardian = renderToStaticMarkup(h(QueryClientProvider, { client }, h(Dragon, { userId: 9 })));
+    assert.match(guardian, /Страж сокровищ/);
+    assert.match(guardian, /184 дня/);
+    assert.match(guardian, /Рекорд<\/dt><dd>184 дня/);
+    assert.match(guardian, /Серия<\/dt><dd>7 дней/);
+    assert.doesNotMatch(guardian, /следующего этапа|hoard__levels|К множителю|7\/7/);
+    assert.match(guardian, /hoard__guardian[^>]*data-stage="3"/);
+    assert.match(guardian, /hoard__treasure[^>]*data-level="7"/);
     client.clear();
 });
 
@@ -298,15 +319,14 @@ test("правила закреплены, админ управляет все�
         client.setQueryData(["posts", 9, 1], { count: 2, results: [rules, message] });
         const html = renderToStaticMarkup(h(QueryClientProvider, { client },
             h(MemoryRouter, null, h(Posts, { user: { id: 9, role } }))));
-        assert.equal(html.includes("Страж сокровищ"), role === "STUDENT");
-        if (role === "STUDENT") {
-            assert.match(html, /184 дня/);
-            assert.match(html, /ещё 358 дней/);
-            assert.match(html, /hoard__guardian[^>]*data-stage="3"/);
-            assert.match(html, /hoard__treasure[^>]*data-level="7"/);
-        }
+        assert.doesNotMatch(html, /Страж сокровищ|hoard__guardian/);
         assert.match(html, /Правила лабиринта/);
-        assert.match(html, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*post-rules__art/);
+        assert.doesNotMatch(html, /<img\b|entrance\.png|post-rules__art/);
+        const toggles = [...html.matchAll(/class="post-toggle" aria-expanded="(true|false)" aria-controls="([^"]+)"/g)];
+        assert.deepEqual(toggles.map(match => match[1]), ["false", "true"]);
+        assert.notEqual(toggles[0][2], toggles[1][2]);
+        assert.ok(html.includes('id="' + toggles[0][2] + '" class="post-content" hidden=""'));
+        assert.ok(html.includes('id="' + toggles[1][2] + '" class="post-content">'));
         assert.match(html, /Лечение/);
         assert.match(html, /&lt;b&gt;Привет&lt;\/b&gt;/);
         assert.ok(html.indexOf("Правила лабиринта") < html.indexOf("Объявление"));

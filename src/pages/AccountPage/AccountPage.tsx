@@ -4,10 +4,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "@/components/Controls/Controls.css";
 import type { User } from "@/api/auth";
 import { account, common, mazes } from "@/i18n";
-import crocodile from "@/assets/auth/crocodile.png";
 import entrance from "@/assets/maze/entrance.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import { invitationsQuery } from "../Game/invitationQuery";
+import AccountLogo from "./AccountLogo";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
 import { useRegistrationRequests } from "./useRegistrationRequests";
@@ -113,7 +113,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     return (
         <div className={overlay ? "account account--overlay" : "account"}>
             <header className="account__header">
-                <span className="account-logo"><img src={crocodile} width={87} alt="" draggable={false} /></span>
+                <AccountLogo key={user.id} studentId={user.role === "STUDENT" ? user.id : undefined} onOpen={closeOverlay} />
                 {links.length > 0 && (
                     <SectionDeck
                         links={links}

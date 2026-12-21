@@ -5,17 +5,13 @@ import type { User } from "@/api/auth";
 import { ChangedPostError, deletePost, getPosts, postLimits, publishPost, updatePost, type Draft, type Post } from "@/api/posts";
 import Dialog from "@/components/Controls/Dialog";
 import GameTime from "@/components/Controls/GameTime";
-import Icon, { type IconName } from "@/components/Controls/Icon";
-import TorchArt from "@/components/TorchArt/TorchArt";
-import entrance from "@/assets/maze/entrance.png";
+import Icon from "@/components/Controls/Icon";
 import { common } from "@/i18n";
 import text from "@/i18n/ru/posts.json";
 import { defaultPageSize, pageCount } from "@/pagination";
 import { applyChange, parseRules, type Change, type Page } from "./model";
-import Dragon from "./Dragon";
 import "./Posts.css";
 
-const icons: IconName[] = ["forward", "shield", "heart", "beast", "treasure", "camp"];
 const notice = { publish: text.published, edit: text.saved, delete: text.deleted };
 type Editor = { kind: "publish" } | { kind: "edit"; post: Post };
 type Removal = { kind: "delete"; post: Post };
@@ -37,23 +33,28 @@ function Byline({ post, tools }: { post: Post; tools?: ReactNode }) {
     </div>;
 }
 
-function Rules({ post, student, tools }: { post: Post; student: boolean; tools?: ReactNode }) {
-    const content = parseRules(post.body);
-    return <article className="post post-rules">
-        <header>
-            <TorchArt className="post-rules__art" src={entrance} alt="" />
-            <Byline post={post} tools={tools} />
-            <h2>{post.title}</h2>
-            {content && <p>{content.intro}</p>}
-            {student && <Link to="/game" className="maze-button maze-button--accent">{text.game}<Icon name="forward" /></Link>}
-        </header>
-        <div className="post-rules__content">
-            {content ? content.sections.map(({ heading, content }, index) =>
-                <section key={index}>
-                    <h3><Icon name={icons[index] ?? "student"} />{heading}</h3>
-                    <p>{content}</p>
-                </section>
-            ) : <p>{post.body}</p>}
+function Article({ post, student, tools, preview = false }: {
+    post: Post; student: boolean; tools?: ReactNode; preview?: boolean;
+}) {
+    const [expanded, setExpanded] = useState(preview || !post.is_rules);
+    const bodyId = useId();
+    const rules = post.is_rules && parseRules(post.body);
+    const game = post.is_rules && student &&
+        <Link to="/game" className="maze-button maze-button--accent">{text.game}<Icon name="forward" /></Link>;
+    return <article className={post.is_rules ? "post post-rules" : "post"}>
+        <Byline post={post} tools={game || tools} />
+        <h2>{preview ? post.title :
+            <button type="button" className="post-toggle" aria-expanded={expanded} aria-controls={bodyId}
+                onClick={() => setExpanded(current => !current)}>
+                <span>{post.title}</span><Icon name="chevron" />
+            </button>}
+        </h2>
+        <div id={bodyId} className="post-content" hidden={!expanded}>
+            {rules ? <>
+                <p>{rules.intro}</p>
+                {rules.sections.map(({ heading, content }, index) =>
+                    <section key={index}><h3>{heading}</h3><p>{content}</p></section>)}
+            </> : <p>{post.body}</p>}
         </div>
     </article>;
 }
@@ -105,7 +106,7 @@ function PostEditor({ original, busy, error, close, save }: DialogProps & {
             </div>
             {rules && <details className="post-preview">
                 <summary>{text.preview}</summary>
-                <Rules post={{ ...original, title, body }} student={false} />
+                <Article post={{ ...original, title, body }} student={false} preview />
             </details>}
         </form>
     </Dialog>;
@@ -176,7 +177,6 @@ export default function Posts({ user }: { user: User }) {
     }
 
     return <section className="post-feed" aria-label={text.title}>
-        {user.role === "STUDENT" && page === 1 && <Dragon userId={user.id} />}
         {admin && <div className="post-tools">
             {mutation.isSuccess && <span role="status"><Icon name="check" /> {notice[mutation.data.kind]}</span>}
             <button type="button" className="maze-button maze-button--accent" disabled={busy}
@@ -188,13 +188,8 @@ export default function Posts({ user }: { user: User }) {
                 onClick={() => void query.refetch()}>{common.retry}</button>
         </p>}
         {data && !data.results.length && <p>{text.empty}</p>}
-        {data?.results.map(post => post.is_rules
-            ? <Rules key={post.id} post={post} student={user.role === "STUDENT"} tools={tools(post)} />
-            : <article className="post post-message" key={post.id}>
-                <Byline post={post} tools={tools(post)} />
-                <h2>{post.title}</h2>
-                <p>{post.body}</p>
-            </article>)}
+        {data?.results.map(post =>
+            <Article key={post.id} post={post} student={user.role === "STUDENT"} tools={tools(post)} />)}
         {data && (page > 1 || data.count > defaultPageSize) && <nav aria-label={common.pagination}>
             <button type="button" className="maze-button" disabled={page === 1}
                 onClick={() => openPage(page - 1)}><Icon name="back" />{text.newer}</button>

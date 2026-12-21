@@ -1,41 +1,42 @@
 import { useId } from "react";
 import dragon from "@/assets/maze/dragon.png";
+import hatching from "@/assets/maze/dragon-hatching.png";
 import tent from "@/assets/maze/tent-atlas.png";
 
 type Tile = 0 | 1 | 2 | 3 | 4 | "tent";
 
-// Координаты в атласе. Голова неподвижна, на вдохе поднимается только крыло за ней.
+// Координаты в двух атласах 1254 × 1254. У глаза указаны центр и масштаб.
 const poses = [
-    { box: [165, 34, 300, 380] },
-    { box: [770, 64, 358, 346], eye: [890, 173, 1], nose: [827, 189],
-        wing: "M975 210L1000 94H1120V270L1058 215L992 248Z" },
-    { box: [34, 480, 567, 282], eye: [137, 690, 1.1], nose: [72, 725],
-        wing: "M244 545V490H597V702L470 680L334 624L246 631L280 590Z" },
-    { box: [625, 428, 620, 352], eye: [761, 690, 1.1], nose: [687, 728],
-        wing: "M753 599V438H1238V699L1091 644L1000 568L861 564L782 612Z" },
-    { box: [5, 796, 755, 432], eye: [205, 1107, 1.55], nose: [85, 1164],
-        wing: "M190 957L134 995V810H760V1146L608 1080L474 959L309 930Z" },
+    { href: hatching, box: [165, 34, 300, 380] },
+    { href: hatching, box: [770, 64, 358, 346], eye: [890, 173, 1], nose: [827, 189] },
+    { href: dragon, box: [10, 61, 578, 433], eye: [346, 169, .55], nose: [367, 193] },
+    { href: dragon, box: [606, 0, 640, 501], eye: [959, 135, .65], nose: [990, 170] },
+    { href: dragon, box: [112, 499, 978, 724], eye: [644, 687, .85], nose: [682, 730] },
 ];
 
 function Guardian({ stage, className }: { stage: Exclude<Tile, "tent">; className?: string }) {
     const id = useId();
-    const { box: rect, eye, nose, wing } = poses[stage];
+    const { href, box: rect, eye, nose } = poses[stage];
     const [x, y, width, height] = rect;
     const box = rect.join(" ");
+    const facingRight = stage >= 2;
+    // Небольшой нахлёст между слоями оставляет крылья на земле во время вдоха.
+    const chest = height * (facingRight ? .68 : .43);
     return <svg className={className} aria-hidden="true" viewBox={box} overflow="visible">
         <defs>
-            {wing && <clipPath id={id + "wing"}><path d={wing} /></clipPath>}
+            <clipPath id={id + "base"}>
+                <rect x={x} y={eye ? y + chest : y} width={width} height={eye ? height - chest : height} />
+            </clipPath>
+            {eye && <clipPath id={id + "top"}>
+                <rect x={x} y={y} width={width} height={chest + height * .02} />
+            </clipPath>}
             {eye && <clipPath id={id + "eye"}><ellipse rx="15" ry="7" /></clipPath>}
-            <image id={id} href={dragon} width="1254" height="1254" />
+            <image id={id} href={href} width="1254" height="1254" />
         </defs>
-        <svg x={x} y={y} width={width} height={height} viewBox={box} overflow="hidden">
-            <use href={"#" + id} />
-            {wing && <g className="hoard__wing">
-                <use href={"#" + id} clipPath={`url(#${id}wing)`} />
-            </g>}
-        </svg>
-        {eye && nose && <>
-            <g transform={`translate(${eye[0]} ${eye[1]}) rotate(-21) scale(${eye[2]})`}>
+        <use href={"#" + id} clipPath={`url(#${id}base)`} />
+        {eye && nose && <g className="hoard__wing">
+            <use href={"#" + id} clipPath={`url(#${id}top)`} />
+            <g transform={`translate(${eye[0]} ${eye[1]}) rotate(${facingRight ? 39 : -21}) scale(${eye[2]})`}>
                 <g clipPath={`url(#${id}eye)`}>
                     <ellipse rx="12" ry="5" fill="#ffb521" />
                     <path d="M0 -6Q4 0 0 6Q-4 0 0 -6" fill="#29150a" />
@@ -46,11 +47,11 @@ function Guardian({ stage, className }: { stage: Exclude<Tile, "tent">; classNam
                     </g>
                 </g>
             </g>
-            <g transform={`translate(${nose.join(" ")}) scale(${eye[2]})`}>
+            <g transform={`translate(${nose.join(" ")}) scale(${facingRight ? -eye[2] : eye[2]} ${eye[2]})`}>
                 {[0, 1, 2].map(n => <path key={n} className="hoard__steam"
                     d="M0 0C-17 -16 -58 -5 -40 -39S-31 -77 -58 -82Q-22 -79 -35 -42C-45 -16 -1 -26 0 0Z" />)}
             </g>
-        </>}
+        </g>}
     </svg>;
 }
 
