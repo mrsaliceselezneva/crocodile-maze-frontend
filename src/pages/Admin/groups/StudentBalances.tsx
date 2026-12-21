@@ -9,16 +9,24 @@ import type { Change } from "./requests";
 type Grant = Extract<Change, { action: "grant" }>;
 export type GrantHandler = (command: Grant, done: () => void) => void;
 
-type Props = { groupId: number; student: Student; busy: boolean; grant: GrantHandler; teacher: boolean };
+type Props = { groupId: number; student: Student; busy: boolean; grant: GrantHandler };
 const icons = { steps: <Steps />, coins: <Icon name="coin" />, points: <Icon name="student" /> };
 
-export default function StudentBalances(props: Props) {
+export default function StudentBalances({ teacher, onHistory, ...props }: Props & { teacher: boolean; onHistory: () => void }) {
     return <div className="group-balances" aria-live="polite">
-        {resources.map(resource => props.teacher
+        {resources.map(resource => teacher
             ? <span key={resource} className="group-balance" data-resource={resource} title={text[resource]}>
                 {icons[resource]}{props.student[resource]}
             </span>
             : <ResourceGrant key={resource} resource={resource} {...props} />)}
+        {!teacher && <button className="maze-button maze-button--icon maze-button--quiet" type="button"
+            title={text.history} aria-label={text.history + " · " + props.student.username}
+            aria-haspopup="dialog" disabled={props.busy} onClick={onHistory}>
+            <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 4v6h6M3.3 10a9 9 0 1 1 .6 6M12 7v5l3 2" />
+            </svg>
+        </button>}
     </div>;
 }
 

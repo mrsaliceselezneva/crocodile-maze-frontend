@@ -5,7 +5,7 @@ import { sessionQuery } from "../src/auth/session.ts";
 import {
     batchLimit, courseFor, maxSteps, readGroup, studentResult, toggleChoice,
 } from "../src/pages/Admin/groups/model.ts";
-import { candidates, changeGroup, groupRequest } from "../src/pages/Admin/groups/requests.ts";
+import { candidates, changeGroup, grantHistory, groupRequest } from "../src/pages/Admin/groups/requests.ts";
 
 const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3, coins: 7, points: 2 };
 const map = { id: 7, maze_id: 23, code: "MZ-0023", width: 5, height: 7, path_length: 14,
@@ -105,6 +105,37 @@ for (const resource of ["steps", "coins", "points"]) {
         for (const amount of [-1, 0, 3.5, maxSteps + 1]) assert.throws(() => groupRequest({ ...operation, amount }));
     });
 }
+
+test("журнал одного ученика запрашивается постранично и допускает записи удалённых групп", async t => {
+    const row = {
+        request_id: crypto.randomUUID(), created_at: "2027-01-03T19:58:02Z", administrator: "fox", student_id: 8,
+        group_id: null, group_name: null, resource: "POINTS", amount: 25,
+    };
+    const page = { count: 11, results: [row] };
+    const { client, calls } = api(t, page, { count: 0, results: [] }, ...[
+        { student_id: 7 }, { resource: "COINS" }, { amount: 0 }, { created_at: "bad" }, { group_name: "Лес" },
+    ].map(fields => ({ count: 1, results: [{ ...row, ...fields }] })));
+    const history = resource => grantHistory(client, 1, 12, 8, { page: 2, size: 10, resource }, new AbortController().signal);
+    assert.deepEqual(await history("points"), { count: 11, results: [{ ...row, resource: "points" }] });
+    assert.equal(calls[0].method, "GET");
+    const path = "/api/admin/groups/12/students/8/grants/?page=2&page_size=10";
+    assert.equal(calls[0].url, path + "&resource=POINTS");
+    assert.deepEqual(await history(), { count: 0, results: [] });
+    assert.equal(calls[1].url, path);
+    for (let i = 0; i < 5; i++) await assert.rejects(history("points"));
+});
+
+test("учителя и ученики не запрашивают выдачу и журнал даже при ручном вызове", async t => {
+    const { client, calls } = api(t);
+    for (const role of ["TEACHER", "STUDENT"]) {
+        client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role }, access: "token" });
+        await assert.rejects(grantHistory(client, 1, 12, 8, { page: 1, size: 10 }, new AbortController().signal));
+        await assert.rejects(changeGroup(client, 1, {
+            action: "grant", groupId: 12, studentId: 8, resource: "coins", amount: 2, requestId: crypto.randomUUID(),
+        }));
+    }
+    assert.deepEqual(calls, []);
+});
 
 test("даже победитель ждёт полуночи на той же карте, что и остальные ученики", () => {
     const progress = { student_id: 8, moves: 19, finished_at: "2026-12-20T14:00:00Z" };

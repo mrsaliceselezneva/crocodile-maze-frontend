@@ -37,6 +37,7 @@ test("новые назначения идут первыми до пагина�
     assert.deepEqual(rows.map(([, number, code]) => [Number(number), code]),
         Array.from({ length: defaultPageSize }, (_, i) => [maze_count - i, assignments.at(-1 - i).code]));
     assert.match(html, /<small>MZ-50<\/small>/);
+    assert.match(html, /aria-label="История начислений · owl"/);
     for (const label of ["Начислить шаги · owl · 3", "Начислить золото · owl · 11", "Начислить баллы развития · owl · 4"]) {
         assert.ok(html.includes('aria-label="' + label + '"'));
     }
@@ -81,6 +82,28 @@ test("учитель приглашает и видит балансы без к
     for (const resource of ["steps", "coins", "points"]) {
         assert.ok(html.includes('data-resource="' + resource + '" title="' + groups[resource] + '"'));
     }
-    assert.doesNotMatch(html, /Добавить учеников|Начислить|Назначить учителя/);
+    assert.doesNotMatch(html, /Добавить учеников|Начислить|Назначить учителя|История начислений/);
     assert.match(html, /Добавить лабиринты/);
+});
+
+test("в журнале видны вид и время выдачи, источник и идентификатор операции", async () => {
+    const { default: GroupDialogs } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDialogs.tsx");
+    const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова" };
+    const dialog = { action: "history", groupId: 3, student };
+    const client = new QueryClient();
+    const render = teacher => renderToStaticMarkup(h(QueryClientProvider, { client },
+        h(GroupDialogs, { dialog, userId: 1, teacher })));
+    const key = ["group-grants", 1, 3, student.id, { page: 1, size: defaultPageSize }];
+    client.setQueryData(key, { count: 0, results: [] });
+    assert.match(render(false), /ещё ничего не начисляли/);
+    const row = { request_id: crypto.randomUUID(), amount: 2, resource: "steps", administrator: "fox",
+        created_at: "2027-01-11T20:01:00Z", group_id: 5, group_name: "Вечер" };
+    client.setQueryData(key, { count: 11, results: [row,
+        { ...row, request_id: crypto.randomUUID(), resource: "coins", group_id: null, group_name: null },
+        { ...row, request_id: crypto.randomUUID(), resource: "points" }] });
+    const html = render(false);
+    for (const hint of ["Шаги +2", "Золото +2", "Баллы развития +2", "@fox", "12.01.2027, 00:01",
+        "Группа удалена", "Вечер", "1 / 2", row.request_id]) assert.ok(html.includes(hint), hint);
+    assert.equal(render(true), "");
+    client.clear();
 });

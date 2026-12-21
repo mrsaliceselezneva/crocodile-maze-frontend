@@ -8,6 +8,45 @@ import {
     type Candidate, type Filter, type Group, type PickKind, type Resource,
 } from "./model.ts";
 
+type GrantEntry = {
+    request_id: string;
+    student_id: number;
+    administrator: string;
+    group_id: number | null;
+    group_name: string | null;
+    created_at: string;
+    resource: Uppercase<Resource>;
+    amount: number;
+};
+
+export type HistoryFilter = { page: number; size: number; resource?: Resource };
+
+export async function grantHistory(
+    client: QueryClient, userId: number, groupId: number, studentId: number, filter: HistoryFilter, signal: AbortSignal,
+) {
+    const query = new URLSearchParams({ page: String(filter.page), page_size: String(filter.size) });
+    if (filter.resource) query.set("resource", filter.resource.toUpperCase());
+    const path = "groups/" + groupId + "/students/" + studentId + "/grants";
+    const page = await adminRequest<AdminPage<GrantEntry>>(client, userId, path, { query, signal });
+    if (!Array.isArray(page.results) || !Number.isSafeInteger(page.count) || page.count < page.results.length
+        || page.results.length > filter.size) throw new Error(text.invalid);
+    const ids = new Set<string>();
+    const results = page.results.map(row => {
+        const resource = resources.find(key => key.toUpperCase() === row?.resource);
+        if (!resource || (filter.resource && filter.resource !== resource) || row.student_id !== studentId
+            || typeof row.request_id !== "string" || !row.request_id || ids.has(row.request_id)
+            || !Number.isSafeInteger(row.amount) || row.amount < 1 || row.amount > maxSteps
+            || typeof row.created_at !== "string" || !Number.isFinite(Date.parse(row.created_at))
+            || typeof row.administrator !== "string" || !row.administrator.trim()
+            || (row.group_id === null ? row.group_name !== null
+                : !Number.isSafeInteger(row.group_id) || row.group_id < 1
+                    || typeof row.group_name !== "string" || !row.group_name.trim())) throw new Error(text.invalid);
+        ids.add(row.request_id);
+        return { ...row, resource };
+    });
+    return { count: page.count, results };
+}
+
 export async function candidates(
     client: QueryClient, userId: number, kind: PickKind | "teachers", filter: Filter, signal: AbortSignal, mine = false,
 ): Promise<AdminPage<Candidate>> {

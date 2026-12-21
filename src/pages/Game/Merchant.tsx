@@ -20,11 +20,7 @@ function MarketCard({ item, userId, assignment, coins, busy, act }: CardProps) {
     const key = ["offer-image", userId, assignment, item.id];
     const image = useItemPicture(key, item.has_image, signal =>
         gameApi(client, userId).offerImage(assignment, item.id, signal));
-    const card = displayItem({
-        ...item, image: item.has_image ? image.url : null,
-        description: item.category === "CONSUMABLE" ? text.potionSpace[item.size] :
-            item.category === "SPELL" ? [text.spellSpace[item.size], item.description].filter(Boolean).join("\n") : item.description,
-    });
+    const card = displayItem({ ...item, image: item.has_image ? image.url : null });
     const sold = !item.remaining;
     const affordable = item.price <= coins;
     const label = sold ? text.soldOut : affordable ? text.buy : text.poor;

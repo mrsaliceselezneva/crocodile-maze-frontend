@@ -43,11 +43,14 @@ test("без снаряжения в каталоге продаётся тол�
         const html = render(t, MarketGrid, { shop, coins: item.price });
         assert.equal(html.match(/<article/g)?.length, 1);
         assert.ok(html.includes('viewBox="' + art + '"'));
-        assert.ok(html.includes(space + " · 1 действие"));
+        assert.doesNotMatch(html.replace(/<[^>]*>/g, ""), new RegExp(space + "| · 1 действие"));
+        assert.match(html, /item-card__size/);
+        assert.match(html, /item-card__action/);
+        assert.match(html, /<p>Настой трав\.<\/p>/);
         assert.ok(html.includes("Купить · " + item.name + " · " + item.price));
         assert.ok(html.includes("+" + item.effects[0].value + "</b>"));
         assert.match(html, /В наличии · 2/);
-        assert.doesNotMatch(html, /Настой трав|disabled/);
+        assert.doesNotMatch(html, /disabled/);
         assert.match(render(t, MarketGrid, { shop, coins: item.price - 1 }), /disabled/);
     }
 });
@@ -60,7 +63,8 @@ test("витрина с синим зельем и большим свитком
     const html = render(t, MarketGrid, { shop: { buy: [small, mana, scroll] }, coins: 15 });
     assert.match(html, /#3685dc/);
     assert.match(html, /Мана <b>\+5/);
-    assert.match(html, /2 соседние страницы книги/);
+    assert.doesNotMatch(html.replace(/<[^>]*>/g, ""), /2 соседние страницы книги|Без затрат действий| · 1 действие/);
+    assert.match(html, /aria-label="Две соседние страницы книги/);
     assert.match(html, /Гром · Мана −4/);
     assert.match(html, /Купить · Вспышка · 12 · Монеты · Позиция №6/);
     const potion = { name: mana.name, id: 67, resource: "mana", speed: 1, slot: "bag_1", value: 5 };
@@ -98,8 +102,8 @@ test("оба размера зелий видны при 9/10, в бою и вн
     assert.match(combat, /Карманы и рюкзак/);
     for (const html of [combat, render(t, Player, { hero, battle: null }, inventory)]) {
         assert.equal(html.match(/<button\b(?![^>]*disabled)[^>]*data-action="USE"/g)?.length, 2);
-        assert.match(html, /Из кармана · 1 действие/);
-        assert.match(html, /Из рюкзака · 1 действие/);
+        assert.match(html, /Из кармана/);
+        assert.match(html, /Из рюкзака/);
         assert.match(html, /\+2 здоровья/);
         assert.match(html, /\+5 здоровья/);
     }

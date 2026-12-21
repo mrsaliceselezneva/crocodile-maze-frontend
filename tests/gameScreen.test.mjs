@@ -114,8 +114,8 @@ test("экран ученика различает проход, сундук, �
     assert.doesNotMatch(combat, /passage__overlay/);
     for (const html of [wounded, combat]) {
         assert.match(html, /Зелье ×2/);
-        assert.match(html, /Из кармана · 1 действие/);
-        assert.match(html, /Из рюкзака · 1 действие/);
+        assert.match(html, /Из кармана/);
+        assert.match(html, /Из рюкзака/);
         assert.equal(html.match(/<button\b(?![^>]*disabled)[^>]*data-action="USE"/g)?.length, 2);
     }
     assert.doesNotMatch(combat, /Мимик|<details|Действия и награды|Посмотреть рюкзак|17 \/ 20/);
@@ -174,7 +174,7 @@ test("экран ученика различает проход, сундук, �
     const full = render({ ...battle, hero: { ...hero, health: 5, potions: [{ ...potion, speed: 2, slot: "bag_2" }],
         weapons: [...hero.weapons, { ...potion, name: "Лук", speed: 2 }] } });
     assert.match(full, /<button\b(?![^>]*disabled)[^>]*data-action="USE"/);
-    assert.match(full, /Из рюкзака · 1 действие/);
+    assert.match(full, /Из рюкзака/);
     assert.match(render(battle), /data-action="USE" disabled/);
     assert.match(full, /data-action="ATTACK" disabled/);
     assert.match(full, /Осталось одно действие/);
