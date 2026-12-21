@@ -1,6 +1,7 @@
 import {
-    behaviorFields, behaviorOf, canRoam, type Attack, type GameMonster,
+    behaviorFields, behaviorOf, canRoam, defaultAttackStats, type Attack, type GameMonster,
 } from "../../../components/MonsterCard/monster.ts";
+import { statKeys, validAllowedStats } from "../../../components/combatStats.ts";
 import { items, monsters as text } from "../../../i18n/index.ts";
 
 export type Monster = GameMonster & {
@@ -23,10 +24,12 @@ export type Filters = {
     descending: boolean;
 };
 
+const baseStats = { strength: 1, dexterity: 1, intellect: 1 };
+
 export function newAction(attacks: Attack[]): Attack {
     const effects = Object.keys(text.effects) as Attack["effect"][];
     const effect = effects.find(code => !attacks.some(action => action.effect === code)) ?? "DAMAGE";
-    return { effect, description: "", value: 1, speed: 1 };
+    return { effect, description: "", value: 1, speed: 1, allowed_stats: defaultAttackStats(effect) };
 }
 
 export function listParams(filter: Filters) {
@@ -45,7 +48,7 @@ export function listParams(filter: Filters) {
 export function initialDraft(editor: Editor): GameMonster {
     if (editor.mode === "create") {
         return {
-            name: "", description: "", ...behaviorFields("MOBILE"), health: 6, defense: 0, coins: 12,
+            name: "", description: "", ...behaviorFields("MOBILE"), ...baseStats, health: 6, defense: 0, coins: 12,
             attacks: [{ ...newAction([]), value: 3 }],
             drop_item_id: null, drop_item_name: null, drop_item_available: false, drop_chance: 50,
         };
@@ -65,12 +68,17 @@ export function initialDraft(editor: Editor): GameMonster {
 
 export function normalizeDraft(values: GameMonster): Draft {
     const { name, description, kind, health, defense, coins, attacks, drop_item_id, drop_chance } = values;
+    const { strength, dexterity, intellect } = { ...baseStats, ...values };
     return {
         name: name.trim(), description: description.trim(), ...behaviorFields(behaviorOf(values), values.radius),
-        health, defense, coins,
-        attacks: attacks.map(action => ({
-            description: action.description.trim(), effect: action.effect, value: action.value, speed: action.speed,
-        })),
+        health, defense, coins, strength, dexterity, intellect,
+        attacks: attacks.map(({ description, effect, value, speed, allowed_stats }) => {
+            const defaults = defaultAttackStats(effect);
+            return {
+                description: description.trim(), effect, value, speed,
+                allowed_stats: defaults.length && allowed_stats !== undefined ? [...allowed_stats] : defaults,
+            };
+        }),
         drop_item_id: kind === "MIMIC" ? drop_item_id : null,
         drop_chance: kind === "MIMIC" ? drop_chance : 0,
     };
@@ -94,11 +102,17 @@ export function validateDraft(draft: Draft) {
     if (!validStat(draft.health)) errors.health = items.statRange;
     if (!validStat(draft.defense, 0)) errors.defense = text.defenseHint;
     if (!validStat(draft.coins)) errors.coins = items.statRange;
-    if (!draft.attacks.some(action => ["DAMAGE", "COLD_DAMAGE", "POISON", "FIRE"].includes(action.effect))) errors.attacks = text.missingAttack;
-    draft.attacks.forEach(({ description, value, speed, effect }, index) => {
+    for (const stat of statKeys) {
+        if (!validStat(draft[stat], 1, 6)) errors[stat] = text.statRange;
+    }
+    if (!draft.attacks.some(action => defaultAttackStats(action.effect).length)) errors.attacks = text.missingAttack;
+    draft.attacks.forEach(({ description, value, speed, effect, allowed_stats }, index) => {
         const key = `attacks_${index}_`;
         if (description.length > 150) errors[key + "description"] = items.maxName;
         if (!Object.keys(text.effects).includes(effect)) errors[key + "effect"] = items.required;
+        if (!validAllowedStats(allowed_stats, defaultAttackStats(effect).length > 0)) {
+            errors[key + "allowed_stats"] = items.allowedStatsError;
+        }
         if (!validStat(value)) errors[key + "value"] = items.statRange;
         if (speed !== 1 && speed !== 2) errors[key + "speed"] = text.speedHint;
     });
@@ -118,9 +132,14 @@ export function readMonster(row: Monster): Monster {
         || (row.kind === "MIMIC" ? typeof row.drop_item_name !== "string" || !row.drop_item_name.trim()
             : row.drop_item_id !== null || row.drop_item_name !== null || row.drop_chance !== 0)
         || !Array.isArray(row.attacks) || row.attacks.some(action =>
-            !action || typeof action.description !== "string")
-        || Object.keys(validateDraft(row)).length) {
+            !action || typeof action.description !== "string")) {
         throw new Error(text.invalidResponse);
     }
-    return row;
+    const monster = {
+        ...baseStats, ...row,
+        attacks: row.attacks.map(action => action.allowed_stats === undefined
+            ? { ...action, allowed_stats: defaultAttackStats(action.effect) } : action),
+    };
+    if (Object.keys(validateDraft(monster)).length) throw new Error(text.invalidResponse);
+    return monster;
 }

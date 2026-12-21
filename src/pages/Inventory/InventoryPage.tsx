@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import ItemArtwork from "@/components/ItemCard/ItemArtwork";
 import { actionHint, itemAction, sizeHint } from "@/components/ItemCard/item";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
@@ -58,6 +58,7 @@ function Piece({ entry, label, userId, ...controls }: PieceProps) {
 }
 
 export default function InventoryPage({ userId }: { userId: number }) {
+    const assignment = useLocation().state?.assignment;
     const { selected, inspect, move, discard, entries, inBattle, query, error, busy, announcement } = useInventory(userId);
     const [drag, setDrag] = useState<Entry>();
     const [over, setOver] = useState<Slot>();
@@ -142,7 +143,9 @@ export default function InventoryPage({ userId }: { userId: number }) {
             {query.data && <>
                 {inBattle && <div className="inventory__battle" role="status">
                     <p>{text.battleRule}</p>
-                    <Link className="maze-button" to="/game">{text.toGame}</Link>
+                    {Number.isSafeInteger(assignment) && assignment > 0
+                        ? <Link className="maze-button" to={"/game?run=" + assignment}>{text.backToBattle}</Link>
+                        : <Link className="maze-button" to="/game">{text.toGame}</Link>}
                 </div>}
                 <Section title={text.hands} note={<small className="inventory__hint">
                     {!entries.length ? text.emptyBag : inBattle ? text.viewHint : text.hint}

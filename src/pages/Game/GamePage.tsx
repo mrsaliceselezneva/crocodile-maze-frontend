@@ -10,6 +10,7 @@ import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
 import { byGroup, nextMaze, type Assignment, type Queue } from "./model";
 import { Enemy, Journal, Player } from "./Adventure";
+import DiceThrow from "./DiceThrow";
 import Merchant from "./Merchant";
 import useRun from "./useRun";
 import Passage from "./Passage";
@@ -47,8 +48,10 @@ function Groups({ queue, open }: { queue: Queue; open: Open }) {
                         <span className="game-note">{maze.moves > 0 && <>{text.moves} · {maze.moves}</>}</span>
                         {maze.locked ? <span className="game-note">{text.locked}</span> :
                             <button type="button" className={active ? "maze-button maze-button--accent" : "maze-button"}
+                                aria-label={active && maze.moves ? text.continue : undefined}
                                 onClick={() => open(maze.id)}>
-                                {done ? text.done : maze.closed ? text.closed : maze.moves ? text.continue : text.start}
+                                {done ? text.done : maze.closed ? text.closed : maze.moves
+                                    ? <span className="game-resume">{text.continue}</span> : text.start}
                                 <Icon name={active ? "forward" : "eye"} />
                             </button>}
                     </li>;
@@ -70,18 +73,20 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
     if (!run) return <p role="status">{common.loading}</p>;
     const controls = { act: play, busy };
-    if (run.hero.loot) return <Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
-        userId={userId} error={error} {...controls} />;
+    const dice = run.rolls?.length ? <DiceThrow key={run.revision} rolls={run.rolls} /> : null;
+    if (run.hero.loot) return <>{dice}<Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
+        userId={userId} error={error} {...controls} /></>;
     const ended = !!run.finished_at || run.closed;
     if (run.camp_pending && !ended && !run.encounter && run.cell === "CAMP") {
         return <Camp run={run} error={error} {...controls} />;
     }
     const next = nextMaze(run, queue.results);
     const fighting = !!run.encounter && !ended;
-    const player = !ended && <Player hero={run.hero} battle={run.battle} {...controls} />;
+    const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} assignment={id} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
 
     return <div className="game-play" data-battle={fighting}>
+        {dice}
         {warning && <Dialog title={text.busyTitle} onClose={dismiss} footer={<>
             <button type="button" className="maze-button" onClick={dismiss}>{text.stay}</button>
             <button type="button" className="maze-button maze-button--accent"
@@ -94,6 +99,9 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
             {fighting && run.encounter && run.battle ? <>
                 <Enemy enemy={run.encounter} battle={run.battle} userId={userId} assignment={id} position={run.position} />
                 {player}
+                {run.log.length > 0 && <div className="battle-log" role="status">
+                    {run.log.map((entry, index) => <p key={index}>{entry}</p>)}
+                </div>}
             </> : <>
                 {!ended && run.can_open && <button className="maze-button maze-button--accent game-interact"
                     type="button" disabled={busy} onClick={() => play({ action: "OPEN" })}>
@@ -106,8 +114,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {journal}
             </>}
         </div>
-        {(ended || run.winner || (fighting && run.log.length > 0)) && <aside>
-            {fighting && journal}
+        {(ended || run.winner) && <aside>
             {ended && <section className="game-panel game-result" role="status">
                 <h2><Icon name="finish" /> {run.finished_at ? text.completed : text.late}</h2>
                 <Result maze={run} />

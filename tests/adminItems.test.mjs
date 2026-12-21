@@ -12,6 +12,50 @@ const item = {
     effects: [{ code: "cold_damage", value: 2.5 }, { code: "speed", value: -1 }],
 };
 
+test("оружие сохраняет несколько разрешённых характеристик в заданном порядке", () => {
+    assert.deepEqual(item.allowed_stats, ["strength"]);
+    const weapon = readItem({ ...item, allowed_stats: ["intellect", "strength"] });
+    for (const mode of ["copy", "edit"]) {
+        const editor = { mode, item: weapon };
+        const values = initialDraft(editor);
+        assert.deepEqual(values.allowed_stats, ["intellect", "strength"]);
+        values.allowed_stats.push("dexterity");
+        const draft = normalizeDraft(values);
+        assert.deepEqual(validateDraft(draft), {});
+        const { method, body } = templateRequest(editor, draft);
+        assert.equal(method, mode === "copy" ? "POST" : "PATCH");
+        assert.deepEqual(body.allowed_stats, ["intellect", "strength", "dexterity"]);
+        assert.deepEqual(weapon.allowed_stats, ["intellect", "strength"]);
+    }
+    for (const allowed_stats of [[], ["intellect", "intellect"], ["speed"], ["Strength"], null, "dexterity"]) {
+        assert.ok(validateDraft({ ...item, allowed_stats }).allowed_stats);
+        assert.throws(() => readItem({ ...item, allowed_stats }));
+    }
+    for (const category of ["ARMOR", "SHIELD", "CONSUMABLE"]) {
+        assert.deepEqual(categoryDefaults(category).allowed_stats, []);
+        const other = normalizeDraft({ ...weapon, category, defense: 1 });
+        assert.deepEqual(other.allowed_stats, []);
+        assert.deepEqual(validateDraft(other), {});
+        assert.throws(() => readItem({ ...item, ...other, allowed_stats: ["dexterity"] }));
+    }
+});
+
+test("оружие без характеристик использует прежние правила для начальных предметов", () => {
+    for (const [name, illustration, expected] of [
+        ["Обычный меч", null, ["strength"]],
+        ["ЛУК охотника", null, ["dexterity"]],
+        ["Посох", "dagger", ["strength", "dexterity"]],
+        ["Резной посох", null, ["intellect"]],
+        ["Луковица", null, ["strength"]],
+        ["Silver bow", null, ["dexterity"]],
+    ]) {
+        const previous = { ...item, name, illustration, allowed_stats: undefined };
+        assert.deepEqual(readItem(previous).allowed_stats, expected);
+        assert.deepEqual(initialDraft({ mode: "copy", item: previous }).allowed_stats, expected);
+        assert.deepEqual(readItem({ ...previous, allowed_stats: ["strength"] }).allowed_stats, ["strength"]);
+    }
+});
+
 test("зелье всегда быстрое, у остальных категорий можно выбрать тип действия", () => {
     const draft = initialDraft({ mode: "edit", item });
     assert.deepEqual(Object.keys(items.categories), ["WEAPON", "SHIELD", "ARMOR", "CONSUMABLE"]);
@@ -34,7 +78,7 @@ test("зелье всегда быстрое, у остальных катего
 test("старые зелья нормализуются в каталоге, редакторе и при копировании", () => {
     assert.equal(categoryDefaults("CONSUMABLE").action_type, "QUICK");
     for (const size of ["SMALL", "LARGE"]) {
-        const old = { ...item, category: "CONSUMABLE", damage: null, action_type: "FULL", size };
+        const old = { ...item, category: "CONSUMABLE", damage: null, action_type: "FULL", size, allowed_stats: undefined };
         assert.equal(readItem(old).action_type, "QUICK");
         for (const mode of ["edit", "copy"]) {
             const editor = { mode, item: old };
@@ -111,7 +155,7 @@ test("эффекты хранятся по одному разу, локализ
 
 test("предметы из старых категорий видны, для сохранения нужно выбрать новую категорию", () => {
     for (const category of ["KEY", "OTHER"]) {
-        const old = readItem({ ...item, category, damage: null, equipment_slot: "" });
+        const old = readItem({ ...item, category, damage: null, equipment_slot: "", allowed_stats: undefined });
         assert.equal(old.category, "");
         assert.ok(validateDraft(initialDraft({ mode: "edit", item: old })).category);
     }

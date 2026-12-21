@@ -45,7 +45,8 @@ test("экран ученика различает проход, сундук, �
     const battle = {
         encounter: { health: 20, kind: "MIMIC", name: "Клык", coins: 7, intelligence: "STATIC", radius: 0, has_image: true,
             attacks: [{ effect: "DAMAGE", value: 2, speed: 1 }] },
-        battle: { health: 17, defense: 1, round: 3, remaining: 1, attack_index: 0, chances: [100], learned: false },
+        battle: { health: 17, defense: 1, round: 3, remaining: 1, attack_index: 0, chances: [100], learned: false,
+            dodge_chance: 60, flee_chance: 35, dodging: false },
     };
     function render(state, queue = {}, url = "/game?run=1") {
         const run = {
@@ -63,6 +64,7 @@ test("экран ученика различает проход, сундук, �
     }
     const empty = render({}, { results: [] }, "/game");
     assert.match(empty, /Пока нет лабиринтов/);
+    assert.match(render({}, {}, "/game"), /aria-label="Продолжить"[^>]*><span class="game-resume">Продолжить<\/span>/);
     assert.match(empty, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*maze-deck__art/);
     for (const [directions, hasTorch] of [
         [["LEFT"], true], [["RIGHT"], true], [["UP"], true],
@@ -107,6 +109,19 @@ test("экран ученика различает проход, сундук, �
     assert.doesNotMatch(combat, /Удар рукой/);
     assert.match(combat, /Кинжал/);
     assert.match(combat, /data-action="SWAP"/);
+    const options = render({ ...battle, hero: { ...hero, swaps: [...hero.swaps, {
+        ...hero.swaps[0], hand_id: 8, outgoing: "Щит",
+    }] } });
+    assert.equal(options.match(/data-action="SWAP"/g).length, 1);
+    assert.match(options, /Какой предмет заменить/);
+    assert.deepEqual([...combat.matchAll(/data-fan="(\w+)"/g)].map(match => match[1]), ["pockets", "hands", "actions"]);
+    assert.match(combat, /data-fan="pockets".*data-action="USE".*data-action="SWAP".*data-fan="hands".*data-action="ATTACK"/);
+    assert.match(combat, /data-action="DODGE"(?! disabled).*Шанс 60%/);
+    assert.match(combat, /data-action="FLEE" disabled.*Шанс 35%/);
+    const ready = render({ ...battle, battle: { ...battle.battle, dodging: true } });
+    assert.match(ready, /data-action="DODGE" disabled.*Уклонение готово/);
+    const fresh = render({ ...battle, battle: { ...battle.battle, remaining: 2, flee_chance: 39 } });
+    assert.match(fresh, /data-action="FLEE"(?! disabled).*Шанс 39%/);
     assert.match(combat, /data-action="GUARD"/);
     assert.match(combat, /Завершить ход/);
     assert.match(combat, /Раунд 3 · Твой ход/);

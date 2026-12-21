@@ -22,6 +22,15 @@
 .monster-card__stats span:first-child svg { color: #ff9988; }
 .monster-card__stats span:nth-child(2) svg { color: #aacbe0; }
 .monster-card__stats span:last-child svg { color: #f0c470; }
+.monster-card__attributes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin-top: 6px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+.monster-card__attributes span { white-space: nowrap; }
 .monster-card .item-card__content li {
     display: flex;
     flex-wrap: wrap;

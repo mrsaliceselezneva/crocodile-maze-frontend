@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import { statNames } from "@/components/combatStats";
 import { items as text } from "@/i18n";
 import ItemArtwork from "./ItemArtwork";
 import ItemMarks from "./ItemMarks";
-import { hasDefense, type GameItem } from "./item";
+import { hasDefense, weaponStats, type GameItem } from "./item";
 import "./ItemCard.css";
 
 function translated(labels: Record<string, string>, code: string, fallback: string) {
@@ -14,6 +15,7 @@ type Props = { item: GameItem; badge?: ReactNode; footer?: ReactNode };
 export default function ItemCard({ item, badge, footer }: Props) {
     const { category, rarity, damage, defense } = item;
     const stat = category === "WEAPON" ? damage : defense;
+    const attack = weaponStats(item);
     const effects = item.effects.filter(effect => effect.code && Number.isFinite(effect.value));
     return (
         <article className="item-card" data-rarity={rarity}>
@@ -35,6 +37,9 @@ export default function ItemCard({ item, badge, footer }: Props) {
                         <dd>{Number.isFinite(stat) ? stat : "—"}</dd>
                     </dl>
                 )}
+                {attack.length > 0 && <p title={text.allowedStatsHint}>
+                    {text.fields.allowed_stats} · <b>{statNames(attack)}</b>
+                </p>}
                 {effects.length > 0 && (
                     <ul>
                         {effects.map(({ code, value }) => (

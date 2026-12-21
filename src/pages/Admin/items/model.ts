@@ -1,4 +1,7 @@
-import { codePattern, displayItem, hasDefense, itemAction, validStat, validateItemFields } from "../../../components/ItemCard/item.ts";
+import { validAllowedStats, type Stat } from "../../../components/combatStats.ts";
+import {
+    codePattern, displayItem, hasDefense, itemAction, validStat, validateItemFields, weaponStats,
+} from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
@@ -36,11 +39,13 @@ export function readItem(item: Item): Item {
         || !Object.keys(text.rarities).includes(result.rarity)) {
         throw new Error(text.invalidResponse);
     }
-    return result;
+    return { ...result, allowed_stats: weaponStats(result) };
 }
 
 export function categoryDefaults(category: GameItem["category"]) {
+    const allowed_stats: Stat[] = category === "WEAPON" ? ["strength"] : [];
     return {
+        allowed_stats,
         damage: category === "WEAPON" ? 1 : null,
         defense: hasDefense(category) ? 1 : null,
         ...(category === "SHIELD" && { size: "SMALL" as const }),
@@ -60,6 +65,7 @@ export function initialDraft(editor: Editor): Draft {
     return {
         name: editor.mode === "copy" ? (text.copyName + name).slice(0, 150) : name,
         description, category, rarity, size, action_type: itemAction(editor.item), damage, defense,
+        allowed_stats: weaponStats(editor.item),
         effects: effects.map(effect => ({ ...effect })),
     };
 }
@@ -74,6 +80,7 @@ export function normalizeDraft(values: Draft): Draft {
         size: values.size,
         action_type: itemAction(values),
         damage: category === "WEAPON" ? values.damage : null,
+        allowed_stats: weaponStats(values),
         defense: hasDefense(category) ? values.defense : null,
         effects: values.effects.map(({ code, value }) => ({ code, value })),
     };
@@ -87,6 +94,7 @@ export function validateDraft(draft: Draft) {
     if (!Object.keys(text.sizes).includes(draft.size)) errors.size = text.required;
     if (!Object.keys(text.actionTypes).includes(draft.action_type)) errors.action_type = text.required;
     if (draft.category === "WEAPON" && !validStat(draft.damage)) errors.damage = text.statRange;
+    if (!validAllowedStats(draft.allowed_stats, draft.category === "WEAPON")) errors.allowed_stats = text.allowedStatsError;
     if (hasDefense(draft.category) && !validStat(draft.defense)) errors.defense = text.statRange;
     const seen = new Set<string>();
     draft.effects.forEach(({ code, value }, i) => {

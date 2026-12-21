@@ -1,13 +1,15 @@
 import type { monsters } from "../../i18n/index.ts";
+import type { CombatStats, Stat } from "../combatStats.ts";
 
 export type Attack = {
     description: string;
     effect: keyof typeof monsters.effects;
+    allowed_stats: Stat[];
     value: number;
     speed: 1 | 2;
 };
 
-export type GameMonster = {
+export type GameMonster = CombatStats & {
     name: string;
     description: string;
     kind: keyof typeof monsters.kinds;
@@ -27,6 +29,16 @@ export type Behavior = GameMonster["intelligence"] | "MIMIC";
 
 export const intelligenceLevels = { STATIC: 0, MOBILE: 1, SMART: 2 } as const;
 export const defaultRadius = 3;
+
+export function defaultAttackStats(effect: Attack["effect"]): Stat[] {
+    switch (effect) {
+        case "DAMAGE": return ["strength"];
+        case "POISON": return ["dexterity"];
+        case "FIRE":
+        case "COLD_DAMAGE": return ["intellect"];
+        default: return [];
+    }
+}
 
 export function behaviorOf(monster: Pick<GameMonster, "kind" | "intelligence">): Behavior {
     return monster.kind === "MIMIC" ? "MIMIC" : monster.intelligence;

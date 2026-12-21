@@ -1,7 +1,9 @@
 import type { mazes } from "../../i18n/index.ts";
+import text from "../../i18n/ru/game.json" with { type: "json" };
 import type { GameMonster } from "../../components/MonsterCard/monster.ts";
 import type { GameItem } from "../../components/ItemCard/item.ts";
-import type { Cell, Slot } from "../Inventory/slots.ts";
+import type { CombatStats, Stat } from "../../components/combatStats.ts";
+import { damageLabel, type Cell, type Slot } from "../Inventory/slots.ts";
 
 // По часовой стрелке. Каждый поворот сдвигает направление на четверть круга.
 export const directions = ["UP", "RIGHT", "DOWN", "LEFT"] as const;
@@ -33,16 +35,24 @@ export type Assignment = {
 export type Encounter = Pick<GameMonster,
     "name" | "kind" | "intelligence" | "radius" | "health" | "defense" | "coins" | "attacks"
     | "drop_item_name" | "drop_item_available"
-> & {
+> & CombatStats & {
     drop_chance: number | null;
     has_image: boolean;
 };
 
-export type Option = { id: number; name: string; description: string; value: number; speed: 1 | 2 };
+export type Option = {
+    id: number; name: string; description: string; value: number; speed: 1 | 2;
+    stat?: Stat; bonus?: number;
+};
+export type Upgrade = Stat | "max_health";
+export type StudentStats = CombatStats & { max_health: number; points: number; in_battle: boolean; revision: number };
+export type Roll = {
+    side: "HERO" | "MONSTER"; face: number; stat: Stat; bonus: number; target: number; damage: number; dodged: boolean;
+};
 // До появления slot все доступные зелья лежали в карманах.
 export type Potion = Option & { slot?: Cell | "pocket_1" | "pocket_2" };
 export type PotionGroup = Potion & { count: number; source: "bag" | "pocket" };
-export type Hero = {
+export type Hero = CombatStats & {
     health: number;
     max_health: number;
     defense: number;
@@ -54,6 +64,9 @@ export type Hero = {
     loot: Loot | null;
 };
 export type Battle = {
+    dodge_chance: number;
+    flee_chance: number;
+    dodging: boolean;
     health: number;
     defense: number;
     round: number;
@@ -75,11 +88,13 @@ export function refreshInterval(shop?: Shop | null, now = Date.now()) {
     return untilReset > 0 ? Math.min(5_000, untilReset + 100) : 5_000;
 }
 
-export type Action = { action: "OPEN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
-    | { action: "ATTACK" | "GUARD" | "USE" | "BUY"; item_id: number }
-    | { action: "LEAVE"; item_id: number }
-    | { action: "TAKE"; item_id: number; discard_ids: number[] }
+export type CardAction = { action: "DODGE" | "FLEE" }
+    | { action: "ATTACK" | "GUARD" | "USE"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
+export type Action = CardAction | { action: "OPEN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
+    | { action: "BUY"; item_id: number }
+    | { action: "LEAVE"; item_id: number }
+    | { action: "TAKE"; item_id: number; discard_ids: number[] };
 export type Command = { direction: Direction; confirmed?: boolean } | Action;
 
 export type Run = Assignment & {
@@ -100,6 +115,7 @@ export type Run = Assignment & {
     shop: Shop | null;
     event: string | null;
     log: string[];
+    rolls: Roll[];
 };
 
 export type Queue = { loot_assignment_id?: number; camp_assignment_id?: number; steps: number; results: Assignment[] };
@@ -115,6 +131,12 @@ export function groupPotions(potions: Potion[]) {
         else groups.push({ ...potion, speed: 1, source, count: 1 });
     }
     return groups;
+}
+
+export function effectText(value: number, effect: string) {
+    if (effect === "HEAL") return text.heal.replace("{value}", String(value));
+    if (effect === "DEFENSE") return text.block.replace("{value}", String(value));
+    return damageLabel(value);
 }
 
 // Баланс шагов ограничивает только перемещение. Состав действий определяет сервер.
@@ -143,6 +165,8 @@ export function canPlay(run: Run, command: Command): boolean {
         return !!run.battle && options.some(w => w.id === command.item_id && w.speed <= remaining);
     }
     if (command.action === "END_TURN") return !!run.battle && remaining === 1;
+    if (command.action === "DODGE") return !!run.battle && !run.battle.dodging;
+    if (command.action === "FLEE") return !!run.battle && remaining === 2;
     if (command.action === "SWAP") return !!run.battle && run.hero.swaps.some(
         item => item.item_id === command.item_id && item.hand_id === command.hand_id);
     if (run.encounter) return false;

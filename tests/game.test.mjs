@@ -142,6 +142,19 @@ test("сундук можно пропустить или открыть, в б�
     assert.equal(canPlay(opened, { direction: "UP" }), false);
 });
 
+test("манёвры возможны только в бою, побег требует полного хода, дважды уклоняться нельзя", () => {
+    const dodge = { action: "DODGE" }, flee = { action: "FLEE" };
+    for (const command of [dodge, flee]) {
+        assert.equal(canPlay(chest, command), false);
+        assert.equal(canPlay({ ...opened, closed: true }, command), false);
+        assert.equal(canPlay({ ...opened, steps: 0 }, command), true);
+    }
+    const quick = { ...opened, battle: { remaining: 1 } };
+    assert.equal(canPlay(quick, flee), false);
+    assert.equal(canPlay(quick, dodge), true);
+    assert.equal(canPlay({ ...opened, battle: { remaining: 1, dodging: true } }, dodge), false);
+});
+
 test("добычу можно забрать или оставить только сразу после победы", () => {
     for (const command of [take, leave, { ...take, discard_ids: [] }]) {
         assert.equal(canPlay(reward, command), true);
@@ -224,7 +237,8 @@ test("на закрытой, пройденной и заблокированн�
 test("команды сохраняют нулевой ID, не отправляют цены и награды, не повторяются после 409", async t => {
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
-    const commands = [open, hit, potion, buy, take, leave, swap, guard, end, saveCamp, skipCamp];
+    const commands = [open, hit, potion, buy, take, leave, swap, guard, end, saveCamp, skipCamp,
+        { action: "DODGE" }, { action: "FLEE" }];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "/api/game/12/action/");

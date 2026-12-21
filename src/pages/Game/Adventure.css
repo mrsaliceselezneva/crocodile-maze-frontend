@@ -1,21 +1,8 @@
-.game-player, .game-enemy {
+.game-player {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
 }
-.game-round {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 5px 12px;
-}
-.game-round strong {
-    color: #f7d697;
-    font-variant-numeric: tabular-nums;
-    font-size: 15px;
-}
-.game-player > a { justify-self: center; margin-top: 4px; }
 .game-player .maze-button, .game-market .maze-button { white-space: normal; }
 .game-interact { min-height: 46px; }
 .game-player .game-choice {
@@ -29,48 +16,24 @@
 .game-choice > span + span { text-align: right; flex: none; max-width: 48%; }
 .game-choice small { font-size: 13px; font-weight: 400; color: var(--faint); }
 .game-choice b { color: #b9dd9a; }
-.game-player .game-choice[data-action="ATTACK"] { background: #382826; border-color: #67443d; }
-.game-choice[data-action="ATTACK"] b { color: #ffaf92; }
 .game-player .game-choice:enabled:hover { border-color: currentColor; }
-.game-vitals { --health: #acd779; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
-.game-vitals > div, .game-vitals span, .game-coins, .game-speed {
+.game-vitals, .game-vitals > span, .game-coins, .game-speed {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     vertical-align: middle;
+    white-space: nowrap;
 }
-.game-vitals > div { gap: 4px 14px; flex-wrap: wrap; font-size: 15px; font-weight: 650; }
-.game-vitals span:first-child { color: var(--health); margin-right: auto; }
-.game-vitals svg, .game-coins svg { font-size: 18px; flex: none; }
-.game-vitals meter {
-    appearance: none;
-    border: 0;
-    border-radius: 6px;
-    height: 9px;
-    width: 100%;
-    background: #0e1410;
-    overflow: hidden;
-}
-.game-vitals meter::-webkit-meter-bar { background: #0e1410; border: 0; }
-.game-vitals meter::-webkit-meter-optimum-value { background: var(--health); border-radius: 6px; }
-.game-vitals meter::-moz-meter-bar { background: var(--health); border-radius: 6px; }
-.game-coins { color: #f9d179; font-weight: 650; font-variant-numeric: tabular-nums; }
-
-.game-enemy.game-panel {
-    border-color: #665748;
-    background: radial-gradient(ellipse at 10% 12%, #56413880, transparent 62%), #201f1e;
+.game-vitals {
     gap: 14px;
+    font-size: 15px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
 }
-.game-enemy__heading {
-    display: grid;
-    grid-template-columns: min(28%, 105px) minmax(0, 1fr);
-    gap: 15px;
-    align-items: center;
-}
-.game-enemy__art { filter: drop-shadow(0 5px 5px #0006); }
-.game-enemy__art .item-art { display: block; width: 100%; aspect-ratio: 1; }
-.game-enemy__heading h2 { margin: 3px 0 8px; }
-.game-enemy .game-vitals { --health: #ff917a; }
+.game-vitals > span:first-child { color: #b7d98d; }
+.game-enemy .game-vitals > span:first-child { color: #ffac91; }
+.game-vitals svg, .game-coins svg { font-size: 18px; }
+.game-coins { color: #f9d179; font-weight: 650; font-variant-numeric: tabular-nums; }
 .game-learned { display: flex; align-items: start; gap: 7px; color: #dec2ff; margin-top: 5px; }
 .game-learned svg { flex: none; font-size: 19px; }
 .game-chances ul { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0; padding: 0; }
@@ -97,8 +60,7 @@
 .game-intent strong { display: block; color: #ffceb3; font-size: 16px; }
 .game-speed { gap: 0; }
 .game-speed svg, .game-choice .game-speed svg { width: 17px; height: 17px; }
-.game-enemy summary { color: #f7d697; cursor: pointer; }
-.game-enemy details p { margin-top: 6px; }
+.battle-information p { margin-top: 6px; }
 .game-journal { scroll-margin-top: 12px; }
 .game-journal h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 .game-journal p { color: #e6e5de; }
@@ -138,8 +100,7 @@
     .game-market__grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 680px) {
-    .game-player, .game-enemy, .game-journal { padding: 13px; }
-    .game-enemy__heading { gap: 10px; }
+    .game-player, .game-journal { padding: 13px; }
     .game-player .game-choice { padding: 7px 10px; }
     .game-market__grid .item-card__art { height: 96px; }
     .game-market__grid .item-card__art .item-art { height: 80px; }

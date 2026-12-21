@@ -9,8 +9,8 @@ import {
     initialDraft, listParams, newAction, normalizeDraft, readMonster, validateDraft,
 } from "../src/pages/Admin/monsters/model.ts";
 
-const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2 };
-const block = { description: "", effect: "DEFENSE", value: 2, speed: 1 };
+const hit = { description: "Укус", effect: "DAMAGE", value: 4, speed: 2, allowed_stats: ["strength"] };
+const block = { description: "", effect: "DEFENSE", value: 2, speed: 1, allowed_stats: [] };
 const mimic = {
     id: 8, name: "Сундук", description: "Хранит ключ", image: null, is_active: true, is_archived: false,
     updated_at: "2026-12-20T12:00:00Z", kind: "MIMIC", intelligence: "STATIC", radius: 0, health: 9, defense: 0,
@@ -44,6 +44,60 @@ test("здоровье и монеты положительные, базова�
     assert.ok(errors.health && errors.coins);
 });
 
+test("сила, ловкость и интеллект не зависят от поведения и принимают целые от 1 до 6", () => {
+    const created = initialDraft({ mode: "create" });
+    const previous = readMonster(mimic);
+    for (const key of ["strength", "dexterity", "intellect"]) {
+        assert.equal(created[key], 1);
+        assert.equal(previous[key], 1);
+        for (const value of [1, 6]) assert.deepEqual(validateDraft({ ...previous, [key]: value }), {});
+        for (const value of [0, -1, 1.5, 7, "4", null, true, NaN]) {
+            assert.ok(validateDraft({ ...previous, [key]: value })[key]);
+            assert.throws(() => readMonster({ ...mimic, [key]: value }));
+        }
+    }
+    const stats = { strength: 6, dexterity: 4, intellect: 2 };
+    for (const behavior of ["STATIC", "MOBILE", "SMART", "MIMIC"]) {
+        const draft = normalizeDraft({ ...previous, ...stats, ...behaviorFields(behavior) });
+        assert.deepEqual(validateDraft(draft), {});
+        assert.equal(behaviorOf(draft), behavior);
+        assert.deepEqual([draft.strength, draft.dexterity, draft.intellect], [6, 4, 2]);
+    }
+});
+
+test("старые приёмы получают характеристику по виду урона, защита и лечение обходятся без неё", () => {
+    const defaults = {
+        DAMAGE: ["strength"], DEFENSE: [], COLD_DAMAGE: ["intellect"], FIRE: ["intellect"],
+        POISON: ["dexterity"], HEAL: [],
+    };
+    const attacks = Object.keys(defaults).map(effect => ({ ...hit, effect, allowed_stats: undefined }));
+    const legacy = readMonster({ ...mimic, attacks });
+    for (const [index, action] of legacy.attacks.entries()) {
+        assert.deepEqual(action.allowed_stats, defaults[action.effect]);
+        assert.deepEqual(newAction(attacks.slice(0, index)).allowed_stats, defaults[action.effect]);
+    }
+    for (const effect of ["HEAL", "DEFENSE"]) {
+        assert.deepEqual(normalizeDraft({ ...mimic, attacks: [{ ...hit, effect }] }).attacks[0].allowed_stats, []);
+        assert.throws(() => readMonster({ ...mimic, attacks: [hit, { ...hit, effect }] }));
+    }
+});
+
+test("каждый приём сохраняет свой выбор, при копировании массивы независимы", () => {
+    const monster = readMonster({ ...mimic, intellect: 6, attacks: [
+        block, { ...hit, allowed_stats: ["intellect", "strength"] }, { ...hit, allowed_stats: ["dexterity"] },
+    ] });
+    const copy = initialDraft({ mode: "copy", monster });
+    assert.equal(copy.intellect, 6);
+    assert.deepEqual(normalizeDraft(copy).attacks, monster.attacks);
+    copy.attacks[1].allowed_stats.pop();
+    assert.deepEqual(monster.attacks[1].allowed_stats, ["intellect", "strength"]);
+    for (const allowed_stats of [[], ["strength", "strength"], ["intelligence"], ["DEXTERITY"], null, "strength"]) {
+        const attacks = [block, { ...hit, allowed_stats }];
+        assert.ok(validateDraft({ ...monster, attacks }).attacks_1_allowed_stats);
+        assert.throws(() => readMonster({ ...monster, attacks }));
+    }
+});
+
 test("интеллект имеет три уровня, мимик выбирается отдельно от статичного монстра", () => {
     assert.deepEqual(intelligenceLevels, { STATIC: 0, MOBILE: 1, SMART: 2 });
     for (const intelligence of ["STATIC", "MOBILE", "SMART"]) {
@@ -62,7 +116,7 @@ test("интеллект имеет три уровня, мимик выбира
 });
 
 test("действие не требует названия, краткое описание необязательно и ограничено 150 символами", () => {
-    assert.deepEqual(newAction([]), { effect: "DAMAGE", description: "", value: 1, speed: 1 });
+    assert.deepEqual(newAction([]), { effect: "DAMAGE", description: "", value: 1, speed: 1, allowed_stats: ["strength"] });
     const description = "Я".repeat(150);
     const draft = normalizeDraft({ ...mimic, attacks: [
         { ...hit, description: "   " }, { ...block, description: "  " + description + "  " },

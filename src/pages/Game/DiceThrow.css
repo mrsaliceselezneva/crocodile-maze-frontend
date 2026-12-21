@@ -1,0 +1,43 @@
+.game-dice {
+    position: fixed;
+    left: 50%;
+    top: 37%;
+    transform: translate(-50%,-50%);
+    z-index: 4;
+    display: flex;
+    justify-content: center;
+    gap: clamp(5px,2vw,18px);
+    pointer-events: none;
+    color: #fff5dd;
+    font: 600 13px/1.35 "Maze Sans", sans-serif;
+}
+.game-die {
+    width: clamp(90px,29vw,128px);
+    text-align: center;
+    filter: drop-shadow(0 8px 10px #000b);
+}
+.game-die svg { width: 100%; display: block; }
+.game-die__label {
+    display: grid;
+    border-radius: 9px;
+    background: #101612ef;
+    padding: 5px 2px;
+    font-size: clamp(11px,3vw,13px);
+}
+.game-die__label strong { color: #fad989; }
+.game-die__detail { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+    .game-dice { animation: dice-clear 2.3s ease-in both; }
+    .game-die { animation: dice-drop 715ms both; }
+    .game-die__label { animation: dice-label .65s ease-out both; animation-delay: inherit; }
+}
+@keyframes dice-label { 0%, 75% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes dice-drop {
+    0% { transform: translate(-25%,-43vh); animation-timing-function: ease-in; }
+    54% { transform: translate(-6%,0); animation-timing-function: ease-out; }
+    71% { transform: translate(-3%,-17%); animation-timing-function: ease-in; }
+    85% { transform: translate(-1%,0); animation-timing-function: ease-out; }
+    93% { transform: translate(0,-3%); animation-timing-function: ease-in; }
+    100% { transform: none; }
+}
+@keyframes dice-clear { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }

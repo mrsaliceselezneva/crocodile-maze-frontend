@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { statKeys, statNames } from "@/components/combatStats";
 import Icon from "@/components/Controls/Icon";
 import { Hourglass } from "@/components/ItemCard/ItemMarks";
 import { items, monsters as text } from "@/i18n";
 import Intelligence from "./Intelligence";
 import MonsterArt from "./MonsterArt";
-import { actionChances, behaviorOf, canRoam, chanceLabel, type GameMonster } from "./monster";
+import { actionChances, behaviorOf, canRoam, chanceLabel, defaultAttackStats, type GameMonster } from "./monster";
 import "../ItemCard/ItemCard.css";
 import "./MonsterCard.css";
 
@@ -43,9 +44,13 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                     <span title={text.fields.coins} role="img" aria-label={text.fields.coins + " " + stat(coins)}>
                         <Icon name="coin" />{stat(coins)}</span>
                 </div>
+                <div className="monster-card__attributes">
+                    {statKeys.map(key => <span key={key}>{items.stats[key]} <b>{stat(monster[key])}</b></span>)}
+                </div>
                 <ul>
-                    {attacks.map(({ effect, value, speed, description }, index) => {
+                    {attacks.map(({ effect, value, speed, description, allowed_stats }, index) => {
                         const hint = items.actionHints[speed === 1 ? "QUICK" : "FULL"];
+                        const stats = allowed_stats ?? defaultAttackStats(effect);
                         return (
                             <li key={index}>
                                 <span>{text.effects[effect]} <b>{stat(value)}</b></span>
@@ -55,6 +60,7 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                                 <span className="monster-card__chance" title={text.initialChance}>
                                     {chanceLabel(chances[index])}
                                 </span>
+                                {stats.length > 0 && <small>{statNames(stats)}</small>}
                                 {description && <small>{description}</small>}
                             </li>
                         );

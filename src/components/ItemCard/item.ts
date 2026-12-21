@@ -1,4 +1,5 @@
 import { items as text } from "../../i18n/index.ts";
+import { validAllowedStats, type Stat } from "../combatStats.ts";
 
 export type Category = keyof typeof text.categories;
 export type Rarity = keyof typeof text.rarities;
@@ -14,12 +15,26 @@ export type GameItem = {
     size: keyof typeof text.sizes;
     action_type: keyof typeof text.actionTypes;
     damage: number | null;
+    allowed_stats: Stat[];
     defense: number | null;
     effects: ItemEffect[];
 };
 
 export const codePattern = /^[a-zA-Z0-9_-]{1,64}$/;
 const maxNumber = 2_147_483_647;
+
+// В снимках старых предметов ещё нет списка характеристик для удара.
+export function weaponStats(item: Pick<GameItem, "category" | "allowed_stats" | "illustration" | "name">): Stat[] {
+    if (item.category !== "WEAPON") return [];
+    if (item.allowed_stats !== undefined) return [...item.allowed_stats];
+    const words = item.name.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
+    for (const key of [item.illustration?.toLowerCase(), ...words]) {
+        if (key === "bow" || key === "лук") return ["dexterity"];
+        if (key === "dagger" || key === "кинжал") return ["strength", "dexterity"];
+        if (key === "staff" || key === "посох") return ["intellect"];
+    }
+    return ["strength"];
+}
 
 // В старых снимках зелья могли требовать два действия.
 export function itemAction(item: Pick<GameItem, "category" | "action_type">) {
@@ -58,6 +73,7 @@ export function validateItemFields(item: GameItem) {
         || !item.name.trim() || typeof item.description !== "string"
         || !Object.keys(text.sizes).includes(item.size) || !Object.keys(text.actionTypes).includes(item.action_type)
         || (item.category === "WEAPON" ? !validStat(item.damage) : item.damage !== null)
+        || (item.allowed_stats !== undefined && !validAllowedStats(item.allowed_stats, item.category === "WEAPON"))
         || (hasDefense(item.category) ? !validStat(item.defense) : item.defense !== null)
         || (item.image !== null && typeof item.image !== "string")
         || !Array.isArray(item.effects) || item.effects.some(effect =>

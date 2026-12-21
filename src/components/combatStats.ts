@@ -1,0 +1,14 @@
+import { items } from "../i18n/index.ts";
+
+export type Stat = keyof typeof items.stats;
+export type CombatStats = Record<Stat, number>;
+export const statKeys = Object.keys(items.stats) as Stat[];
+
+export function validAllowedStats(values: unknown, damaging: boolean): values is Stat[] {
+    return Array.isArray(values) && (values.length > 0) === damaging
+        && new Set(values).size === values.length && values.every(value => statKeys.includes(value));
+}
+
+export function statNames(values: Stat[]) {
+    return values.map(stat => items.stats[stat]).join(" / ");
+}

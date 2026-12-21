@@ -69,8 +69,13 @@ export function exchangedItems(entries: Entry[], moving: Entry, slot: Slot) {
         occupiedSlots(entry).some(cell => target.includes(cell)));
 }
 
+const plural = new Intl.PluralRules("ru");
+export function damageLabel(value: number) {
+    return (plural.select(value) === "one" ? text.damageOne : text.damage).replace("{value}", String(value));
+}
+
 export function itemStat({ category, damage, defense, effects }: GameItem) {
-    if (category === "WEAPON") return text.damage.replace("{value}", String(damage));
+    if (category === "WEAPON") return damageLabel(damage ?? 0);
     if (hasDefense(category)) return text.defense.replace("{value}", String(defense));
     const effect = effects[0];
     if (!effect) return category && items.categories[category];

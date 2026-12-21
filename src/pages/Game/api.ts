@@ -3,7 +3,7 @@ import { authorizedRequest, validationMessages } from "../../api/auth.ts";
 import { userImage } from "../../api/userImage.ts";
 import { withUserAccess } from "../../auth/session.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
-import type { Action, Direction, Queue, Run } from "./model.ts";
+import type { Action, Direction, Queue, Run, StudentStats, Upgrade } from "./model.ts";
 
 export class BusyCellError extends Error {}
 
@@ -54,8 +54,7 @@ export function gameApi(client: QueryClient, userId: number) {
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,
-                ...(command.action !== "OPEN" && command.action !== "END_TURN"
-                    && command.action !== "SAVE_CAMP" && command.action !== "SKIP_CAMP" && "item_id" in command
+                ...(["USE", "ATTACK", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
                     && { item_id: command.item_id }),
                 ...(command.action === "TAKE" && { discard_ids: command.discard_ids }),
                 ...(command.action === "SWAP" && { hand_id: command.hand_id }),
@@ -64,5 +63,7 @@ export function gameApi(client: QueryClient, userId: number) {
         offerImage: (id: number, itemId: number, signal: AbortSignal) =>
             userImage(client, userId, "game", `${id}/offer-image/${itemId}`, signal),
         rewards: (signal: AbortSignal) => request<Rewards>("rewards", signal),
+        stats: (signal: AbortSignal) => request<StudentStats>("stats", signal),
+        upgrade: (stat: Upgrade, revision: number) => request<StudentStats>("stats", undefined, { stat, revision }),
     };
 }

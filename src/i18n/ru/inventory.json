@@ -39,6 +39,8 @@
     "loadError": "Не удалось загрузить рюкзак.",
     "invalid": "Не удалось прочитать содержимое рюкзака.",
     "damage": "{value} урона",
+    "damageOne": "{value} урон",
+    "backToBattle": "Вернуться в бой",
     "defense": "Защита {value}",
     "full": "Нет свободного места",
     "moved": "{name} · {slot}"

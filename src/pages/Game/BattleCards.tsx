@@ -1,0 +1,161 @@
+import { useState, type CSSProperties } from "react";
+import Dialog from "@/components/Controls/Dialog";
+import ItemArtwork from "@/components/ItemCard/ItemArtwork";
+import { Symbols } from "@/components/ItemCard/ItemMarks";
+import { inventory, items } from "@/i18n";
+import text from "@/i18n/ru/game.json";
+import { hands, slotLabel, type Entry } from "../Inventory/slots";
+import { useInventory, useInventoryPicture } from "../Inventory/useInventory";
+import { effectText, groupPotions, type CardAction, type Battle, type Hero } from "./model";
+import ManeuverArt from "./ManeuverArt";
+import type { Controls } from "./useRun";
+import "./BattleCards.css";
+
+type Card = {
+    command: CardAction;
+    speed: number;
+    source: string;
+    title: string;
+    effect: string;
+    hint: string;
+    entry?: Entry;
+    reason?: string;
+};
+
+export function Speed({ speed }: { speed: number }) {
+    const label = speed === 2 ? items.actionHints.FULL : items.actionHints.QUICK;
+    return <span className="game-speed" role="img" aria-label={label} title={label}>
+        <Symbols kind="action" double={speed === 2} />
+    </span>;
+}
+
+function Illustration({ entry, userId }: { entry: Entry; userId: number }) {
+    const item = useInventoryPicture(userId, entry);
+    return <ItemArtwork item={item} />;
+}
+
+type Props = Controls & { userId: number };
+
+function Fan({ userId, label, name, cards, busy, act }: {
+    userId: number; label: string; name: string; cards: Card[]; busy: boolean; act: (action: CardAction) => void;
+}) {
+    return <section className="battle-fan" data-fan={name} data-count={cards.length} aria-label={label}>
+        <div className="battle-fan__cards">
+            {!cards.length && <span className="battle-empty">{inventory.empty}</span>}
+            {cards.map(({ command, source, title, effect, speed, hint, entry, reason }, i) => {
+                const offset = i - (cards.length - 1) / 2;
+                const angle = offset * (cards.length <= 2 ? 16 : cards.length === 3 ? 10 : 8);
+                const style = { "--tilt": `${angle}deg`, "--rise": `${Math.abs(offset) * 5}%` } as CSSProperties;
+                const id = command.action === "SWAP" ? command.item_id + "-" + command.hand_id
+                    : "item_id" in command ? command.item_id : "";
+                const description = [source, hint, reason].filter(Boolean).join(" · ");
+                return <button key={command.action + id} type="button" className="battle-card" style={style}
+                    data-action={command.action} disabled={busy || !!reason} title={description}
+                    aria-label={[title, effect, description, speed === 1 ? items.actionHints.QUICK : items.actionHints.FULL].join(" · ")}
+                    onClick={event => { if (event.detail <= 1) act(command); }}>
+                    <span className="battle-card__top"><Speed speed={speed} /><span>{source}</span></span>
+                    <span className="battle-card__art">
+                        {command.action === "DODGE" || command.action === "FLEE" ? <ManeuverArt action={command.action} />
+                            : entry ? <Illustration userId={userId} entry={entry} /> :
+                            <ItemArtwork item={{ category: command.action === "USE" ? "CONSUMABLE" :
+                                command.action === "GUARD" ? "SHIELD" : "WEAPON", image: null, size: "SMALL" }} />}
+                    </span>
+                    <span className="battle-card__text">
+                        <strong>{title}</strong>
+                        <span>{effect}</span>
+                    </span>
+                </button>;
+            })}
+        </div>
+        <h3>{label}</h3>
+    </section>;
+}
+
+export default function BattleCards({ hero, battle, ...controls }: Props & { hero: Hero; battle: Battle }) {
+    // Только сервер решает, что можно сыграть. Из рюкзака берём изображение и подпись ячейки.
+    const { entries } = useInventory(controls.userId);
+    const [choosing, choose] = useState<number>();
+    const find = (id: number) => entries.find(entry => entry.id === id);
+    const handLabel = (entry?: Entry) => entry && hands.some(slot => slot === entry.slot)
+        ? slotLabel(entry.slot, entry.item.size === "LARGE") : inventory.hands;
+
+    const held: Card[] = hero.weapons.concat(hero.shields).map(option => {
+        const entry = find(option.id);
+        const guard = hero.shields.includes(option);
+        return {
+            command: { action: guard ? "GUARD" : "ATTACK", item_id: option.id },
+            entry, source: handLabel(entry), title: option.name, speed: option.speed,
+            effect: effectText(option.value, guard ? "DEFENSE" : "DAMAGE"),
+            hint: [guard ? text.guard : text.attack, option.stat && items.stats[option.stat] + " +" + option.bonus,
+                option.description].filter(Boolean).join(" · "),
+            reason: option.speed > battle.remaining ? text.quickOnly : undefined,
+        };
+    });
+    held.sort((a, b) => Number(a.entry?.slot === "left_hand") - Number(b.entry?.slot === "left_hand"));
+
+    const potions: Card[] = groupPotions(hero.potions).map(potion => ({
+        command: { action: "USE", item_id: potion.id }, speed: 1, entry: find(potion.id),
+        source: potion.source === "bag" ? text.bag : potion.slot && potion.count === 1
+            ? slotLabel(potion.slot) : inventory.pockets,
+        title: text.use + (potion.count > 1 ? " ×" + potion.count : ""),
+        effect: effectText(potion.value, "HEAL"),
+        hint: [potion.name + (potion.count > 1 ? " ×" + potion.count : ""), text.potionSource[potion.source],
+            potion.description].filter(Boolean).join(" · "),
+        reason: hero.health >= hero.max_health ? text.fullHealth : undefined,
+    }));
+
+    const exchanges: Card[] = [];
+    // У одного предмета может быть две допустимые замены. До выбора руки ход не тратится.
+    for (const id of new Set(hero.swaps.map(swap => swap.item_id))) {
+        const options = hero.swaps.filter(swap => swap.item_id === id);
+        const swap = options[0];
+        const entry = find(id);
+        exchanges.push({
+            command: { action: "SWAP", item_id: id, hand_id: swap.hand_id }, speed: 1, entry,
+            source: entry?.slot.startsWith("pocket_") ? slotLabel(entry.slot) : inventory.pockets,
+            title: text.swap, effect: swap.incoming,
+            hint: options.length > 1 ? text.chooseHand : [
+                text.swapFor.replace("{name}", () => swap.outgoing), swap.to_bag ? text.stowBow : text.stowItem,
+            ].join(" · "),
+        });
+    }
+    const targets: Card[] = hero.swaps.filter(swap => swap.item_id === choosing).map(swap => {
+        const entry = find(swap.hand_id);
+        return {
+            command: { action: "SWAP", item_id: swap.item_id, hand_id: swap.hand_id }, speed: 1, entry,
+            source: handLabel(entry), title: swap.outgoing, effect: text.stowItem, hint: swap.incoming,
+        };
+    });
+
+    function playPocket(command: CardAction) {
+        if (command.action === "SWAP" && hero.swaps.some(s => s.item_id === command.item_id && s.hand_id !== command.hand_id)) {
+            choose(command.item_id);
+        } else {
+            controls.act(command);
+        }
+    }
+    const actions: Card[] = [
+        {
+            command: { action: "DODGE" }, title: text.dodge, source: text.maneuver, speed: 1,
+            effect: battle.dodging ? text.dodging : text.chance.replace("{value}", String(battle.dodge_chance)),
+            hint: text.dodgeHint, reason: battle.dodging ? text.dodging : undefined,
+        },
+        {
+            command: { action: "FLEE" }, title: text.flee, source: text.maneuver, speed: 2,
+            effect: text.chance.replace("{value}", String(battle.flee_chance)),
+            hint: text.fleeHint, reason: battle.remaining < 2 ? text.quickOnly : undefined,
+        },
+    ];
+    return <div className="battle-decks">
+        <Fan name="pockets" label={inventory.pockets} cards={[...potions, ...exchanges]} {...controls} act={playPocket} />
+        <Fan name="hands" label={text.hands} cards={held} {...controls} />
+        <Fan name="actions" label={text.points} cards={actions} {...controls} />
+        {targets.length > 0 && <Dialog className="battle-swap" title={text.chooseHand}
+            footer={null} onClose={() => choose(undefined)}>
+            <Fan name="swap" label={targets[0].hint} cards={targets} {...controls} act={command => {
+                choose(undefined);
+                controls.act(command);
+            }} />
+        </Dialog>}
+    </div>;
+}

@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from "react";
+import { statKeys } from "@/components/combatStats";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { Hourglass } from "@/components/ItemCard/ItemMarks";
 import Intelligence from "@/components/MonsterCard/Intelligence";
 import {
-    actionChances, behaviorFields, behaviorOf, canRoam, chanceLabel, intelligenceLevels, type Attack, type GameMonster,
+    actionChances, behaviorFields, behaviorOf, canRoam, chanceLabel, defaultAttackStats,
+    intelligenceLevels, type Attack, type GameMonster,
 } from "@/components/MonsterCard/monster";
 import { items, monsters as text } from "@/i18n";
+import AllowedStats from "../catalog/AllowedStats";
 import { optionsFor } from "../options";
 import DropPicker from "./DropPicker";
 import { newAction } from "./model";
@@ -89,7 +92,9 @@ function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props
                     <div className="monster-action" key={i} role="group" aria-label={`${fields.effect} ${i + 1}`}>
                         <Field name={key + "effect"} label={fields.effect} error={errors[key + "effect"]}>
                             <Select id={`monster_${key}effect`} label={fields.effect} value={action.effect}
-                                disabled={disabled} options={effects} onChange={effect => update(i, { effect })} />
+                                disabled={disabled} options={effects} onChange={effect => {
+                                    if (effect !== action.effect) update(i, { effect, allowed_stats: defaultAttackStats(effect) });
+                                }} />
                         </Field>
                         <NumberField name={key + "value"} label={fields.value} value={action.value}
                             error={errors[key + "value"]} onChange={value => update(i, { value })} />
@@ -105,6 +110,9 @@ function Actions({ values: { attacks }, errors, disabled, onChange }: Pick<Props
                                 placeholder={fields.actionDescription} maxLength={150}
                                 onChange={event => update(i, { description: event.target.value })} />
                         </Field>
+                        {defaultAttackStats(action.effect).length > 0 && <AllowedStats
+                            id={`monster_${key}allowed_stats`} value={action.allowed_stats} error={errors[key + "allowed_stats"]}
+                            onChange={allowed_stats => update(i, { allowed_stats })} />}
                         <button className="maze-button maze-button--quiet maze-button--icon" type="button"
                             title={text.removeAction} aria-label={`${text.removeAction} ${i + 1}`}
                             onClick={() => onChange({ attacks: attacks.filter((_, n) => n !== i) })}>
@@ -149,6 +157,11 @@ export default function MonsterFields(props: Props) {
                 {roaming && number("radius", 20)}
             </div>
             {roaming && <p className="monster-hint">{text.radiusDescription} {text.behavior[behavior]}</p>}
+            <div className="monster-attributes">
+                {statKeys.map(stat => <NumberField key={stat} name={stat} label={items.stats[stat]}
+                    value={values[stat]} max={6} error={errors[stat]} onChange={value => onChange({ [stat]: value })} />)}
+            </div>
+            <p className="monster-hint">{text.statsHint}</p>
             {values.kind === "MIMIC" && (
                 <div className="monster-drop">
                     <Field name="drop_item_id" label={fields.drop_item_id} error={errors.drop_item_id}>

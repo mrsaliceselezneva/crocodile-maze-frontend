@@ -6,6 +6,7 @@ import Steps from "@/components/Controls/Steps";
 import { common } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi, rewardsKey, type Rewards as Balance } from "./api";
+import StudentGrowth from "./StudentGrowth";
 import "./Rewards.css";
 
 function decimal(value: number) {
@@ -71,6 +72,7 @@ export default function Rewards({ userId, covered }: { userId: number; covered: 
         </button>
         {open && <Dialog title={text.balance} className="student-rewards" onClose={() => setOpen(false)}
             footer={<button className="maze-button" type="button" onClick={() => setOpen(false)}>{common.close}</button>}>
+            <StudentGrowth userId={userId} />
             {info ? <RewardSummary info={info} /> : !message && <p role="status">{common.loading}</p>}
             {message && <p role="alert" className="maze-error">{message}</p>}
         </Dialog>}

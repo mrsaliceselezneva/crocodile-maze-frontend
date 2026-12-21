@@ -3,6 +3,7 @@ import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { hasDefense, sizeHint } from "@/components/ItemCard/item";
 import { items as text } from "@/i18n";
+import AllowedStats from "../catalog/AllowedStats";
 import { optionsFor } from "../options";
 import { categoryDefaults, type Draft } from "./model";
 
@@ -104,6 +105,9 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
             <p className="item-editor__size-hint">
                 {sizeHint(values)}
             </p>
+            {values.category === "WEAPON" && <AllowedStats id="item_allowed_stats"
+                value={values.allowed_stats} hint={text.allowedStatsHint} error={errors.allowed_stats}
+                onChange={allowed_stats => onChange({ allowed_stats })} />}
             <div className="item-effects">
                 <div className="item-effects__header">
                     <strong>{fields.effects}</strong>

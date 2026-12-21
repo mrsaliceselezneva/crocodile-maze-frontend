@@ -40,6 +40,27 @@
     border: 0;
 }
 
+.item-editor .allowed-stats { gap: 5px; font-size: 13px; }
+.allowed-stats legend { padding: 0 0 4px; color: #c4c9bf; }
+.allowed-stats small { color: var(--color-text-muted); font-size: 12px; }
+.allowed-stats > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.allowed-stats label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    min-height: 34px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    cursor: pointer;
+}
+.allowed-stats input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-accent-text); }
+.allowed-stats label:has(:checked) { background: #303e2a; border-color: #748a60; }
+
+@media (pointer: coarse) {
+    .allowed-stats label { min-height: 42px; }
+}
+
 .item-editor textarea.maze-input {
     resize: vertical;
     min-height: 68px;

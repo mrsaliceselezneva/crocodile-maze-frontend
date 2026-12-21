@@ -28,6 +28,21 @@ test("баланс ученика загружается одним GET без �
     assert.equal(options.headers.Authorization, "Bearer valid");
 });
 
+test("улучшение отправляет только выбранную характеристику и версию", async t => {
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 8, role: "STUDENT" }, access: "valid" });
+    const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ points: 6, dexterity: 2 }));
+    const api = gameApi(client, 8);
+    await api.stats(new AbortController().signal);
+    await api.upgrade("dexterity", 3);
+    const [url, options] = fetch.mock.calls[1].arguments;
+    assert.equal(url, "/api/game/stats/");
+    assert.equal(options.method, "POST");
+    assert.deepEqual(JSON.parse(options.body), { stat: "dexterity", revision: 3 });
+    assert.equal(fetch.mock.calls[0].arguments[0], url);
+});
+
 test("шапка, ночная сводка и рюкзак ученика с двуручным луком", async t => {
     const vite = await createServer({
         server: { middlewareMode: true, hmr: false, ws: false, watch: null },
@@ -38,7 +53,15 @@ test("шапка, ночная сводка и рюкзак ученика с д
     t.after(() => client.clear());
     const { default: Rewards, RewardSummary } = await vite.ssrLoadModule("/src/pages/Game/Rewards.tsx");
     const { default: Inventory } = await vite.ssrLoadModule("/src/pages/Inventory/InventoryPage.tsx");
+    const { GrowthChoices } = await vite.ssrLoadModule("/src/pages/Game/StudentGrowth.tsx");
     const render = element => renderToStaticMarkup(h(QueryClientProvider, { client }, element));
+    const growth = stats => render(h(GrowthChoices, { stats: {
+        points: 10, max_health: 10, strength: 1, dexterity: 1, intellect: 1, in_battle: false, ...stats,
+    } }));
+    assert.equal(growth().match(/<button\b(?![^>]*disabled)/g).length, 4);
+    assert.equal(growth({ in_battle: true }).match(/ disabled/g).length, 4);
+    assert.equal(growth({ points: 9 }).match(/ disabled/g).length, 4);
+    assert.equal(growth({ max_health: 20, intellect: 6 }).match(/ disabled/g).length, 2);
     client.setQueryData(rewardsKey(8), info);
     assert.match(render(h(Rewards, { userId: 8 })), /Шаги 35 · Множитель ×1,3 · Золото 9/);
     assert.doesNotMatch(render(h(Rewards, { userId: 9 })), /Шаги 35|Золото 9/);
@@ -61,12 +84,12 @@ test("шапка, ночная сводка и рюкзак ученика с д
             category: "CONSUMABLE", damage: null, effects: [{ code: "health", value: 2 }], size: "SMALL" }, destinations: [] },
     ];
     client.setQueryData(["inventory", 8], { items });
-    const inventory = render(h(Inventory, { userId: 8 }));
+    const inventory = render(h(MemoryRouter, null, h(Inventory, { userId: 8 })));
     assert.match(inventory, /Обе руки · Лук · 2 урона · Большой · Полное действие/);
     assert.match(inventory, /viewBox="0 0 180 96"/);
     assert.match(inventory, /Карман I · Зелье · Здоровье \+2 · Маленький · Быстрое · 1 действие/);
     assert.match(inventory, /из кармана или рюкзака/);
-    assert.match(inventory, /Карман II · Кинжал · 1 урона · Маленький · Быстрое действие/);
+    assert.match(inventory, /Карман II · Кинжал · 1 урон · Маленький · Быстрое действие/);
     assert.match(inventory, /0\/2/);
     assert.deepEqual([...inventory.matchAll(/data-slot="([^"]+)"/g)].map(match => match[1]),
         ["right_hand", "pocket_1", "pocket_2", "bag_1", "bag_2", "armor_1", "armor_2"]);
@@ -96,5 +119,8 @@ test("шапка, ночная сводка и рюкзак ученика с д
     assert.match(locked, /только для просмотра/);
     assert.match(locked, /за 1 действие/);
     assert.match(locked, /href="\/game"/);
+    const fromFight = render(h(MemoryRouter, { initialEntries: [{ pathname: "/backpack", state: { assignment: 4 } }] },
+        h(Inventory, { userId: 8 })));
+    assert.match(fromFight, /href="\/game\?run=4"[^>]*>Вернуться в бой/);
     assert.doesNotMatch(locked, /draggable="true"|чтобы переместить его/);
 });

@@ -42,23 +42,24 @@
     font-variant-numeric: tabular-nums;
 }
 .student-rewards small { color: #bcc6bc; }
+.student-growth { display: grid; gap: 9px; }
+.growth-points, .growth-choice { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.growth-points { padding: 8px 14px; background: #303e30; border-radius: 12px; }
+.growth-points strong { color: var(--color-accent-text); font-size: 19px; }
+.growth-choice { padding-top: 9px; border-top: 1px solid #465044; }
+.growth-choice small { display: block; margin-top: 2px; font-size: 12px; }
+.growth-choice button { flex: none; min-width: 52px; min-height: 44px; }
+.growth-choice button:enabled { color: var(--color-accent-text); border-color: #9dbe77; }
 
 @media (max-width: 760px) {
     .student-wallet { gap: 3px 8px; padding: 6px 9px; font-size: 15px; }
     .student-wallet span { gap: 3px; }
 }
-@media (max-width: 625px) {
-    .account__header:has(.student-wallet) .account-logo { display: none; }
-    .account--overlay .account__header:has(.student-wallet) h1 { font-size: 22px; }
-}
-@media (max-width: 475px) {
-    .account--overlay .account__header:has(.student-wallet) { flex-wrap: wrap; }
-    .account--overlay .account__header:has(.student-wallet) h1 {
-        order: 1;
-        width: 100%;
-        text-align: center;
-        pointer-events: none;
+@media (max-width: 570px) {
+    .student-wallet {
+        min-width: 0;
+        gap: 3px 6px;
+        padding: 6px 7px;
+        font-size: 14px;
     }
-    .account.account--overlay:has(.student-wallet) { row-gap: 16px; }
-    .student-wallet { max-width: calc(100% - 120px); font-size: 14px; }
 }
