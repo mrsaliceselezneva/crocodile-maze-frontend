@@ -21,7 +21,7 @@ export default function useRun(userId: number, id: number) {
     });
     const mutation = useMutation({
         mutationFn: ({ command, revision }: { command: Command; revision: number }) =>
-            "direction" in command ? api.move(id, command.direction, revision, command.confirmed) : api.action(id, command, revision),
+            "direction" in command ? api.move(id, command.direction, revision) : api.action(id, command, revision),
         retry: false, networkMode: "always",
         onMutate: () => client.cancelQueries({ queryKey: gameKey }),
         onSuccess: async (run, { command }) => {
@@ -61,8 +61,8 @@ export default function useRun(userId: number, id: number) {
     const turn = mutation.data && mutation.data.revision === run?.revision ? mutation.data : run;
     const event = turn?.event ?? null;
     const attempt = mutation.variables;
-    const warning = mutation.error instanceof BusyCellError && attempt && "direction" in attempt.command
-        && attempt.revision === run?.revision ? { direction: attempt.command.direction, message: mutation.error.message } : null;
+    const warning = mutation.error instanceof BusyCellError && attempt?.revision === run?.revision
+        ? mutation.error.message : null;
     return {
         query, play, event, rolls: turn?.rolls, warning, dismiss: mutation.reset,
         busy: mutation.isPending || !!warning, error: warning ? null : mutation.error,

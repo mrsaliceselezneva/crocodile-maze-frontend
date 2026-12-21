@@ -51,8 +51,8 @@ export function gameApi(client: QueryClient, userId: number) {
     return {
         queue: (signal: AbortSignal) => request<Queue>("", signal),
         game: (id: number, signal: AbortSignal) => request<Run>(String(id), signal),
-        move: (id: number, direction: Direction, revision: number, confirmed = false) =>
-            request<Run>(`${id}/move`, undefined, { direction, revision, ...(confirmed && { confirmed }) }),
+        move: (id: number, direction: Direction, revision: number) =>
+            request<Run>(`${id}/move`, undefined, { direction, revision }),
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,

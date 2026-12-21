@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { AdminApiError, adminRequest } from "../../../api/admin.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
-import type { Encounter, MazeGrid } from "../mazes/model.ts";
+import type { Encounter, SavedMaze } from "../mazes/model.ts";
 import type { Student } from "./model.ts";
 
 export type GroupMap = { groupId: number; mazeId: number; assignmentId: number };
@@ -20,7 +20,8 @@ export type Positions = {
     assignment_id: number;
     closed: boolean;
     students: Player[];
-    encounters?: { student_id: number; objects: Encounter[] };
+    monsters: Required<Encounter>[];
+    encounters?: { student_id: number; objects: { type: "CHEST"; index: number; monster_id?: never }[] };
 };
 
 export function mapLink(groupId: number, map: { id: number; maze_id: number }) {
@@ -30,7 +31,8 @@ export function mapLink(groupId: number, map: { id: number; maze_id: number }) {
 export function readPositions(data: Positions, map: GroupMap, cells: number, studentId?: number) {
     if (!data || data.group_id !== map.groupId || data.maze_id !== map.mazeId
         || data.assignment_id !== map.assignmentId || typeof data.group_name !== "string"
-        || !data.group_name.trim() || typeof data.closed !== "boolean" || !Array.isArray(data.students)) {
+        || !data.group_name.trim() || typeof data.closed !== "boolean"
+        || !Array.isArray(data.students) || !Array.isArray(data.monsters)) {
         throw new Error(text.invalid);
     }
     const ids = new Set<number>();
@@ -48,17 +50,23 @@ export function readPositions(data: Positions, map: GroupMap, cells: number, stu
         }
         ids.add(student.id);
     }
+    const used = new Set<number>();
+    function reserve(index: number) {
+        if (!Number.isSafeInteger(index) || index < 0 || index >= cells || used.has(index)) throw new Error(text.invalid);
+        used.add(index);
+    }
+    for (const monster of data.monsters) {
+        if (!monster || (monster.type !== "MONSTER" && monster.type !== "CHEST")
+            || !Number.isSafeInteger(monster.monster_id) || monster.monster_id <= 0) throw new Error(text.invalid);
+        reserve(monster.index);
+    }
     if (studentId !== undefined || data.encounters !== undefined) {
         const encounters = data.encounters;
         if (!encounters || encounters.student_id !== studentId || !ids.has(encounters.student_id)
             || !Array.isArray(encounters.objects)) throw new Error(text.invalid);
-        const used = new Set<number>();
         for (const object of encounters.objects) {
-            if (!object || (object.type !== "MONSTER" && object.type !== "CHEST")
-                || !Number.isSafeInteger(object.index) || object.index < 0 || object.index >= cells || used.has(object.index)
-                || (object.monster_id === undefined ? object.type === "MONSTER"
-                    : !Number.isSafeInteger(object.monster_id) || object.monster_id <= 0)) throw new Error(text.invalid);
-            used.add(object.index);
+            if (!object || object.type !== "CHEST" || object.monster_id !== undefined) throw new Error(text.invalid);
+            reserve(object.index);
         }
     }
     return data;
@@ -86,16 +94,29 @@ export function encounterOwner(students: Player[], selectedId?: number) {
     return started.length === 1 ? started[0] : started.find(student => student.id === selectedId);
 }
 
-export function groupGrid(maze: MazeGrid, ownerId?: number, encounters?: Positions["encounters"]): MazeGrid {
-    // Монстры и сундуки из шаблона не показывают состояние прохождения даже при первом открытии карты.
-    const objects: MazeGrid["objects"] = maze.objects.filter(object => object.type !== "MONSTER" && object.type !== "CHEST");
-    if (encounters && encounters.student_id === ownerId) {
-        const fixed = new Set(objects.map(object => object.index));
-        for (const object of encounters.objects) {
-            if (!fixed.has(object.index)) objects.push(object);
-        }
+export function groupGrid(maze: SavedMaze, monsters: Positions["monsters"] = [], ownerId?: number,
+    encounters?: Positions["encounters"]): SavedMaze {
+    const objects: SavedMaze["objects"] = maze.objects.filter(object => object.type !== "MONSTER" && object.type !== "CHEST");
+    const occupied = new Set(objects.map(object => object.index));
+    const counts = new Map<number, number>();
+    let chests = 0;
+    for (const monster of monsters) {
+        if (occupied.has(monster.index)) continue;
+        objects.push(monster);
+        occupied.add(monster.index);
+        counts.set(monster.monster_id, (counts.get(monster.monster_id) ?? 0) + 1);
+        if (monster.type === "CHEST") chests += 1;
     }
-    return { ...maze, objects };
+    // Только обычные сундуки зависят от того, за кем наблюдают.
+    const source = ownerId === undefined ? maze.objects : encounters?.student_id === ownerId ? encounters.objects : [];
+    for (const object of source) {
+        if (object.type !== "CHEST" || object.monster_id !== undefined || occupied.has(object.index)) continue;
+        objects.push(object);
+        chests += 1;
+    }
+    const remaining = (rows: SavedMaze["monsters"]) => rows.filter(row => counts.has(row.monster_id))
+        .map(row => ({ ...row, count: counts.get(row.monster_id)! }));
+    return { ...maze, objects, chests, monsters: remaining(maze.monsters), mimics: remaining(maze.mimics) };
 }
 
 export function studentsByCell(students: Player[]) {

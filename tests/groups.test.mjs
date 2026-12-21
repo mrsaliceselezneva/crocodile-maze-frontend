@@ -150,7 +150,7 @@ test("карта запрашивает позиции только для св�
     const { fetchPositions, readPositions, mapLink } = await import("../src/pages/Admin/groups/positions.ts");
     const target = { groupId: group.id, mazeId: map.maze_id, assignmentId: map.id };
     const roster = { group_id: group.id, group_name: group.name, maze_id: map.maze_id, assignment_id: map.id,
-        closed: false, students: [{ ...student, position: 0, moves: 7, finished_at: null, in_battle: false, locked: false }] };
+        closed: false, monsters: [], students: [{ ...student, position: 0, moves: 7, finished_at: null, in_battle: false, locked: false }] };
     const { client, calls } = api(t, roster);
     assert.equal(mapLink(group.id, map), "/game?maze=23&edit=0&group=12&assignment=7");
     assert.deepEqual(await fetchPositions(client, 1, target, 35, new AbortController().signal), roster);
@@ -184,17 +184,19 @@ test("несколько учеников на старте видны вмес�
 const target = { groupId: group.id, mazeId: map.maze_id, assignmentId: map.id };
 const player = { ...student, position: 0, moves: 7, finished_at: null, in_battle: false, locked: false, respawn_pending: true };
 const other = { ...player, id: 21, username: "fox", respawn_pending: false };
+const monsters = [{ type: "MONSTER", index: 4, monster_id: 18 }, { type: "CHEST", index: 9, monster_id: 5 }];
 const roster = { group_id: group.id, group_name: group.name, maze_id: map.maze_id, assignment_id: map.id,
-    closed: false, students: [player, other] };
-const encounters = { student_id: player.id, objects: [
-    { type: "MONSTER", index: 4, monster_id: 18 }, { type: "CHEST", index: 8 }, { type: "CHEST", index: 9, monster_id: 5 },
-] };
+    closed: false, students: [player, other], monsters };
+const encounters = { student_id: player.id, objects: [{ type: "CHEST", index: 8 }] };
 
-test("персональная карта запрашивает student_id и сохраняет все метки группы", async t => {
+test("выбор ученика запрашивает его сундуки и сохраняет общих монстров и метки группы", async t => {
     const { fetchPositions, studentsByCell } = await import("../src/pages/Admin/groups/positions.ts");
-    const { client, calls } = api(t, { ...roster, encounters });
+    const { client, calls } = api(t, roster, { ...roster, encounters });
+    const shared = await fetchPositions(client, 1, target, 35, new AbortController().signal);
+    assert.deepEqual(shared.monsters, monsters);
     const data = await fetchPositions(client, 1, target, 35, new AbortController().signal, player.id);
-    assert.equal(calls[0].url, "/api/admin/groups/12/mazes/23/positions/?assignment_id=7&student_id=8");
+    assert.equal(calls[1].url, "/api/admin/groups/12/mazes/23/positions/?assignment_id=7&student_id=8");
+    assert.deepEqual(data.monsters, shared.monsters);
     assert.deepEqual(data.encounters, encounters);
     assert.deepEqual(studentsByCell(data.students).get(0), [player, other]);
 });
@@ -225,28 +227,55 @@ test("автовыбор только одного начавшего учиты
     assert.equal(encounterOwner([player, other], 999), undefined);
 });
 
-test("на карте группы нет исходных и чужих встреч, исчезают побеждённые монстры и открытые сундуки", async () => {
+test("при выборе ученика меняются только обычные сундуки, монстры и мимики остаются общими", async () => {
     const { groupGrid } = await import("../src/pages/Admin/groups/positions.ts");
     const fixed = [{ type: "START", index: 0 }, { type: "FINISH", index: 34 }, { type: "CAMP", index: 2 },
         { type: "MERCHANT", index: 3 }];
-    const maze = { width: 5, height: 7, walls: Array(35).fill(0), objects: [...fixed,
-        { type: "MONSTER", monster_id: 18, index: 6 }, { type: "CHEST", index: 12 }] };
+    const chests = [...encounters.objects, { type: "CHEST", index: 12 }];
+    const maze = { width: 5, height: 7, walls: Array(35).fill(0), chests: 3,
+        monsters: [{ monster_id: 18, name: "Волк", count: 2 }], mimics: [{ monster_id: 5, name: "Мимик", count: 1 }],
+        objects: [...fixed, { type: "MONSTER", monster_id: 18, index: 6 },
+            { type: "MONSTER", monster_id: 18, index: 7 }, monsters[1], ...chests] };
     const original = structuredClone(maze);
-    assert.deepEqual(groupGrid(maze).objects, fixed);
-    assert.deepEqual(groupGrid(maze, player.id).objects, fixed);
-    assert.deepEqual(groupGrid(maze, other.id, encounters).objects, fixed);
-    assert.deepEqual(groupGrid(maze, player.id, encounters).objects, [...fixed, ...encounters.objects]);
-    assert.deepEqual(groupGrid(maze, player.id, { ...encounters, objects: [] }).objects, fixed);
-    assert.deepEqual(groupGrid(maze, player.id, { ...encounters, objects: [{ type: "CHEST", index: 2 }] }).objects, fixed);
+    const shared = [...fixed, ...monsters];
+    assert.deepEqual(groupGrid(maze).objects, [...fixed, ...chests]);
+    assert.deepEqual(groupGrid(maze, monsters).objects, [...shared, ...chests]);
+    assert.deepEqual(groupGrid(maze, monsters, player.id).objects, shared);
+    assert.deepEqual(groupGrid(maze, monsters, other.id, encounters).objects, shared);
+    const selected = groupGrid(maze, monsters, player.id, encounters);
+    assert.deepEqual(selected.objects, [...shared, ...encounters.objects]);
+    assert.deepEqual(selected.monsters, [{ monster_id: 18, name: "Волк", count: 1 }]);
+    assert.deepEqual(selected.mimics, maze.mimics);
+    assert.equal(selected.chests, 2);
+    assert.deepEqual(groupGrid(maze, monsters, player.id, { ...encounters, objects: [] }).objects, shared);
+    assert.deepEqual(groupGrid(maze, monsters, player.id, { ...encounters, objects: [{ type: "CHEST", index: 2 }] }).objects, shared);
+    const cleared = groupGrid(maze, [], player.id, encounters);
+    assert.deepEqual(cleared.objects, [...fixed, ...encounters.objects]);
+    assert.deepEqual(cleared.monsters, []);
+    assert.deepEqual(cleared.mimics, []);
+    assert.equal(cleared.chests, 1);
     assert.deepEqual(maze, original);
 });
 
-test("ответ о встречах проверяет ученика, координаты, типы и ID монстров", async () => {
+test("обязательные общие позиции проверяют координаты, типы и ID в том числе у мимиков", async () => {
     const { readPositions } = await import("../src/pages/Admin/groups/positions.ts");
+    const valid = { ...roster, students: [], monsters: [...monsters, { ...monsters[0], index: 6 }] };
+    assert.equal(readPositions(valid, target, 35), valid);
+    for (const bad of [undefined, null, {}, [null], [{ type: "MONSTER", index: 2 }], [{ type: "CHEST", index: 2 }],
+        [{ ...monsters[0], type: "CAMP" }], [{ ...monsters[0], index: 35 }], [{ ...monsters[1], index: -1 }],
+        [{ ...monsters[0], monster_id: 0 }], [{ ...monsters[1], monster_id: "5" }], [...monsters, monsters[0]]]) {
+        assert.throws(() => readPositions({ ...roster, monsters: bad }, target, 35));
+    }
+});
+
+test("ученику принадлежат только обычные сундуки на свободных клетках", async () => {
+    const { readPositions } = await import("../src/pages/Admin/groups/positions.ts");
+    assert.throws(() => readPositions({ ...roster, encounters }, target, 35));
     for (const bad of [undefined, null, {}, { ...encounters, student_id: other.id }, { ...encounters, objects: null }]) {
         assert.throws(() => readPositions({ ...roster, encounters: bad }, target, 35, player.id));
     }
-    for (const objects of [[null], [{ type: "MONSTER", index: 4 }], [{ type: "START", index: 0 }],
+    for (const objects of [[null], [{ type: "MONSTER", index: 11, monster_id: 18 }], [{ type: "START", index: 0 }],
+        [{ type: "CHEST", index: 10, monster_id: 5 }], [...encounters.objects, ...encounters.objects],
         [{ type: "CHEST", index: 35 }], [{ type: "CHEST", index: -1 }], [{ type: "CHEST", index: 2, monster_id: "1" }],
         [{ type: "MONSTER", index: 4, monster_id: 0 }], [...encounters.objects, { type: "CHEST", index: 4 }]]) {
         assert.throws(() => readPositions({ ...roster, encounters: { ...encounters, objects } }, target, 35, player.id));

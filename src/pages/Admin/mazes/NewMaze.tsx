@@ -28,7 +28,7 @@ function NumberInput({ label, value, min, max, onChange }: NumberProps) {
 function Counter(props: NumberProps) {
     const { label, value, min, max, onChange } = props;
     return (
-        <div className="new-maze__counter">
+        <div className="new-maze__counter" role="group" aria-label={label}>
             <button type="button" className="maze-button maze-button--icon maze-button--quiet"
                 aria-label={`${text.minus} · ${label}`} disabled={value <= min}
                 onClick={() => onChange(Number.isFinite(value) ? value - 1 : min)}>

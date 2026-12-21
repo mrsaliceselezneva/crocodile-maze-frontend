@@ -102,7 +102,7 @@ export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "S
     | { action: "BUY"; item_id: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] };
-export type Command = { direction: Direction; confirmed?: boolean } | Action;
+export type Command = { direction: Direction } | Action;
 
 export type Run = Assignment & {
     steps: number;

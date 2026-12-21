@@ -102,12 +102,10 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
 
     return <div className="game-play" data-battle={fighting}>
         {dice}
-        {warning && <Dialog title={text.busyTitle} onClose={dismiss} footer={<>
-            <button type="button" className="maze-button" onClick={dismiss}>{text.stay}</button>
-            <button type="button" className="maze-button maze-button--accent"
-                onClick={() => play({ direction: warning.direction, confirmed: true })}>{text.goAnyway}</button>
-        </>}>
-            <p>{warning.message}</p>
+        {warning && <Dialog title={text.busyTitle} onClose={dismiss} footer={
+            <button type="button" className="maze-button maze-button--accent" onClick={dismiss}>{text.understood}</button>
+        }>
+            <p>{warning}</p>
         </Dialog>}
         <div className="game-turn" aria-busy={busy}>
             {error && <p className="game-panel" role="alert">{error.message}</p>}

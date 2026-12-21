@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { User } from "@/api/auth";
 import { ChangedPostError, deletePost, getPosts, postLimits, publishPost, updatePost, type Draft, type Post } from "@/api/posts";
 import Dialog from "@/components/Controls/Dialog";
+import GameTime from "@/components/Controls/GameTime";
 import Icon, { type IconName } from "@/components/Controls/Icon";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import entrance from "@/assets/maze/entrance.png";
@@ -13,7 +14,6 @@ import { defaultPageSize, pageCount } from "@/pagination";
 import { applyChange, parseRules, type Change, type Page } from "./model";
 import "./Posts.css";
 
-const date = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Moscow" });
 const icons: IconName[] = ["forward", "shield", "heart", "beast", "treasure", "camp"];
 const notice = { publish: text.published, edit: text.saved, delete: text.deleted };
 type Editor = { kind: "publish" } | { kind: "edit"; post: Post };
@@ -30,7 +30,7 @@ function Byline({ post, tools }: { post: Post; tools?: ReactNode }) {
                 </svg>{text.pinned}
             </span>}
             <strong>{post.author || text.author}</strong>
-            <time dateTime={post.created_at}>{date.format(new Date(post.created_at))}</time>
+            <GameTime at={post.created_at} longDate />
         </div>
         {tools}
     </div>;

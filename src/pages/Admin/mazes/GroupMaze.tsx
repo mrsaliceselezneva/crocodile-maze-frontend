@@ -38,10 +38,10 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
     const ownerId = owner?.id;
     const target = focus?.mode !== "auto" && requested === ownerId ? owner : undefined;
     const following = focus?.mode === "follow" ? target : undefined;
-    // Пока загружается новая карта, от предыдущего ответа нужны только метки учеников.
-    const encounters = !query.isPlaceholderData && !query.error && data?.encounters?.student_id === ownerId
-        ? data?.encounters : undefined;
-    const grid = useMemo(() => groupGrid(maze, ownerId, encounters), [maze, ownerId, encounters]);
+    // Пока загружаются сундуки выбранного ученика, общие позиции остаются на карте.
+    const monsters = data?.monsters;
+    const encounters = query.isPlaceholderData || query.error ? undefined : data?.encounters;
+    const grid = useMemo(() => groupGrid(maze, monsters, ownerId, encounters), [maze, monsters, ownerId, encounters]);
 
     // При появлении второго ученика показываем общую карту до явного выбора.
     // При исключении участника или сбросе прохождения снова выбираем из действующего списка.
@@ -101,10 +101,6 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
                 <Icon name="back" />{text.toGroup}
             </Link>
             {data && <strong><Icon name="users" />{data.group_name}</strong>}
-            {!query.error && cells.size > 0 && <span className="positions-view" role="status">
-                {owner ? <>{text.encounters} · <b title={fullName(owner)}>@{owner.username}</b>
-                    {!encounters && "…"}</> : text.chooseStudent}
-            </span>}
         </div>
         <div>
             <MazeBoard userId={userId} grid={grid} selected={following?.position ?? selected} onSelect={choose}
@@ -136,7 +132,7 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
                 </div>
                 <details className="positions-parameters">
                     <summary>{mazes.parameters}</summary>
-                    <Parameters maze={maze} />
+                    <Parameters maze={grid} />
                 </details>
             </MazeBoard>
         </div>

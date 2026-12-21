@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { createServer } from "vite";
+import game from "../src/i18n/ru/game.json" with { type: "json" };
+import groups from "../src/i18n/ru/groups.json" with { type: "json" };
+import { defaultPageSize } from "../src/pagination.ts";
+
+let vite;
+before(async () => {
+    vite = await createServer({
+        server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+        cacheDir: "node_modules/.vite-group-details-test", optimizeDeps: { noDiscovery: true, include: [] },
+    });
+});
+after(() => vite?.close());
+
+test("новые назначения идут первыми до пагинации, а номера и текущая карта ученика сохраняют порядок прохождения", async () => {
+    const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
+    const maze_count = defaultPageSize + 2;
+    const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3 };
+    const assignments = Array.from({ length: maze_count }, (_, index) => ({
+        id: 80 - index, maze_id: 50 - index, code: `MZ-${50 - index}`, width: 5, height: 7,
+        progress: index === 0 ? [{ student_id: 8, moves: 17, finished_at: "2026-07-14T08:01:00Z" }] : [],
+        closed: false, winner: null, closes_at: null, won_at: null,
+    }));
+    Object.assign(assignments.at(-1), {
+        winner: "fox", won_at: "2026-12-31T19:58:00Z", closes_at: "2026-12-31T23:00:00+03:00",
+    });
+    const group = { id: 3, student_count: 1, students: [student], maze_count, assignments };
+    const original = structuredClone(group);
+    const html = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group, busy: false })));
+    const rows = [...html.matchAll(/<td>(\d+)<\/td><th scope="row"><a[^>]*>(MZ-\d+)<\/a>/g)];
+    assert.deepEqual(rows.map(([, number, code]) => [Number(number), code]),
+        Array.from({ length: defaultPageSize }, (_, i) => [maze_count - i, assignments.at(-1 - i).code]));
+    assert.match(html, /<small>MZ-49<\/small>/);
+    assert.deepEqual(group, original);
+    for (const label of ["Добавить лабиринты", "Добавить учеников"]) {
+        const button = html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>.*?</button>`))?.[0];
+        assert.ok(button?.includes('aria-haspopup="dialog"'));
+        assert.match(button, /<svg.*<\/svg>Добавить<\/button>$/);
+    }
+    assert.match(html, /31\.12\.2026, 23:58<\/time>/);
+    assert.match(html, /01\.01\.2027, 00:00<\/time>/);
+    assert.doesNotMatch(html, /Москв|МСК|UTC/);
+});
+
+test("летом время в ленте также опережает всемирное на четыре часа", async () => {
+    const { default: Posts } = await vite.ssrLoadModule("/src/pages/Posts/Posts.tsx");
+    const client = new QueryClient();
+    const post = { id: 2, revision: 1, title: "Турнир", body: "Старт", author: "owl", is_rules: false,
+        created_at: "2026-07-19T20:04:00Z" };
+    client.setQueryData(["posts", 9, 1], { count: 1, results: [post] });
+    const html = renderToStaticMarkup(h(QueryClientProvider, { client },
+        h(MemoryRouter, null, h(Posts, { user: { id: 9, role: "STUDENT" } }))));
+    client.clear();
+    assert.match(html, /<time dateTime="2026-07-19T20:04:00Z">20 июля 2026.*00:04<\/time>/i);
+});
+
+test("подсказки о новых шагах, торговце и сроках прохождения называют полночь без часового пояса", () => {
+    for (const hint of [game.noSteps, game.shopRefresh, game.deadline, groups.sequence]) {
+        assert.match(hint, /в полночь/i);
+        assert.doesNotMatch(hint, /Москв|МСК|UTC/);
+    }
+});

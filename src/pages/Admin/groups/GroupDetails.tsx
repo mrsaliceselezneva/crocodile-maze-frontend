@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import GameTime from "@/components/Controls/GameTime";
 import Icon from "@/components/Controls/Icon";
 import Pagination from "@/components/Controls/Pagination";
 import Search from "@/components/Controls/Search";
@@ -20,12 +21,6 @@ type Props = {
     edit: (dialog: GroupDialog) => void;
     grant: GrantHandler;
 };
-
-const dates = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Moscow" });
-
-function MoscowTime({ at }: { at: string }) {
-    return <time dateTime={at}>{dates.format(new Date(at))} {text.moscow}</time>;
-}
 
 function useLocalPage<T>(items: T[]) {
     const [size, setSize] = useState(defaultPageSize);
@@ -55,7 +50,7 @@ function StudentProgress({ course, studentId, selected }: {
                 {text[state]}
             </strong>
             {run && <small>{text.moves} · {run.moves}
-                {run.finished_at && <> · <MoscowTime at={run.finished_at} /></>}</small>}
+                {run.finished_at && <> · <GameTime at={run.finished_at} /></>}</small>}
         </>
     );
 }
@@ -65,14 +60,16 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
     const [filter, setFilter] = useState("");
     const [target, setTarget] = useState<number>();
     const course = useMemo(() => courseFor(group.assignments), [group.assignments]);
+    // Номера и прогресс зависят от настоящей очереди. Меняем только порядок строк до разбиения на страницы.
+    const newestFirst = useMemo(() => [...course].reverse(), [course]);
     const selected = course.find(row => row.id === target);
     const term = filter.trim().replace(/^@+/, "").toLowerCase();
-    const maps = useLocalPage(course);
+    const maps = useLocalPage(newestFirst);
     const students = useLocalPage(group.students.filter(student =>
         !term || [fullName(student), student.last_name + " " + student.first_name, student.username]
             .some(name => name.toLowerCase().includes(term))));
     const options = [{ value: undefined, label: text.allMazes },
-        ...course.map(row => ({ value: row.id, label: row.number + ". " + row.code }))];
+        ...newestFirst.map(row => ({ value: row.id, label: row.number + ". " + row.code }))];
 
     return (
         <>
@@ -80,8 +77,9 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                 <div className="group-tools">
                     <h3>{text.mazes} <small>{group.maze_count}</small></h3>
                     <button className="maze-button maze-button--primary" type="button" disabled={busy}
+                        aria-label={text.addMazesButton} title={text.addMazesButton} aria-haspopup="dialog"
                         onClick={() => edit({ action: "mazes", group })}>
-                        <Icon name="plus" />{text.addMazes}
+                        <Icon name="plus" />{text.add}
                     </button>
                     {maps.pages}
                 </div>
@@ -102,7 +100,7 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                                                 {map.code}
                                             </Link>
                                             {map.closed ? <small>{text.closed}</small> : map.closes_at &&
-                                                <small>{text.closes} <MoscowTime at={map.closes_at} /></small>}
+                                                <small>{text.closes} <GameTime at={map.closes_at} /></small>}
                                         </th>
                                         <td>{map.width} × {map.height}</td>
                                         <td>
@@ -117,7 +115,7 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                                         </td>
                                         <td>{map.winner ? <>
                                             <CodeforcesHandle username={map.winner} />
-                                            {map.won_at && <small><MoscowTime at={map.won_at} /></small>}
+                                            {map.won_at && <small><GameTime at={map.won_at} /></small>}
                                         </> : "—"}</td>
                                         <td>
                                             <button className="maze-button maze-button--icon maze-button--quiet"
@@ -138,8 +136,9 @@ export default function GroupDetails({ group, busy, edit, grant }: Props) {
                 <div className="group-tools">
                     <h3>{text.students} <small>{group.student_count}</small></h3>
                     <button className="maze-button maze-button--primary" type="button" disabled={busy}
+                        aria-label={text.addStudents} title={text.addStudents} aria-haspopup="dialog"
                         onClick={() => edit({ action: "students", group })}>
-                        <Icon name="addUser" />{text.addStudents}
+                        <Icon name="addUser" />{text.add}
                     </button>
                     {!!group.students.length && (
                         <Search label={account.requests.search} value={filter}

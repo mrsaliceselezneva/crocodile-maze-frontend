@@ -125,8 +125,9 @@
 .new-maze__monster .monster-card { grid-column: 1 / -1; }
 .new-maze__add { justify-self: start; padding-inline: 5px; }
 .new-maze__monsters p:not(.maze-error) { color: var(--secondary); }
-.new-maze__object { justify-content: space-between; gap: 6px; }
+.new-maze__object { flex-wrap: wrap; gap: 8px 12px; }
 .new-maze__object span { gap: 10px; font-size: 15px; }
+.new-maze__object .new-maze__counter { flex: none; }
 
 .new-maze__counter {
     background: #141917;
@@ -162,7 +163,7 @@
     .new-maze .new-maze__objects {
         grid-column: 1 / -1;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 68px;
+        column-gap: clamp(24px, 5cqw, 56px);
     }
     .new-maze__objects h2 { grid-column: 1 / -1; }
 }

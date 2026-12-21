@@ -83,7 +83,7 @@ test("ход отправляет только направление и рев�
     client.clear();
 });
 
-test("предупреждение о бое не подтверждает переход автоматически", async t => {
+test("предупреждение о бое сохраняет шаг и не предлагает обойти блокировку", async t => {
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
     const calls = [];
@@ -95,8 +95,8 @@ test("предупреждение о бое не подтверждает пе�
     const api = gameApi(client, 42);
     await assert.rejects(api.move(9, "UP", 4), /Идёт бой/);
     assert.equal(calls.length, 1);
-    await api.move(9, "UP", 4, true);
-    assert.deepEqual(calls[1], { revision: 4, direction: "UP", confirmed: true });
+    await api.move(9, "UP", 4);
+    assert.deepEqual(calls[1], { revision: 4, direction: "UP" });
     client.clear();
 });
 
