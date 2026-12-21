@@ -11,6 +11,7 @@ import entrance from "@/assets/maze/entrance.png";
 import merchant from "@/assets/maze/merchant.png";
 import campfire from "@/assets/maze/campfire.png";
 import chest from "@/assets/maze/chest.png";
+import TorchArt from "@/components/TorchArt/TorchArt";
 import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { directions, keys, mapDirection, passageIndex, swipe, type Direction, type Run } from "./model";
@@ -44,9 +45,9 @@ export function PassageArt({ run, exits = visibleExits(run) }: { run: Run; exits
     const cell = run.cell === "EMPTY" ? text.corridor : mazes.types[run.cell];
     const overlay = overlayFor(run);
     return <>
-        <img className="maze-deck__art" src={src} draggable={false} alt={cell} />
-        {overlay && <img className={`maze-deck__art passage__overlay passage__overlay--${overlay}`}
-            src={overlays[overlay]} draggable={false} alt="" />}
+        <TorchArt className="maze-deck__art" src={src} alt={cell} />
+        {overlay && <TorchArt className={`maze-deck__art passage__overlay passage__overlay--${overlay}`}
+            src={overlays[overlay]} />}
     </>;
 }
 

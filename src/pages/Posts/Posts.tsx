@@ -5,6 +5,8 @@ import type { User } from "@/api/auth";
 import { ChangedPostError, deletePost, getPosts, postLimits, publishPost, updatePost, type Draft, type Post } from "@/api/posts";
 import Dialog from "@/components/Controls/Dialog";
 import Icon, { type IconName } from "@/components/Controls/Icon";
+import TorchArt from "@/components/TorchArt/TorchArt";
+import entrance from "@/assets/maze/entrance.png";
 import { common } from "@/i18n";
 import text from "@/i18n/ru/posts.json";
 import { defaultPageSize, pageCount } from "@/pagination";
@@ -38,6 +40,7 @@ function Rules({ post, student, tools }: { post: Post; student: boolean; tools?:
     const content = parseRules(post.body);
     return <article className="post post-rules">
         <header>
+            <TorchArt className="post-rules__art" src={entrance} alt="" />
             <Byline post={post} tools={tools} />
             <h2>{post.title}</h2>
             {content && <p>{content.intro}</p>}

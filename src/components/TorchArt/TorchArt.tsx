@@ -1,52 +1,36 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import entrance from "@/assets/maze/entrance.png";
 import mazeArt from "@/assets/account/mazeart.png";
+import left from "@/assets/maze/left.png";
+import right from "@/assets/maze/right.png";
+import straight from "@/assets/maze/straight.png";
+import leftUp from "@/assets/maze/left-straight.png";
+import rightUp from "@/assets/maze/straight-right.png";
+import campfire from "@/assets/maze/campfire.png";
+import merchant from "@/assets/maze/merchant.png";
+import { prepareForeground } from "./foreground";
+import { prepareTorch, type Torch } from "./wall";
 import "./TorchArt.css";
 
 type Props = { src: string; className?: string; alt?: string };
-type Flame = { x: number; top: number; base: number; radius: number; lean: number };
 
-const flames: Record<string, Flame> = {
-    [entrance]: { x: 320, top: 87, base: 145, radius: 16, lean: 2 },
-    [mazeArt]: { x: 329, top: 97, base: 148, radius: 13, lean: 2 },
+// Координаты пламени на исходных иллюстрациях. В остальных комнатах факелов нет.
+const torches: Record<string, Torch> = {
+    [entrance]: { x: 320, top: 87, base: 145, radius: 16 },
+    [mazeArt]: { x: 329, top: 97, base: 148, radius: 13 },
+    [left]: { x: 316, top: 99, base: 158, radius: 16 },
+    [right]: { x: 37, top: 106, base: 167, radius: 16 },
+    [straight]: { x: 316, top: 85, base: 145, radius: 16 },
+    [leftUp]: { x: 321, top: 86, base: 141, radius: 16 },
+    [rightUp]: { x: 36, top: 78, base: 134, radius: 16 },
 };
 
-function animateFlame(ctx: CanvasRenderingContext2D, { x, top, base, radius, lean }: Flame) {
-    const left = x - radius;
-    const frame = ctx.getImageData(left, top, radius * 2, base - top);
-    const original = frame.data.slice();
-    const { width, height, data } = frame;
-
-    function draw(t: number) {
-        data.set(original);
-        for (let y = 0; y < height; y++) {
-            const h = 1 - y / height;
-            const wave = Math.sin(4.2 * t - 4 * h) + 0.48 * Math.sin(8.7 * t - 10 * h);
-            const sway = height * 0.039 * wave * h * Math.min(1, y / 6);
-            const glow = 0.08 * Math.sin(8 * t - 5 * h) + 0.04 * Math.sin(15.7 * t - 8 * h);
-            const center = radius + lean * h;
-            const spread = radius * (1 - 0.65 * h);
-
-            for (let i = 1; i < width - 1; i++) {
-                const mask = Math.min(1, (spread - Math.abs(i - center)) / (radius / 4));
-                if (mask <= 0) continue;
-                const src = i - mask * sway;
-                const a = Math.floor(src);
-                const offset = (y * width + a) * 4;
-                const pixel = (y * width + i) * 4;
-                if (Math.max(original[pixel], original[offset], original[offset + 4]) < 140) continue;
-                const brightness = 1 + glow * mask * Math.min(1, h * 5);
-                for (let c = 0; c < 3; c++) {
-                    const value = original[offset + c];
-                    const next = original[offset + c + 4];
-                    data[pixel + c] = (value + (next - value) * (src - a)) * brightness;
-                }
-            }
-        }
-        ctx.putImageData(frame, left, top);
-    }
-
+function play(canvas: HTMLCanvasElement, image: HTMLImageElement, src: string) {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const draw = torches[src] ? prepareTorch(ctx, image, torches[src])
+        : prepareForeground(ctx, image, src === merchant);
     let visible = false;
     let animation = 0;
     let last = 0;
@@ -57,24 +41,29 @@ function animateFlame(ctx: CanvasRenderingContext2D, { x, top, base, radius, lea
         }
         animation = requestAnimationFrame(tick);
     }
-    function update() {
+    const update = () => {
         cancelAnimationFrame(animation);
         if (reduced.matches) {
-            frame.data.set(original);
-            ctx.putImageData(frame, left, top);
-        } else if (visible) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const height = canvas.width * image.naturalHeight / image.naturalWidth;
+            ctx.drawImage(image, 0, canvas.height - height, canvas.width, height);
+        } else if (visible && !document.hidden) {
             animation = requestAnimationFrame(tick);
         }
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
+    };
+    const observer = new IntersectionObserver(entries => {
+        visible = entries[entries.length - 1].isIntersecting;
         update();
     });
-    observer.observe(ctx.canvas);
+    observer.observe(canvas);
     reduced.addEventListener("change", update);
+    document.addEventListener("visibilitychange", update);
+    update();
     return () => {
+        observer.takeRecords();
         observer.disconnect();
         reduced.removeEventListener("change", update);
+        document.removeEventListener("visibilitychange", update);
         cancelAnimationFrame(animation);
     };
 }
@@ -82,37 +71,21 @@ function animateFlame(ctx: CanvasRenderingContext2D, { x, top, base, radius, lea
 export default function TorchArt({ src, className = "", alt = "" }: Props) {
     const canvas = useRef<HTMLCanvasElement>(null);
     const [image, setImage] = useState<HTMLImageElement | null>();
-    const flame = flames[src];
-    const classes = `torch-art ${className}`;
-
+    const animated = torches[src] || src === merchant || src === campfire;
+    const classes = animated ? `torch-art ${className}` : className;
     useLayoutEffect(() => {
         if (!image || !canvas.current) return;
-        const ctx = canvas.current.getContext("2d");
-        if (!ctx) {
-            setImage(null);
-            return;
-        }
-        ctx.drawImage(image, 0, 0);
-        return animateFlame(ctx, flame);
-    }, [image, flame]);
+        const stop = play(canvas.current, image, src);
+        if (!stop) setImage(null);
+        return stop;
+    }, [image, src]);
 
-    if (!flame || image?.getAttribute("src") !== src) {
-        const animate = flame && image !== null && "IntersectionObserver" in window;
-        return (
-            <img src={src} className={classes} alt={alt}
-                onLoad={animate ? event => setImage(event.currentTarget) : undefined}
-            />
-        );
+    if (!animated || image?.getAttribute("src") !== src) {
+        const animate = animated && image !== null && typeof IntersectionObserver !== "undefined";
+        return <img src={src} className={classes} alt={alt} draggable={false}
+            onLoad={animate ? event => setImage(event.currentTarget) : undefined} />;
     }
-    return (
-        <canvas
-            ref={canvas}
-            className={classes}
-            width={image.naturalWidth}
-            height={image.naturalHeight}
-            role={alt ? "img" : undefined}
-            aria-label={alt || undefined}
-            aria-hidden={!alt}
-        />
-    );
+    return <canvas ref={canvas} className={classes}
+        width={image.naturalWidth} height={image.naturalHeight}
+        role={alt ? "img" : undefined} aria-label={alt || undefined} aria-hidden={!alt} />;
 }

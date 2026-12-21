@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
+import TorchArt from "@/components/TorchArt/TorchArt";
 import entrance from "@/assets/maze/entrance.png";
 import { common, mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
@@ -26,7 +27,7 @@ function Result({ maze }: { maze: Assignment }) {
 
 function Groups({ queue, open }: { queue: Queue; open: Open }) {
     if (!queue.results.length) return <div className="game-empty">
-        <div className="maze-deck"><img className="maze-deck__art" src={entrance} alt="" /></div>
+        <div className="maze-deck"><TorchArt className="maze-deck__art" src={entrance} alt="" /></div>
         <h2>{text.empty}</h2><p>{text.noAssignments}</p>
     </div>;
     return <>{byGroup(queue.results).map(group => (

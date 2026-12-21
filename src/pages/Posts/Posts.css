@@ -48,12 +48,27 @@
     background: #452b26;
 }
 .post-rules header {
-    background:
-        linear-gradient(90deg, #19221c 30%, #19221cfa 52%, #19221c50 78%, #19221c00),
-        url("@/assets/maze/entrance.png") right 42% / 45% auto no-repeat, #19221c;
+    position: relative;
+    isolation: isolate;
+    background: #19221c;
     padding: var(--pad);
     border-bottom: 1px solid #444d42;
 }
+.post-rules__art {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    width: 45%;
+    height: 100%;
+    pointer-events: none;
+    object-fit: cover;
+    /* Держим факел в кадре даже при коротком заголовке. */
+    object-position: 89% 21%;
+    mask-image: linear-gradient(90deg, transparent 28%, #000b 60%, #000);
+}
+.post-rules .post-byline { margin-right: 10%; }
+.post-rules .post-meta { max-width: 70%; }
 .post-rules header h2 { max-width: 68%; font-size: clamp(29px, 3.3vw, 40px); }
 .post-rules header p { max-width: 62%; text-wrap: pretty; }
 .post-rules header > .maze-button { margin-top: 20px; text-decoration: none; }
@@ -80,12 +95,13 @@
 @media (max-width: 650px) {
     .post-feed { font-size: 15px; gap: 14px; }
     .post { border-radius: 17px; }
-    .post-rules header {
-        padding-top: 138px;
-        background:
-            linear-gradient(0deg, #19221c calc(100% - 155px), transparent calc(100% - 50px)),
-            linear-gradient(90deg, #19221c50, transparent, #19221c50),
-            url("@/assets/maze/entrance.png") center 36% / cover no-repeat, #19221c;
+    .post-rules header { --art-height: 138px; padding-top: var(--art-height); }
+    .post-rules .post-byline { margin-right: 0; }
+    .post-rules .post-meta { max-width: none; }
+    .post-rules__art {
+        width: 100%;
+        height: var(--art-height);
+        mask-image: linear-gradient(#000 50%, transparent);
     }
     .post-rules header p, .post-rules header h2 { max-width: none; }
     .post-rules h3 { font-size: 18px; }

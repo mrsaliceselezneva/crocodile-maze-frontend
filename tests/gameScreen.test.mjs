@@ -24,6 +24,7 @@ function assertOverlay(html, name) {
     const classes = layers[0].match(/class="([^"]+)"/)[1].split(/\s+/);
     assert.ok(classes.includes("passage__overlay"));
     assert.ok(classes.includes("passage__overlay--" + name));
+    assert.equal(classes.includes("torch-art"), name === "campfire" || name === "merchant");
     assert.ok(layers[0].includes("/" + name + '.png"'));
     const room = images.find(tag => tag.includes("maze-deck__art") && !tag.includes("passage__overlay"));
     assert.ok(room && images.indexOf(room) < images.indexOf(layers[0]));
@@ -59,6 +60,19 @@ test("экран ученика различает проход, сундук, �
             h(MemoryRouter, { initialEntries: [url] }, h(Game, { userId: 1 }))));
         client.clear();
         return html;
+    }
+    const empty = render({}, { results: [] }, "/game");
+    assert.match(empty, /Пока нет лабиринтов/);
+    assert.match(empty, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*maze-deck__art/);
+    for (const [directions, hasTorch] of [
+        [["LEFT"], true], [["RIGHT"], true], [["UP"], true],
+        [["LEFT", "UP"], true], [["RIGHT", "UP"], true],
+        [["DOWN"], false], [["LEFT", "RIGHT"], false], [["LEFT", "UP", "RIGHT"], false],
+    ]) {
+        const room = render({ cell: "EMPTY", steps: 4, position: 5, directions });
+        const art = room.match(/<img\b[^>]*maze-deck__art[^>]*>/)?.[0];
+        assert.ok(art);
+        assert.equal(art.includes("torch-art"), hasTorch, directions.join(", "));
     }
     for (const exits of [{ LEFT: "Влево", UP: "Вперёд", DOWN: "Назад" }, { RIGHT: "Вправо" }]) {
         const passage = render({ cell: "EMPTY", steps: 4, position: 5, directions: Object.keys(exits) });
@@ -208,6 +222,7 @@ test("правила закреплены, админ управляет все�
         const html = renderToStaticMarkup(h(QueryClientProvider, { client },
             h(MemoryRouter, null, h(Posts, { user: { id: 9, role } }))));
         assert.match(html, /Правила лабиринта/);
+        assert.match(html, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*post-rules__art/);
         assert.match(html, /Лечение/);
         assert.match(html, /&lt;b&gt;Привет&lt;\/b&gt;/);
         assert.ok(html.indexOf("Правила лабиринта") < html.indexOf("Объявление"));

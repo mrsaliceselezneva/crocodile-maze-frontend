@@ -109,6 +109,23 @@
 .passage__overlay--merchant { padding-inline: 8%; }
 .passage__overlay--campfire { padding: 0 12% 6%; }
 .passage__overlay--chest { padding: 0 14% 6%; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .passage__overlay--chest {
+        transform-origin: 50% 91%;
+        animation: chest-rattle 4.7s ease-in-out infinite;
+    }
+}
+
+@keyframes chest-rattle {
+    0%, 19%, 29%, 34%, 39%, 100% { transform: none; }
+    21% { transform: translateX(-.45%) rotate(-1.3deg); }
+    23% { transform: translate(.55%, -.55%) rotate(1.45deg); }
+    25% { transform: translateX(-.32%) rotate(-.8deg); }
+    27% { transform: rotate(.5deg); }
+    35.5% { transform: translateX(.3%) rotate(.75deg); }
+    37% { transform: rotate(-.55deg); }
+}
 .passage__card[data-tilt="LEFT"] { transform: translateX(-6px) rotate(-3deg); }
 .passage__card[data-tilt="RIGHT"] { transform: translateX(6px) rotate(3deg); }
 .passage__card[data-tilt="UP"] { transform: translateY(-7px) perspective(800px) rotateX(7deg); }
