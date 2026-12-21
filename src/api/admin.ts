@@ -14,10 +14,12 @@ type Options = {
 
 export class AdminApiError extends Error {
     readonly fields: Record<string, string[]>;
+    readonly status?: number;
 
-    constructor(message: string, fields: Record<string, string[]> = {}) {
+    constructor(message: string, fields: Record<string, string[]> = {}, status?: number) {
         super(message);
         this.fields = fields;
+        this.status = status;
     }
 }
 
@@ -27,9 +29,10 @@ function messagesFor(value: unknown): string[] {
 }
 
 function apiError(response: Response, data: unknown, path: string) {
-    if (response.status === 404) return new AdminApiError(/\/\d+(\/|$)/.test(path) ? admin.missing : admin.unavailable);
-    if (response.status === 413) return new AdminApiError(admin.large);
-    if (!data || typeof data !== "object" || response.status >= 500) return new AdminApiError(admin.error);
+    const { status } = response;
+    if (status === 404) return new AdminApiError(/\/\d+(\/|$)/.test(path) ? admin.missing : admin.unavailable, {}, status);
+    if (status === 413) return new AdminApiError(admin.large, {}, status);
+    if (!data || typeof data !== "object" || status >= 500) return new AdminApiError(admin.error, {}, status);
 
     const fields: Record<string, string[]> = {};
     const general: string[] = [];
@@ -39,7 +42,7 @@ function apiError(response: Response, data: unknown, path: string) {
         if (field === "non_field_errors" || field === "detail") general.push(...messages);
         else fields[field] = messages;
     }
-    return new AdminApiError(general.join(" ") || (Object.keys(fields).length ? errors.invalidFields : admin.error), fields);
+    return new AdminApiError(general.join(" ") || (Object.keys(fields).length ? errors.invalidFields : admin.error), fields, status);
 }
 
 export function adminRequest<T>(

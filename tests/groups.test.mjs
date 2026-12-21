@@ -18,7 +18,8 @@ function api(t, ...responses) {
     const calls = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         calls.push({ url, ...options });
-        return Response.json(responses.shift());
+        const answer = responses.shift();
+        return answer instanceof Response ? answer : Response.json(answer);
     });
     return { client, calls };
 }
@@ -172,9 +173,83 @@ test("несколько учеников на старте видны вмес�
     const four = { ...two, id: 23, position: 34, finished_at: "2026-12-21T11:00:00Z" };
     assert.deepEqual([...studentsByCell([one, two, three, four])], [[0, [one, two]], [34, [four]]]);
     assert.equal(positionStatus(one, false), "В бою");
+    assert.equal(positionStatus({ ...two, respawn_pending: true }, false), "Поражение");
     assert.equal(positionStatus(two, false), "В пути");
     assert.equal(positionStatus(three, false), "Не начат");
     assert.equal(positionStatus({ ...three, locked: true }, false), "Пока закрыт");
     assert.equal(positionStatus(two, true), "Закрыт");
     assert.equal(positionStatus(four, true), "Финиш");
+});
+
+const target = { groupId: group.id, mazeId: map.maze_id, assignmentId: map.id };
+const player = { ...student, position: 0, moves: 7, finished_at: null, in_battle: false, locked: false, respawn_pending: true };
+const other = { ...player, id: 21, username: "fox", respawn_pending: false };
+const roster = { group_id: group.id, group_name: group.name, maze_id: map.maze_id, assignment_id: map.id,
+    closed: false, students: [player, other] };
+const encounters = { student_id: player.id, objects: [
+    { type: "MONSTER", index: 4, monster_id: 18 }, { type: "CHEST", index: 8 }, { type: "CHEST", index: 9, monster_id: 5 },
+] };
+
+test("персональная карта запрашивает student_id и сохраняет все метки группы", async t => {
+    const { fetchPositions, studentsByCell } = await import("../src/pages/Admin/groups/positions.ts");
+    const { client, calls } = api(t, { ...roster, encounters });
+    const data = await fetchPositions(client, 1, target, 35, new AbortController().signal, player.id);
+    assert.equal(calls[0].url, "/api/admin/groups/12/mazes/23/positions/?assignment_id=7&student_id=8");
+    assert.deepEqual(data.encounters, encounters);
+    assert.deepEqual(studentsByCell(data.students).get(0), [player, other]);
+});
+
+test("при исчезновении участника запрашиваем общий список, ошибку назначения не повторяем бесконечно", async t => {
+    const { fetchPositions } = await import("../src/pages/Admin/groups/positions.ts");
+    const missing = () => Response.json({}, { status: 404 });
+    const remaining = { ...roster, students: [other] };
+    const { client, calls } = api(t, missing(), remaining, missing(), missing(), Response.json({}, { status: 500 }));
+    const fetch = () => fetchPositions(client, 1, target, 35, new AbortController().signal, player.id);
+    assert.deepEqual(await fetch(), remaining);
+    assert.equal(calls[1].url, "/api/admin/groups/12/mazes/23/positions/?assignment_id=7");
+    await assert.rejects(fetch(), { status: 404 });
+    assert.equal(calls.length, 4);
+    await assert.rejects(fetch(), { status: 500 });
+    assert.equal(calls.length, 5);
+});
+
+test("автовыбор только одного начавшего учитывает совпавшие позиции, сброс прохождения и уход участника", async () => {
+    const { encounterOwner } = await import("../src/pages/Admin/groups/positions.ts");
+    const idle = { ...other, position: null, moves: 0 };
+    assert.equal(encounterOwner([idle]), undefined);
+    assert.equal(encounterOwner([player, idle]), player);
+    assert.equal(encounterOwner([player, other]), undefined);
+    assert.equal(encounterOwner([player, other], other.id), other);
+    assert.equal(encounterOwner([player, idle], other.id), player);
+    assert.equal(encounterOwner([other], player.id), other);
+    assert.equal(encounterOwner([player, other], 999), undefined);
+});
+
+test("на карте группы нет исходных и чужих встреч, исчезают побеждённые монстры и открытые сундуки", async () => {
+    const { groupGrid } = await import("../src/pages/Admin/groups/positions.ts");
+    const fixed = [{ type: "START", index: 0 }, { type: "FINISH", index: 34 }, { type: "CAMP", index: 2 },
+        { type: "MERCHANT", index: 3 }];
+    const maze = { width: 5, height: 7, walls: Array(35).fill(0), objects: [...fixed,
+        { type: "MONSTER", monster_id: 18, index: 6 }, { type: "CHEST", index: 12 }] };
+    const original = structuredClone(maze);
+    assert.deepEqual(groupGrid(maze).objects, fixed);
+    assert.deepEqual(groupGrid(maze, player.id).objects, fixed);
+    assert.deepEqual(groupGrid(maze, other.id, encounters).objects, fixed);
+    assert.deepEqual(groupGrid(maze, player.id, encounters).objects, [...fixed, ...encounters.objects]);
+    assert.deepEqual(groupGrid(maze, player.id, { ...encounters, objects: [] }).objects, fixed);
+    assert.deepEqual(groupGrid(maze, player.id, { ...encounters, objects: [{ type: "CHEST", index: 2 }] }).objects, fixed);
+    assert.deepEqual(maze, original);
+});
+
+test("ответ о встречах проверяет ученика, координаты, типы и ID монстров", async () => {
+    const { readPositions } = await import("../src/pages/Admin/groups/positions.ts");
+    for (const bad of [undefined, null, {}, { ...encounters, student_id: other.id }, { ...encounters, objects: null }]) {
+        assert.throws(() => readPositions({ ...roster, encounters: bad }, target, 35, player.id));
+    }
+    for (const objects of [[null], [{ type: "MONSTER", index: 4 }], [{ type: "START", index: 0 }],
+        [{ type: "CHEST", index: 35 }], [{ type: "CHEST", index: -1 }], [{ type: "CHEST", index: 2, monster_id: "1" }],
+        [{ type: "MONSTER", index: 4, monster_id: 0 }], [...encounters.objects, { type: "CHEST", index: 4 }]]) {
+        assert.throws(() => readPositions({ ...roster, encounters: { ...encounters, objects } }, target, 35, player.id));
+    }
+    assert.throws(() => readPositions({ ...roster, students: [{ ...player, respawn_pending: "нет" }] }, target, 35));
 });

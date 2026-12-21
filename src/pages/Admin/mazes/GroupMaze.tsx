@@ -1,37 +1,55 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import Icon from "@/components/Controls/Icon";
 import Search from "@/components/Controls/Search";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { common, mazes } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { fullName } from "../groups/model";
-import { fetchPositions, positionStatus, studentsByCell, type GroupMap, type Player } from "../groups/positions";
+import { encounterOwner, fetchPositions, groupGrid, positionStatus, studentsByCell, type GroupMap, type Player } from "../groups/positions";
 import { Parameters } from "./BoardPanel";
 import MazeBoard, { Tool } from "./MazeBoard";
 import { coordinates, type SavedMaze } from "./model";
 import "./GroupMaze.css";
 
 type Props = { header: HTMLElement; userId: number; maze: SavedMaze; map: GroupMap };
+type Focus = { id: number; mode: "auto" | "follow" | "cell" };
 const empty: Player[] = [];
 
 export default function GroupMaze({ header, userId, maze, map }: Props) {
     const client = useQueryClient();
+    const [focus, show] = useState<Focus>();
+    const requested = focus?.id;
     const query = useQuery({
-        queryKey: ["admin-positions", userId, map.groupId, map.mazeId, map.assignmentId],
-        queryFn: ({ signal }) => fetchPositions(client, userId, map, maze.width * maze.height, signal),
+        queryKey: ["admin-positions", userId, map.groupId, map.mazeId, map.assignmentId, requested],
+        queryFn: ({ signal }) => fetchPositions(client, userId, map, maze.width * maze.height, signal, requested),
+        placeholderData: keepPreviousData,
         retry: false, gcTime: 0, networkMode: "always", refetchInterval: 5000,
     });
-    const data = query.error ? undefined : query.data;
+    const data = query.data;
     const students = data?.students ?? empty;
     const cells = useMemo(() => studentsByCell(students), [students]);
     const [selected, select] = useState(() => maze.objects.find(c => c.type === "START")?.index ?? 0);
     const [cell, filterCell] = useState<number>();
-    const [watch, follow] = useState<number>();
     const [filter, search] = useState("");
-    const target = students.find(player => player.id === watch && player.position !== null);
+    const owner = encounterOwner(students, focus?.mode === "auto" ? undefined : requested);
+    const ownerId = owner?.id;
+    const target = focus?.mode !== "auto" && requested === ownerId ? owner : undefined;
+    const following = focus?.mode === "follow" ? target : undefined;
+    // Пока загружается новая карта, от предыдущего ответа нужны только метки учеников.
+    const encounters = !query.isPlaceholderData && !query.error && data?.encounters?.student_id === ownerId
+        ? data?.encounters : undefined;
+    const grid = useMemo(() => groupGrid(maze, ownerId, encounters), [maze, ownerId, encounters]);
+
+    // При появлении второго ученика показываем общую карту до явного выбора.
+    // При исключении участника или сбросе прохождения снова выбираем из действующего списка.
+    useEffect(() => {
+        if (!data || query.isPlaceholderData || requested === ownerId) return;
+        show(ownerId === undefined ? undefined : { id: ownerId, mode: "auto" });
+    }, [data, query.isPlaceholderData, requested, ownerId]);
+
     const term = filter.trim().replace(/^@+/, "").toLowerCase();
     const matches = term ? students.filter(player => [fullName(player), player.username, player.last_name + " " + player.first_name]
         .some(value => value.toLowerCase().includes(term))) : students;
@@ -41,7 +59,7 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
 
     function choose(index: number) {
         select(index);
-        follow(undefined);
+        if (target) show({ id: target.id, mode: "cell" });
         filterCell(cells.has(index) ? index : undefined);
         search("");
     }
@@ -49,7 +67,11 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
     function locate(player: Player) {
         if (player.position === null) return;
         select(player.position);
-        follow(player.id === watch ? undefined : player.id);
+        if (player === following) {
+            show(encounterOwner(students) ? { id: player.id, mode: "auto" } : undefined);
+        } else {
+            show({ id: player.id, mode: "follow" });
+        }
         filterCell(undefined);
         search("");
     }
@@ -60,12 +82,13 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
         const status = positionStatus(player, !!data?.closed);
         return <li key={player.id}>
             <button type="button" className="position-row" disabled={!point} aria-pressed={player === target}
-                title={point ? text.locate + " · " + name : status} onClick={() => locate(player)}>
+                title={point ? (player === following ? text.unselect : text.locate) + " · " + name : status}
+                onClick={() => locate(player)}>
                 <DiceAvatar avatar={player.avatar} />
                 <span><strong>{name}</strong>{name !== player.username && <small>@{player.username}</small>}</span>
                 <span className="position-location">
                     {point && <strong>{point}</strong>}
-                    <small data-battle={player.in_battle}>{status}</small>
+                    <small data-battle={player.in_battle || player.respawn_pending}>{status}</small>
                 </span>
             </button>
         </li>;
@@ -78,10 +101,14 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
                 <Icon name="back" />{text.toGroup}
             </Link>
             {data && <strong><Icon name="users" />{data.group_name}</strong>}
+            {!query.error && cells.size > 0 && <span className="positions-view" role="status">
+                {owner ? <>{text.encounters} · <b title={fullName(owner)}>@{owner.username}</b>
+                    {!encounters && "…"}</> : text.chooseStudent}
+            </span>}
         </div>
         <div>
-            <MazeBoard userId={userId} grid={maze} selected={target?.position ?? selected} onSelect={choose}
-                tracking={{ cells, target, cell }}>
+            <MazeBoard userId={userId} grid={grid} selected={following?.position ?? selected} onSelect={choose}
+                tracking={{ cells, target, cell, follow: !!following }}>
                 <div className="positions-panel">
                     <div className="positions-title">
                         <h2>{text.students}{data && <span>{students.length}</span>}</h2>
@@ -104,7 +131,7 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
                                 {waiting.length > 0 && <ul className="positions-waiting">{waiting.map(row)}</ul>}
                             </>}
                         </div>
-                        <small className="positions-updates">{data.closed ? text.closed : text.autoRefresh}</small>
+                        {!query.error && <small className="positions-updates">{data.closed ? text.closed : text.autoRefresh}</small>}
                     </>}
                 </div>
                 <details className="positions-parameters">

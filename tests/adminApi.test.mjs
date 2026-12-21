@@ -101,7 +101,7 @@ test("ошибки отдельных полей и эффектов сохра�
         name: ["This field may not be blank."], effects: [{}, { code: ["Повтор эффекта"] }], detail: "Ошибка",
     }, { status: 400 }));
     await assert.rejects(adminRequest(client, 8, "items", { method: "POST", body: {} }),
-        new AdminApiError("Ошибка", { name: [auth.validation.required], effects: ["Повтор эффекта"] }));
+        new AdminApiError("Ошибка", { name: [auth.validation.required], effects: ["Повтор эффекта"] }, 400));
 });
 
 test("картинка загружается с авторизацией, при отправке файла границу multipart задаёт браузер", async t => {

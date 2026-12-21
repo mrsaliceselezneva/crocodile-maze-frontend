@@ -1,9 +1,10 @@
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
+import text from "@/i18n/ru/groups.json";
 import { fullName } from "../groups/model";
 import type { Player } from "../groups/positions";
 import { screenRow, type Size, type WindowRect } from "./geometry";
 
-export type Tracking = { cells: Map<number, Player[]>; target?: Player; cell?: number };
+export type Tracking = { cells: Map<number, Player[]>; target?: Player; cell?: number; follow: boolean };
 
 export default function PositionMarkers({ tracking, grid, view, gutter, hover, objects }: {
     tracking: Tracking; grid: Size; view: WindowRect; gutter: number; hover?: number; objects: ReadonlyMap<number, unknown>;
@@ -31,7 +32,8 @@ export default function PositionMarkers({ tracking, grid, view, gutter, hover, o
                 left: Math.max(0, Math.min(cols * scale - 190, anchor - 95)),
                 top: center < 64 ? center + size / 2 + 5 : center - size / 2 - 5,
                 transform: center < 64 ? undefined : "translateY(-100%)",
-            }}>{watching && hover !== index ? fullName(watching) : names}</span>}
+            }}>{watching ? <>{hover === index && <b>{text.selectedMarker} · </b>}{fullName(watching)}
+                {stacked && hover === index && " +" + (here.length - 1)}</> : names}</span>}
         </span>);
     }
     return <div className="position-layer" aria-hidden="true" style={{ top: gutter, left: gutter }}>{markers}</div>;

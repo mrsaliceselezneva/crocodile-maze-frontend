@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import "@/components/Controls/Controls.css";
 import type { User } from "@/api/auth";
 import { account, common, mazes } from "@/i18n";
@@ -96,6 +97,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const unsavedMaze = useRef(false);
     const groups = user.role === "ADMIN" && page.icon === "team";
     const studentGame = user.role === "STUDENT" && page.path === "/game";
+    const [params] = useSearchParams();
+    const run = studentGame ? Number(params.get("run")) : 0;
     const management = users || items || monsters || groups || manageMazes;
     const home = page.path === "/" && !guest;
     const backpack = page.path === "/backpack";
@@ -121,7 +124,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     />
                 )}
                 {manageMazes ? <div ref={setMazeHeader} className="maze-heading" /> : <h1>{page.title}</h1>}
-                {user.role === "STUDENT" && <Rewards key={`balance-${user.id}`} userId={user.id} covered={overlayOpen} />}
+                {user.role === "STUDENT" && <Rewards key={`balance-${user.id}`} userId={user.id} covered={overlayOpen}
+                    assignmentId={Number.isSafeInteger(run) && run > 0 ? run : undefined} />}
                 <AccountMenu
                     key={user.id}
                     user={user}

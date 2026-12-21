@@ -12,15 +12,18 @@ const parameters: Upgrade[] = [...statKeys, "max_health"];
 export function GrowthChoices({ stats, busy, onUpgrade }: {
     stats: StudentStats; busy: boolean; onUpgrade: (stat: Upgrade) => void;
 }) {
+    const limit = stats.health_limit ?? stats.max_health;
+    const health = stats.health == null ? limit : `${stats.health}/${limit}`;
     return <section className="student-growth" aria-label={text.growth} aria-busy={busy}>
         <div className="growth-points" role="status">{text.unspent} <strong>{stats.points}</strong></div>
         {parameters.map(stat => {
             const value = stats[stat];
             const maximum = value >= (stat === "max_health" ? 20 : 6);
             const step = stat === "max_health" ? 2 : 1;
+            const hp = stat === "max_health";
             return <div key={stat} className="growth-choice">
-                <span>{labels[stat]}</span>
-                <strong>{value}</strong>
+                <span>{hp && stats.health == null ? text.healthMax : labels[stat]}</span>
+                <strong>{hp ? health : value}</strong>
                 <button className="maze-button" type="button" disabled={busy || stats.in_battle || maximum || stats.points < 10}
                     aria-label={labels[stat] + " · " + (maximum ? text.upgradeMax :
                         `${text.upgrade} ${value} → ${value + step} · ${text.upgradeCost}`)}
@@ -34,17 +37,17 @@ export function GrowthChoices({ stats, busy, onUpgrade }: {
     </section>;
 }
 
-export default function StudentGrowth({ userId }: { userId: number }) {
+export default function StudentGrowth({ userId, assignmentId }: { userId: number; assignmentId?: number }) {
     const client = useQueryClient();
     const api = gameApi(client, userId);
-    const queryKey = ["student-stats", userId];
+    const queryKey = ["student-stats", userId, assignmentId];
     const sending = useRef(false);
     const query = useQuery({
-        queryKey, retry: false, gcTime: 0, queryFn: ({ signal }) => api.stats(signal),
+        queryKey, retry: false, gcTime: 0, queryFn: ({ signal }) => api.stats(signal, assignmentId),
         refetchInterval: 30000,
     });
     const mutation = useMutation({
-        mutationFn: ({ stat, revision }: { stat: Upgrade; revision: number }) => api.upgrade(stat, revision),
+        mutationFn: ({ stat, revision }: { stat: Upgrade; revision: number }) => api.upgrade(stat, revision, assignmentId),
         retry: false, networkMode: "always",
         onMutate: () => client.cancelQueries({ queryKey }),
         onSuccess: async stats => {

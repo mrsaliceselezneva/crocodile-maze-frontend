@@ -59,14 +59,20 @@
 .growth-points strong { color: var(--color-accent-text); font-size: 18px; }
 .growth-choice {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 3ch 114px;
+    grid-template-columns: minmax(0, 1fr) minmax(6ch, auto) 114px;
     align-items: center;
     gap: 10px;
     padding: 4px 0 4px 4px;
 }
 .growth-choice + .growth-choice { border-top: 1px solid #414940; }
 .growth-choice:last-child { padding-bottom: 0; }
-.growth-choice strong { text-align: center; font-size: 16px; }
+.growth-choice strong { text-align: center; font-size: 16px; overflow-wrap: anywhere; max-width: 10ch; }
+@media (max-width: 385px) {
+    .growth-choice { grid-template-columns: minmax(0, 1fr) minmax(5.5ch, auto) 95px; gap: 5px; font-size: 14px; }
+    .growth-choice strong { font-size: 14px; max-width: 7ch; }
+    .student-growth .growth-choice button { padding-inline: 5px; gap: 5px; }
+    .student-growth .growth-choice button span { padding-left: 5px; }
+}
 .growth-choice button { min-height: 44px; padding: 6px 8px; }
 .growth-choice button span {
     padding-left: 9px;

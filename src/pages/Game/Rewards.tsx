@@ -24,17 +24,17 @@ export function RewardSummary({ info }: { info: Balance }) {
     </>;
 }
 
-export function RewardsDialog({ userId, info, message, onClose }: {
-    userId: number; info?: Balance; message?: string; onClose: () => void;
+export function RewardsDialog({ userId, assignmentId, info, message, onClose }: {
+    userId: number; assignmentId?: number; info?: Balance; message?: string; onClose: () => void;
 }) {
     return <Dialog title={text.balance} className="student-rewards" onClose={onClose} footer={null}>
         {info ? <RewardSummary info={info} /> : !message && <p role="status">{common.loading}</p>}
         {message && <p role="alert" className="maze-error">{message}</p>}
-        <StudentGrowth userId={userId} />
+        <StudentGrowth key={assignmentId} userId={userId} assignmentId={assignmentId} />
     </Dialog>;
 }
 
-export default function Rewards({ userId, covered }: { userId: number; covered: boolean }) {
+export default function Rewards({ userId, covered, assignmentId }: { userId: number; covered: boolean; assignmentId?: number }) {
     const [open, setOpen] = useState(false);
     const client = useQueryClient();
     const { data: info, error, refetch } = useQuery({
@@ -60,6 +60,6 @@ export default function Rewards({ userId, covered }: { userId: number; covered: 
             <span title={text.bonus}>{multiplier}</span>
             <span title={text.gold}><Icon name="coin" />{coins}</span>
         </button>
-        {open && <RewardsDialog userId={userId} info={info} message={message} onClose={() => setOpen(false)} />}
+        {open && <RewardsDialog userId={userId} assignmentId={assignmentId} info={info} message={message} onClose={() => setOpen(false)} />}
     </>;
 }

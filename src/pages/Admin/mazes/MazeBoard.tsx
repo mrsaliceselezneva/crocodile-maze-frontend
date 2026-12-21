@@ -84,22 +84,37 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
     const cell = objects.get(selected);
     const editable = !!onChange;
     const inspected = !editable && inspecting && isEncounter(cell) ? cell : undefined;
-    const target = tracking?.target?.position;
-    const targetId = tracking?.target?.id;
+    const followed = tracking?.follow ? tracking.target : undefined;
+    const trackingView = useRef<{ id: number; index: number; paused: boolean } | null>(null);
 
-    // При обновлении списка двигаем камеру только за выбранным учеником.
+    // У карты группы обновляются и сами объекты. Они не должны сдвигать камеру или закрывать панель.
     useLayoutEffect(() => {
-        if (target == null) return;
+        const last = trackingView.current;
+        if (!followed || followed.position === null) {
+            trackingView.current = null;
+            return;
+        }
+        const index = followed.position;
+        const first = last?.id !== followed.id;
+        if (!first && (last.paused || last.index === index)) return;
+        trackingView.current = { id: followed.id, index, paused: false };
+        move(camera => ({
+            x: index % grid.width + .5, y: screenRow(index, grid) + .5,
+            scale: first ? Math.max(camera.scale || initialScale, 48) : camera.scale,
+        }));
+        if (!first) return;
         setInspecting(false);
         setPanel(false);
-        move(previous => ({
-            x: target % grid.width + .5, y: screenRow(target, grid) + .5,
-            scale: Math.max(previous.scale || initialScale, 48),
-        }));
         if (window.matchMedia("(max-width: 910px)").matches) {
             board.current?.querySelector(".board-main")?.scrollIntoView({ block: "nearest" });
         }
-    }, [target, targetId, grid, initialScale]);
+    }, [followed, grid, initialScale]);
+
+    // После ручного сдвига оставляем зелёную метку, а камеру возвращаем только при новом выборе.
+    function moveByHand(next: View) {
+        if (trackingView.current) trackingView.current.paused = true;
+        move(next);
+    }
 
     function selectCell(index: number) {
         onSelect(index);
@@ -116,7 +131,7 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
     }
 
     const { hover, setHover, handlers } = useBoardNavigation({
-        field, grid, area, gutter, view, move, editWalls: editable,
+        field, grid, area, gutter, view, move: moveByHand, editWalls: editable,
         onPick: pan ? undefined : hit => {
             if (hit.edge && onChange) onChange(toggleWall(grid, hit.edge));
             else selectCell(hit.index);
@@ -209,7 +224,7 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
                         <Tool name="minus" label={text.zoomOut} disabled={view.scale <= Math.min(12, view.fit)}
                             action={() => zoom(.8)} />
                         <button className="maze-button" type="button" aria-label={text.fit} title={text.fit}
-                            onClick={() => move({ x: grid.width / 2, y: grid.height / 2, scale: view.fit })}>
+                            onClick={() => moveByHand({ x: grid.width / 2, y: grid.height / 2, scale: view.fit })}>
                             {Math.round(view.scale / baseScale * 100)}%
                         </button>
                         <Tool name="plus" label={text.zoomIn} disabled={view.scale >= maxScale} action={() => zoom(1.25)} />

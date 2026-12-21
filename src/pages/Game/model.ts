@@ -45,7 +45,14 @@ export type Option = {
     stat?: Stat; bonus?: number;
 };
 export type Upgrade = Stat | "max_health";
-export type StudentStats = CombatStats & { max_health: number; points: number; in_battle: boolean; revision: number };
+export type StudentStats = CombatStats & {
+    max_health: number;
+    health: number | null;
+    health_limit: number;
+    points: number;
+    in_battle: boolean;
+    revision: number;
+};
 export type Roll = {
     side: "HERO" | "MONSTER"; face: number; stat: Stat; bonus: number; target: number; damage: number; dodged: boolean;
 };

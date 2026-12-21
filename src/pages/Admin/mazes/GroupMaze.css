@@ -2,6 +2,8 @@
 .positions-bar .maze-back { text-decoration: none; }
 .positions-bar strong { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .positions-bar strong svg { flex: none; color: var(--color-accent-text); }
+.positions-view { font-size: 14px; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.positions-view b, .position-label b { color: #ddf7a9; }
 .positions-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .positions-panel p { margin: 0; font-size: 14px; color: var(--muted); }
 .positions-panel .maze-error { color: #ffaaa1; }

@@ -27,10 +27,10 @@ export type Rewards = {
 };
 
 export function gameApi(client: QueryClient, userId: number) {
-    function request<T>(path: string, signal?: AbortSignal, body?: object): Promise<T> {
+    function request<T>(path: string, signal?: AbortSignal, body?: object, query?: URLSearchParams): Promise<T> {
         return withUserAccess(client, userId, async access => {
             const response = await authorizedRequest(path, access, {
-                scope: "game", signal, allowMissing: true,
+                scope: "game", signal, query, allowMissing: true,
                 ...(body && {
                     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
                 }),
@@ -46,6 +46,8 @@ export function gameApi(client: QueryClient, userId: number) {
             return data;
         });
     }
+    const statsQuery = (assignmentId?: number) => assignmentId
+        ? new URLSearchParams({ assignment_id: String(assignmentId) }) : undefined;
     return {
         queue: (signal: AbortSignal) => request<Queue>("", signal),
         game: (id: number, signal: AbortSignal) => request<Run>(String(id), signal),
@@ -63,7 +65,9 @@ export function gameApi(client: QueryClient, userId: number) {
         offerImage: (id: number, itemId: number, signal: AbortSignal) =>
             userImage(client, userId, "game", `${id}/offer-image/${itemId}`, signal),
         rewards: (signal: AbortSignal) => request<Rewards>("rewards", signal),
-        stats: (signal: AbortSignal) => request<StudentStats>("stats", signal),
-        upgrade: (stat: Upgrade, revision: number) => request<StudentStats>("stats", undefined, { stat, revision }),
+        stats: (signal: AbortSignal, assignmentId?: number) =>
+            request<StudentStats>("stats", signal, undefined, statsQuery(assignmentId)),
+        upgrade: (stat: Upgrade, revision: number, assignmentId?: number) =>
+            request<StudentStats>("stats", undefined, { stat, revision }, statsQuery(assignmentId)),
     };
 }

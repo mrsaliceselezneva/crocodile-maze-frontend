@@ -41,6 +41,11 @@ test("улучшение отправляет только выбранную х
     assert.equal(options.method, "POST");
     assert.deepEqual(JSON.parse(options.body), { stat: "dexterity", revision: 3 });
     assert.equal(fetch.mock.calls[0].arguments[0], url);
+    await api.stats(new AbortController().signal, 6);
+    await api.upgrade("max_health", 4, 6);
+    assert.equal(fetch.mock.calls[2].arguments[0], "/api/game/stats/?assignment_id=6");
+    assert.equal(fetch.mock.calls[3].arguments[0], "/api/game/stats/?assignment_id=6");
+    assert.deepEqual(JSON.parse(fetch.mock.calls[3].arguments[1].body), { stat: "max_health", revision: 4 });
 });
 
 test("шапка, компактный баланс с улучшениями и рюкзак ученика с двуручным луком", async t => {
@@ -55,7 +60,7 @@ test("шапка, компактный баланс с улучшениями и
     const { default: Inventory } = await vite.ssrLoadModule("/src/pages/Inventory/InventoryPage.tsx");
     const { GrowthChoices } = await vite.ssrLoadModule("/src/pages/Game/StudentGrowth.tsx");
     const render = element => renderToStaticMarkup(h(QueryClientProvider, { client }, element));
-    const base = { points: 10, max_health: 10, strength: 1, dexterity: 1, intellect: 1, in_battle: false };
+    const base = { points: 10, health: 8, health_limit: 10, max_health: 10, strength: 1, dexterity: 1, intellect: 1, in_battle: false };
     const growth = (stats, busy = false) => render(h(GrowthChoices, { stats: { ...base, ...stats }, busy }));
     assert.equal(growth().match(/<button\b(?![^>]*disabled)/g).length, 4);
     const lockedGrowth = growth({ in_battle: true });
@@ -68,8 +73,14 @@ test("шапка, компактный баланс с улучшениями и
     client.setQueryData(rewardsKey(8), info);
     assert.match(render(h(Rewards, { userId: 8 })), /Шаги 35 · Множитель ×1,3 · Золото 9/);
     assert.doesNotMatch(render(h(Rewards, { userId: 9 })), /Шаги 35|Золото 9/);
-    client.setQueryData(["student-stats", 8], base);
-    const summary = render(h(RewardsDialog, { userId: 8, info, onClose() {} }));
+    assert.ok(growth({ health: 0 }).includes(">0/10<"));
+    assert.ok(growth({ health: 11, health_limit: 13 }).includes(">11/13<"));
+    assert.match(growth({ health: null }), /Макс. здоровье/);
+    client.setQueryData(["student-stats", 8, 6], base);
+    client.setQueryData(["student-stats", 8, 7], { ...base, health: 4 });
+    const summary = render(h(RewardsDialog, { userId: 8, assignmentId: 6, info, onClose() {} }));
+    assert.ok(summary.includes(">8/10<"));
+    assert.ok(!summary.includes(">4/10<"));
     assert.equal(summary.match(/Закрыть/g).length, 1);
     assert.equal(summary.match(/<button\b/g).length, 5);
     assert.match(summary, /Шаги<\/dt><dd>35/);
