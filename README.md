@@ -145,6 +145,12 @@ Vite перенаправляет запросы `/api` в Django. Чтобы п
 - `npm run lint` проверяет код с помощью Oxlint.
 - `npm run build` создаёт сборку в `dist/`.
 
+## Публикация
+
+После отправки в `main` [Frontend CI](https://github.com/mrsaliceselezneva/crocodile-maze-frontend/actions/workflows/ci.yml) запускает проверки и собирает приложение. Сервер автоматически публикует версию после успешного CI обеих текущих веток `main`. Если поменялся только интерфейс, API продолжает работать.
+
+[Production status](https://github.com/mrsaliceselezneva/crocodile-maze-frontend/actions/workflows/production.yml) сверяет коммит с [опубликованной версией](https://crcdlmaze.duckdns.org/release.json) и проверяет готовность API. [Настройка и диагностика](https://github.com/mrsaliceselezneva/crocodile-maze-backend/blob/main/deploy/auto/README.md) описаны в репозитории сервера.
+
 ## Тексты интерфейса
 
 Русские тексты лежат в `src/i18n/ru/`. Для правки подписи достаточно поменять значение в JSON.
