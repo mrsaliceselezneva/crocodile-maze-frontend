@@ -5,7 +5,7 @@ import { sessionQuery } from "../src/auth/session.ts";
 import { inventoryRequest } from "../src/api/inventory.ts";
 import { inventory } from "../src/i18n/index.ts";
 import {
-    exchangedItems, firstFreeCell, fits, itemStat, occupiedSlots, occupants, secondHalf, slotLabel,
+    book, exchangedItems, firstFreeCell, fits, itemStat, occupiedSlots, occupants, secondHalf, slotLabel, slots,
 } from "../src/pages/Inventory/slots.ts";
 
 const sword = {
@@ -29,6 +29,34 @@ function api(t, ...responses) {
     });
     return { client, calls };
 }
+
+test("книга хранит только свитки, большой занимает любую пару соседних страниц", async t => {
+    const spell = { ...sword, category: "SPELL", magic_effect: "THUNDER", mana_cost: 3,
+        allowed_stats: ["intellect"], action_type: "QUICK" };
+    const large = { ...spell, size: "LARGE" };
+    assert.deepEqual(book, ["spell_1", "spell_2", "spell_3", "spell_4"]);
+    for (const slot of slots) {
+        assert.equal(fits(spell, slot), book.includes(slot));
+        assert.equal(fits(large, slot), book.slice(0, -1).includes(slot));
+    }
+    for (const slot of book) {
+        for (const item of [sword, armor, potion, staff]) assert.equal(fits(item, slot), false);
+    }
+    assert.equal(firstFreeCell([], spell), undefined);
+    const center = entry(1, "spell_2", large);
+    const other = entry(2, "spell_4", spell);
+    assert.deepEqual(occupiedSlots(center), ["spell_2", "spell_3"]);
+    assert.deepEqual(exchangedItems([center, other], center, "spell_3"), [other]);
+    assert.equal(secondHalf("spell_3"), "spell_4");
+    assert.equal(slotLabel("spell_3", true), "Стр. 3–4");
+    const { client } = api(t, ...[
+        [center, other], [center, entry(3, "spell_3", spell)], [entry(4, "bag_1", spell)],
+        [entry(5, "spell_4", large)], [entry(6, "spell_1", potion)],
+    ].map(items => Response.json({ items })));
+    assert.deepEqual((await inventoryRequest(client, 8)).items, [center, other]);
+    for (let i = 0; i < 4; i++) await assert.rejects(inventoryRequest(client, 8), /рюкзака/);
+    client.clear();
+});
 
 test("при смене оружия обе руки освобождаются для одного экземпляра посоха", () => {
     const pair = [entry(1, "right_hand"), entry(2, "left_hand")];
@@ -90,8 +118,18 @@ test("шлем остаётся при обмене лёгкого доспех�
     }
     const plate = entry(4, "bag_2", { ...armor, armor_part: "BODY" });
     assert.ok(!fits(plate.item, "armor_2"));
-    assert.ok(!fits(plate.item, "armor_3"));
+    assert.ok(fits(plate.item, "armor_3"));
     assert.deepEqual(exchangedItems(pieces, plate, "armor_1"), pieces.slice(0, 2));
+    assert.deepEqual(exchangedItems(pieces, plate, "armor_3"), [pieces[0], pieces[2]]);
+    const above = { ...plate, slot: "armor_3" };
+    const below = { ...plate, slot: "armor_1" };
+    assert.deepEqual(occupiedSlots(above), ["armor_3", "armor_1"]);
+    assert.equal(secondHalf("armor_3"), "armor_1");
+    assert.equal(slotLabel("armor_3", true), inventory.armorHelmet);
+    assert.deepEqual(exchangedItems([above], pieces[2], "armor_3"), []);
+    assert.deepEqual(exchangedItems([above, pieces[1]], pieces[2], "armor_3"), [pieces[1]]);
+    assert.deepEqual(exchangedItems([below, pieces[2]], pieces[1], "armor_2"), [pieces[2]]);
+    assert.deepEqual(exchangedItems([above, pieces[1]], above, "armor_1"), [pieces[1]]);
     const items = [...pieces, plate, entry(5, "bag_1")];
     const { client } = api(t, Response.json({ items }));
     assert.deepEqual(await inventoryRequest(client, 8), { items });

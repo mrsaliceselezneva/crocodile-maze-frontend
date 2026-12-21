@@ -13,8 +13,8 @@ const cards = [
     { command: { action: "FLEE" }, title: "Побег", source: "Манёвр", effect: "40%", speed: 2 },
 ];
 
-test("веер из 3–8 карт ставит выбранную по центру, остальные распределяет по двум сторонам", () => {
-    for (let count = 3; count <= 8; count++) {
+test("веер из 3–13 карт ставит выбранную по центру, остальные распределяет по двум сторонам", () => {
+    for (let count = 3; count <= 13; count++) {
         for (let current = 0; current < count; current++) {
             const places = Array.from({ length: count }, (_, i) => fanPlace(i, current, count));
             const positions = places.map(({ offset, sideCount }) => offset / sideCount);
@@ -70,6 +70,13 @@ test("выбор карты и применение разделены, при �
     assert.match(markup, /data-action="ATTACK"[^>]*>Атаковать<\/button>/);
     assert.match(markup, /aria-label="Предыдущая карта"/);
     assert.match(markup, /aria-label="Следующая карта"/);
+    const spell = { command: { action: "CAST", item_id: 5 }, title: "Буря", source: "Стр. 2", speed: 0,
+        hint: "Гром · Мана −2", effect: "5 урона" };
+    const caster = render([spell, ...cards]);
+    assert.match(caster, /data-action="CAST"[^>]*>Прочитать<\/button>/);
+    assert.match(caster, /Гром · Мана −2 · Без затрат действий/);
+    assert.equal(caster.match(/data-action=/g).length, 1);
+    assert.match(render([{ ...spell, reason: "Не хватает маны" }]), /disabled=""[^>]*>Не хватает маны/);
     const blocked = render(cards.map(card => ({ ...card, reason: "Осталось одно действие." })));
     assert.match(blocked, /data-action="ATTACK"[^>]*disabled[^>]*>Осталось одно действие\.<\/button>/);
     assert.doesNotMatch(render(cards, true), /<button\b(?![^>]*disabled)/);

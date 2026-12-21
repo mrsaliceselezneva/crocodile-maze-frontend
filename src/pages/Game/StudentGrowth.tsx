@@ -7,9 +7,9 @@ import text from "@/i18n/ru/game.json";
 import { gameApi, studentStatsKey } from "./api";
 import type { StudentStats, Upgrade } from "./model";
 
-const labels = { ...items.stats, max_health: text.health };
-const parameters: Upgrade[] = ["max_health", ...statKeys];
-const icons = { max_health: "heart", strength: "sword", dexterity: "bolt", intellect: "brain" } as const;
+const labels = { ...items.stats, max_health: text.health, max_mana: items.effects.mana };
+const parameters: Upgrade[] = ["max_health", "max_mana", ...statKeys];
+const icons = { max_health: "heart", max_mana: "mana", strength: "sword", dexterity: "bolt", intellect: "brain" } as const;
 const plural = new Intl.PluralRules("ru");
 
 function price(points: number) {
@@ -22,22 +22,26 @@ export function GrowthChoices({ stats, busy, onUpgrade }: {
 }) {
     const limit = stats.health_limit ?? stats.max_health;
     const health = stats.health == null ? limit : `${stats.health}/${limit}`;
+    const manaLimit = stats.mana_limit ?? stats.max_mana;
+    const mana = stats.mana == null ? manaLimit : `${stats.mana}/${manaLimit}`;
     return <section className="student-growth" aria-label={text.growth} aria-busy={busy}>
         <div className="growth-points" role="status">{text.unspent} <strong>{stats.points}</strong></div>
         {parameters.map(stat => {
             const value = stats[stat];
             const hp = stat === "max_health";
+            const mp = stat === "max_mana";
             const cost = stats.costs[stat];
-            const label = hp && stats.health == null ? text.healthMax : labels[stat];
+            if (mp && value == null) return null;
+            const label = hp && stats.health == null ? text.healthMax : mp && stats.mana == null ? text.manaMax : labels[stat];
             const action = `${labels[stat]} · ${text.upgrade} ${value} → ${value + 1} · ${price(cost)}`;
             return <div key={stat} className={`growth-choice growth-choice--${stat}`}>
                 <span className="growth-choice__label">{label}</span>
-                <strong><Icon name={icons[stat]} />{hp ? health : value}</strong>
+                <strong><Icon name={icons[stat]} />{hp ? health : mp ? mana : value}</strong>
                 <button className="maze-button" type="button" disabled={busy || stats.in_battle || stats.points < cost}
                     aria-label={action} title={stats.in_battle ? text.upgradeLock : action}
                     aria-description={stats.in_battle ? text.upgradeLock : undefined}
                     onClick={event => { if (event.detail <= 1) onUpgrade(stat); }}>
-                    +1<span>{hp ? price(cost) : cost + " " + text.pointShort}</span>
+                    +1<span>{hp || mp ? price(cost) : cost + " " + text.pointShort}</span>
                 </button>
             </div>;
         })}

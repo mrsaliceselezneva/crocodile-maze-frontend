@@ -1,21 +1,35 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import Icon from "@/components/Controls/Icon";
 import Steps from "@/components/Controls/Steps";
 import { usePopover } from "@/components/Controls/usePopover";
 import text from "@/i18n/ru/groups.json";
-import { maxSteps, type Student } from "./model";
+import { maxSteps, resources, type Resource, type Student } from "./model";
 import type { Change } from "./requests";
 
-type Grant = Extract<Change, { action: "steps" }>;
+type Grant = Extract<Change, { action: "grant" }>;
 export type GrantHandler = (command: Grant, done: () => void) => void;
 
-export default function StepGrant({ groupId, student, busy, grant }: {
-    groupId: number; student: Student; busy: boolean; grant: GrantHandler;
-}) {
+type Props = { groupId: number; student: Student; busy: boolean; grant: GrantHandler; teacher: boolean };
+const icons = { steps: <Steps />, coins: <Icon name="coin" />, points: <Icon name="student" /> };
+
+export default function StudentBalances(props: Props) {
+    return <div className="group-balances" aria-live="polite">
+        {resources.map(resource => props.teacher
+            ? <span key={resource} className="group-balance" data-resource={resource} title={text[resource]}>
+                {icons[resource]}{props.student[resource]}
+            </span>
+            : <ResourceGrant key={resource} resource={resource} {...props} />)}
+    </div>;
+}
+
+function ResourceGrant({ groupId, student, busy, grant, resource }: Props & { resource: Resource }) {
     const { id, open, setOpen, popup, trigger } = usePopover("right");
     const [amount, setAmount] = useState("1");
     const attempt = useRef<Grant | null>(null);
-    const available = maxSteps - student.steps;
-    const label = available ? text.grant : text.fullBalance;
+    const balance = student[resource];
+    const limit = resource === "steps" ? maxSteps : Number.MAX_SAFE_INTEGER;
+    const available = Math.min(maxSteps, limit - balance);
+    const label = available ? text.grant[resource] : text[resource] + " · " + text.fullBalance;
     useLayoutEffect(() => {
         if (!open) return;
         const input = popup.current?.querySelector("input");
@@ -26,21 +40,21 @@ export default function StepGrant({ groupId, student, busy, grant }: {
     return (
         <>
             <button type="button" className="maze-button group-balance" ref={trigger} title={label}
-                aria-label={label + " · " + student.username + " · " + student.steps}
+                data-resource={resource} aria-label={label + " · " + student.username + " · " + balance}
                 aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? id : undefined}
                 onClick={() => setOpen(!open)} disabled={busy || !available}>
-                <Steps />{student.steps}
+                {icons[resource]}{balance}
             </button>
             {open && (
                 <div className="maze-popup group-grant" ref={popup} id={id} role="dialog" popover="manual"
-                    aria-label={text.grant}>
+                    aria-label={label}>
                     <form onSubmit={event => {
                         event.preventDefault();
                         if (busy) return;
                         // Повтор после сетевой ошибки должен использовать тот же ключ начисления.
                         if (attempt.current?.amount !== Number(amount)) {
                             attempt.current = {
-                                action: "steps", groupId, studentId: student.id, amount: Number(amount),
+                                action: "grant", groupId, studentId: student.id, resource, amount: Number(amount),
                                 requestId: crypto.randomUUID(),
                             };
                         }
@@ -51,7 +65,7 @@ export default function StepGrant({ groupId, student, busy, grant }: {
                             trigger.current?.focus({ preventScroll: true });
                         });
                     }}>
-                        <label className="maze-field">{text.amount}
+                        <label className="maze-field">{text.amount[resource]}
                             <input className="maze-input" type="number" step={1} required inputMode="numeric"
                                 min={1} max={available} value={amount} onChange={event => setAmount(event.target.value)}
                                 disabled={busy} />

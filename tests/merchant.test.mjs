@@ -52,6 +52,28 @@ test("без снаряжения в каталоге продаётся тол�
     }
 });
 
+test("витрина с синим зельем и большим свитком показывает тип ресурса, стоимость и место", t => {
+    const mana = { ...large, id: -7, illustration: "mana_potion", offer_index: 4, name: "Большое зелье маны",
+        effects: [{ code: "mana", value: 5 }] };
+    const scroll = { ...sword, category: "SPELL", size: "LARGE", offer_index: 5, name: "Вспышка", remaining: 1,
+        allowed_stats: ["intellect"], magic_effect: "THUNDER", mana_cost: 4 };
+    const html = render(t, MarketGrid, { shop: { buy: [small, mana, scroll] }, coins: 15 });
+    assert.match(html, /#3685dc/);
+    assert.match(html, /Мана <b>\+5/);
+    assert.match(html, /2 соседние страницы книги/);
+    assert.match(html, /Гром · Мана −4/);
+    assert.match(html, /Купить · Вспышка · 12 · Монеты · Позиция №6/);
+    const potion = { name: mana.name, id: 67, resource: "mana", speed: 1, slot: "bag_1", value: 5 };
+    const hero = { potions: [potion], weapons: [], shields: [], swaps: [], health: 5, max_health: 5, mana: 0, max_mana: 5 };
+    assert.match(render(t, Player, { hero, battle: null }), /\+5 маны/);
+    const active = render(t, Player, { hero, battle: { remaining: 1 } }, [{ id: 67, item: mana, slot: "bag_1" }]);
+    assert.match(active, /data-action="USE" title=/);
+    assert.match(active, /\+5 маны/);
+    const full = { ...hero, mana: 5, health: 2 };
+    assert.equal(render(t, Player, { hero: full, battle: null }), "");
+    assert.match(render(t, Player, { hero: full, battle: { remaining: 2 } }), /data-action="USE" disabled[^>]*Мана уже полная/);
+});
+
 test("на витрине три одинаковых меча, покупка одного не блокирует остальные", t => {
     const buy = [small, ...[1, 2, 3].map(offer_index => ({
         ...sword, offer_index, remaining: offer_index === 2 ? 0 : 1,

@@ -236,7 +236,7 @@ test("награда босса гарантирована для любой а�
     assert.equal(query.get("boss_reward"), "true");
     assert.equal(query.get("search"), "настой");
     assert.notEqual(query.get("category"), "WEAPON");
-    for (const category of ["WEAPON", "ARMOR", "SHIELD", "CONSUMABLE"]) {
+    for (const category of ["WEAPON", "ARMOR", "SHIELD", "SPELL"]) {
         const item = { ...newItem({ mode: "create" }), category, ...categoryDefaults(category), id: 8, name: "Награда",
             image: null, is_archived: false, is_active: true, mimic_chance: category === "WEAPON" ? 11 : 0 };
         assert.equal(readDrop(item, true).chance, 100);

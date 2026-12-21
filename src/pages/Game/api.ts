@@ -67,7 +67,7 @@ export function gameApi(client: QueryClient, userId: number) {
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,
-                ...(["PITCH", "USE", "ATTACK", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
+                ...(["PITCH", "USE", "ATTACK", "CAST", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
                     && { item_id: command.item_id }),
                 ...(command.action === "TAKE" && { discard_ids: command.discard_ids }),
                 ...(command.action === "BUY" && { offer_index: command.offer_index }),

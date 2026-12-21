@@ -4,7 +4,7 @@ import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import ItemCard from "@/components/ItemCard/ItemCard";
 import { inventory as text } from "@/i18n";
-import { cells, equipment, firstFreeCell, hands, isCell, exchangedItems, pockets,
+import { book, cells, equipment, firstFreeCell, hands, isCell, exchangedItems, pockets,
     slotLabel, type Entry, type Slot } from "./slots";
 import { useInventoryPicture } from "./useInventory";
 
@@ -29,7 +29,7 @@ export default function MoveDialog({ userId, entry, entries, busy, inBattle, err
     const available = inBattle ? [] : entry.destinations;
     const free = !isCell(entry.slot) && firstFreeCell(entries, item);
     const large = item.size === "LARGE";
-    const choices = [...hands, ...pockets, ...equipment].filter(slot =>
+    const choices = [...hands, ...pockets, ...equipment, ...book].filter(slot =>
         available.includes(slot) && !(large && (
             (slot === "left_hand" && available.includes("right_hand")) ||
             (slot === "armor_2" && available.includes("armor_1"))

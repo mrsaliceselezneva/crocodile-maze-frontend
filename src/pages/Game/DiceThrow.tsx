@@ -59,8 +59,8 @@ export default function DiceThrow({ rolls, victory, onDone }: Props) {
                 <span className="game-die" key={index}><Die roll={roll} /></span>
                 <span className="game-die__label" key={"result-" + index}>
                     <strong>{roll.face === 20 && <>{text.critical} · </>}{result}</strong>
-                    <span>d20 · {roll.face}{roll.side === "HERO" && roll.face !== 1 && roll.face !== 20 &&
-                        <> + {roll.bonus} {text.versus} {roll.target}</>}</span>
+                    <span>d20 · {roll.face}{roll.face !== 1 && roll.face !== 20 &&
+                        <> {roll.bonus < 0 ? "−" : "+"} {Math.abs(roll.bonus)} {text.versus} {roll.target}</>}</span>
                     {victory && last && <span className="game-die__victory"><EnemyHearts count={0} /> {text.victory}</span>}
                 </span>
             </span>

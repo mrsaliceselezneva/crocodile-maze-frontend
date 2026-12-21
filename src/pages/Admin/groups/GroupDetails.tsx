@@ -11,7 +11,7 @@ import text from "@/i18n/ru/groups.json";
 import { defaultPageSize, pageCount } from "@/pagination";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
 import type { GroupDialog } from "./GroupDialogs";
-import StepGrant, { type GrantHandler } from "./StepGrant";
+import StudentBalances, { type GrantHandler } from "./StudentBalances";
 import { mapLink } from "./positions";
 import { courseFor, fullName, studentResult, type Course, type Group } from "./model";
 
@@ -159,7 +159,7 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                         <table className="group-students">
                             <thead><tr>
                                 <th>{account.requests.applicant}</th><th>{adminUsers.columns.username}</th>
-                                <th>{text.steps}</th><th>{text.progress}</th><th aria-label={text.removeStudent} />
+                                <th>{text.balance}</th><th>{text.progress}</th><th aria-label={text.removeStudent} />
                             </tr></thead>
                             <tbody>
                                 {students.rows.map(student => (
@@ -168,8 +168,8 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                                             <DiceAvatar avatar={student.avatar} />{fullName(student)}
                                         </div></th>
                                         <td><CodeforcesHandle username={student.username} /></td>
-                                        <td>{teacher ? student.steps :
-                                            <StepGrant groupId={group.id} student={student} busy={busy} grant={grant} />}</td>
+                                        <td><StudentBalances groupId={group.id} student={student}
+                                            teacher={teacher} busy={busy} grant={grant} /></td>
                                         <td>{course.length ? <StudentProgress course={course} selected={selected}
                                             studentId={student.id} /> : "—"}</td>
                                         <td>

@@ -7,7 +7,7 @@ import {
 } from "../src/pages/Admin/groups/model.ts";
 import { candidates, changeGroup, groupRequest } from "../src/pages/Admin/groups/requests.ts";
 
-const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3 };
+const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3, coins: 7, points: 2 };
 const map = { id: 7, maze_id: 23, code: "MZ-0023", width: 5, height: 7, path_length: 14,
     winner: null, won_at: null, closes_at: null, closed: false, progress: [] };
 const group = { teacher: null, invitations: [], id: 12, name: "7А", student_count: 1, maze_count: 1, students: [student], assignments: [map] };
@@ -83,19 +83,28 @@ test("исключение из группы и снятие карты удал
     ]);
 });
 
-test("повтор начисления после сбоя отправляет тот же request_id и количество шагов", async t => {
-    const { client, calls } = api(t, {}, { ...group, students: [{ ...student, steps: 10 }] });
-    const operation = { action: "steps", groupId: group.id, studentId: student.id, amount: 7, requestId: crypto.randomUUID() };
-    await assert.rejects(changeGroup(client, 1, operation));
-    const updated = await changeGroup(client, 1, operation);
-    assert.equal(updated.students[0].steps, 10);
-    for (const call of calls) {
-        assert.equal(call.method, "POST");
-        assert.equal(call.url, "/api/admin/groups/12/steps/");
-        assert.deepEqual(JSON.parse(call.body), { student_id: 8, amount: 7, request_id: operation.requestId });
-    }
-    for (const amount of [-1, 0, 3.5, maxSteps + 1]) assert.throws(() => groupRequest({ ...operation, amount }));
-});
+for (const resource of ["steps", "coins", "points"]) {
+    test("повтор начисления после сбоя сохраняет ключ, сумму и ресурс " + resource, async t => {
+        const fresh = { ...student, [resource]: student[resource] + 7 };
+        const { client, calls } = api(t, {}, { ...group, students: [fresh] });
+        const operation = {
+            action: "grant", groupId: group.id, studentId: student.id, resource, amount: 7, requestId: crypto.randomUUID(),
+        };
+        await assert.rejects(changeGroup(client, 1, operation));
+        const updated = await changeGroup(client, 1, operation);
+        assert.deepEqual(updated.students, [fresh]);
+        assert.equal(calls.length, 2);
+        for (const call of calls) {
+            assert.equal(call.method, "POST");
+            assert.equal(call.url, "/api/admin/groups/12/steps/");
+            assert.deepEqual(JSON.parse(call.body), {
+                student_id: 8, amount: 7, resource: resource.toUpperCase(), request_id: operation.requestId,
+            });
+        }
+        assert.throws(() => groupRequest({ ...operation, resource: "level" }));
+        for (const amount of [-1, 0, 3.5, maxSteps + 1]) assert.throws(() => groupRequest({ ...operation, amount }));
+    });
+}
 
 test("даже победитель ждёт полуночи на той же карте, что и остальные ученики", () => {
     const progress = { student_id: 8, moves: 19, finished_at: "2026-12-20T14:00:00Z" };
@@ -139,6 +148,8 @@ test("контроль ответа охватывает чужую группу
     for (const fields of [
         { student_count: 2 }, { maze_count: 2, assignments: [map, map] },
         { students: [{ ...student, steps: -1 }] }, { students: [{ ...student, steps: null }] },
+        { students: [{ ...student, points: -1 }] }, { students: [{ ...student, coins: 1.5 }] },
+        { students: [{ ...student, points: Number.MAX_SAFE_INTEGER + 1 }] }, { students: [{ ...student, coins: null }] },
         { assignments: [{ ...map, progress: [{ student_id: 9, moves: 1, finished_at: null }] }] },
         { assignments: [{ ...map, won_at: "bad" }] },
         { assignments: [{ ...map, closes_at: "bad" }] },

@@ -1,9 +1,9 @@
 import type { mazes } from "../../i18n/index.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
 import type { GameMonster } from "../../components/MonsterCard/monster.ts";
-import type { GameItem } from "../../components/ItemCard/item.ts";
+import { spellOnly, type GameItem, type MagicEffect } from "../../components/ItemCard/item.ts";
 import type { CombatStats, Stat } from "../../components/combatStats.ts";
-import { damageLabel, type Cell, type Slot } from "../Inventory/slots.ts";
+import { damageLabel, type Cell, type Page, type Slot } from "../Inventory/slots.ts";
 
 // По часовой стрелке. Каждый поворот сдвигает направление на четверть круга.
 export const directions = ["UP", "RIGHT", "DOWN", "LEFT"] as const;
@@ -44,13 +44,20 @@ export type Encounter = Pick<GameMonster,
 export type Option = {
     id: number; name: string; description: string; value: number; speed: 1 | 2;
     stat?: Stat; bonus?: number;
+    mana_cost?: number; magic_effect?: MagicEffect | "";
 };
-export type Upgrade = Stat | "max_health";
+export type Spell = Omit<Option, "speed" | "stat"> & {
+    speed: 0; stat: "intellect"; slot: Page; mana_cost: number; magic_effect: MagicEffect | "";
+};
+export type Upgrade = Stat | "max_health" | "max_mana";
 export type StudentStats = CombatStats & {
     costs: Record<Upgrade, number>;
     max_health: number;
     health: number | null;
     health_limit: number;
+    max_mana: number;
+    mana: number | null;
+    mana_limit: number;
     points: number;
     in_battle: boolean;
     revision: number;
@@ -59,21 +66,26 @@ export type Roll = {
     side: "HERO" | "MONSTER"; face: number; stat: Stat; bonus: number; target: number; damage: number; dodged: boolean;
 };
 // До появления slot все доступные зелья лежали в карманах.
-export type Potion = Option & { slot?: Cell | "pocket_1" | "pocket_2" };
+export type Potion = Option & { slot?: Cell | "pocket_1" | "pocket_2"; resource?: "health" | "mana" };
 export type PotionGroup = Potion & { count: number; source: "bag" | "pocket" };
 export type Hero = CombatStats & {
     health: number;
     max_health: number;
+    mana: number;
+    max_mana: number;
     defense: number;
     coins: number;
     weapons: Option[];
     shields: Option[];
+    spells: Spell[];
     swaps: { item_id: number; hand_id: number; incoming: string; outgoing: string; to_bag: boolean }[];
     potions: Potion[];
     tent_id: number | null;
     loot: Loot | null;
 };
 export type Battle = {
+    hero_effects: MagicEffect[];
+    enemy_effects: MagicEffect[];
     dodge_chance: number;
     flee_chance: number;
     dodging: boolean;
@@ -106,7 +118,7 @@ export function refreshInterval(shop?: Shop | null, now = Date.now()) {
 }
 
 export type CardAction = { action: "DODGE" | "FLEE" }
-    | { action: "ATTACK" | "GUARD" | "USE"; item_id: number }
+    | { action: "ATTACK" | "GUARD" | "USE" | "CAST"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
 export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
     | { action: "PITCH"; item_id: number }
@@ -153,11 +165,35 @@ export function groupPotions(potions: Potion[]) {
     for (const potion of potions) {
         const source = potion.slot?.startsWith("bag_") ? "bag" : "pocket";
         const same = groups.find(p => p.name === potion.name && p.value === potion.value
+            && (p.resource ?? "health") === (potion.resource ?? "health")
             && p.source === source && p.description === potion.description);
         if (same) same.count++;
         else groups.push({ ...potion, speed: 1, source, count: 1 });
     }
     return groups;
+}
+
+export function potionBlocked(hero: Hero, potion: Potion) {
+    if (potion.resource === "mana") return hero.mana < hero.max_mana ? undefined : text.fullMana;
+    return hero.health < hero.max_health ? undefined : text.fullHealth;
+}
+
+export function potionEffect(potion: Potion) {
+    return (potion.resource === "mana" ? text.restoreMana : text.heal).replace("{value}", String(potion.value));
+}
+
+export function spellBlocked(spell: Spell, hero: Hero, battle: Battle) {
+    const effect = spell.magic_effect;
+    if (spellOnly(effect)) {
+        const friendly = battle.hero_effects ?? [];
+        const hostile = battle.enemy_effects ?? [];
+        if (effect === "LUCK" || effect === "CRIT") {
+            if (friendly.includes("LUCK") || friendly.includes("CRIT")) return text.luckActive;
+        } else if (effect === "JINX" || effect === "FUMBLE") {
+            if (hostile.includes("JINX") || hostile.includes("FUMBLE")) return text.jinxActive;
+        } else if ((effect === "ECHO" ? friendly : hostile).includes(effect)) return text.magicActive;
+    }
+    if (!(spell.mana_cost > 0 && spell.mana_cost <= hero.mana)) return text.needMana;
 }
 
 export function effectText(value: number, effect: string) {
@@ -187,13 +223,17 @@ export function canPlay(run: Run, command: Command): boolean {
         return !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
     }
     const remaining = run.battle?.remaining ?? 2;
-    if (command.action === "USE") return remaining >= 1 && run.hero.health < run.hero.max_health
-        && run.hero.potions.some(p => p.id === command.item_id);
+    if (command.action === "USE") return remaining >= 1
+        && run.hero.potions.some(p => p.id === command.item_id && !potionBlocked(run.hero, p));
+    if (command.action === "CAST") {
+        const spell = run.hero.spells?.find(option => option.id === command.item_id);
+        return !!run.battle && !!run.encounter && !!spell && !spellBlocked(spell, run.hero, run.battle);
+    }
     if (command.action === "ATTACK" || command.action === "GUARD") {
         const options = command.action === "ATTACK" ? run.hero.weapons : run.hero.shields;
         return !!run.battle && options.some(w => w.id === command.item_id && w.speed <= remaining);
     }
-    if (command.action === "END_TURN") return !!run.battle && remaining === 1;
+    if (command.action === "END_TURN") return !!run.battle && (remaining === 1 || remaining === 2);
     if (command.action === "DODGE") return !!run.battle && !run.battle.dodging;
     if (command.action === "FLEE") return !!run.battle && remaining === 2;
     if (command.action === "SWAP") return !!run.battle && run.hero.swaps.some(

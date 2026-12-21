@@ -46,6 +46,8 @@ test("улучшение отправляет только выбранную х
     assert.equal(fetch.mock.calls[2].arguments[0], "/api/game/stats/?assignment_id=6");
     assert.equal(fetch.mock.calls[3].arguments[0], "/api/game/stats/?assignment_id=6");
     assert.deepEqual(JSON.parse(fetch.mock.calls[3].arguments[1].body), { stat: "max_health", revision: 4 });
+    await api.upgrade("max_mana", 5, 6);
+    assert.deepEqual(JSON.parse(fetch.mock.calls[4].arguments[1].body), { stat: "max_mana", revision: 5 });
 });
 
 test("шапка, компактный баланс с улучшениями и рюкзак ученика с двуручным луком", async t => {
@@ -92,6 +94,11 @@ test("шапка, компактный баланс с улучшениями и
     assert.ok(growth({ health: 0 }).includes(">0/5<"));
     assert.ok(growth({ health: 11, health_limit: 13 }).includes(">11/13<"));
     assert.match(growth({ health: null }), /Макс. здоровье/);
+    const magic = { max_mana: 5, mana_limit: 7, mana: 0, costs: { ...base.costs, max_mana: 6 } };
+    assert.match(growth(magic), /Мана · Улучшить 5 → 6 · 6 баллов/);
+    assert.match(growth(magic), />0\/7</);
+    assert.match(growth({ ...magic, mana: null }), /Макс. мана/);
+    assert.equal(growth({ ...magic, in_battle: true }).match(/ disabled/g).length, 5);
     client.setQueryData(["student-stats", 8, 6], base);
     client.setQueryData(["student-stats", 8, 7], { ...base, health: 4 });
     const summary = render(h("div", null, h(Rewards, { info }), h(StudentGrowth, { userId: 8, assignmentId: 6 })));
@@ -126,22 +133,40 @@ test("шапка, компактный баланс с улучшениями и
     assert.match(inventory, /Карман II · Кинжал · 1 урон · Маленький · Быстрое действие/);
     assert.match(inventory, /0\/3/);
     assert.deepEqual([...inventory.matchAll(/data-slot="([^"]+)"/g)].map(match => match[1]),
-        ["right_hand", "pocket_1", "pocket_2", "bag_1", "bag_2", "bag_3", "armor_3", "armor_1", "armor_2"]);
+        ["right_hand", "pocket_1", "pocket_2", "bag_1", "bag_2", "bag_3", "armor_3", "armor_1", "armor_2",
+            "spell_1", "spell_2", "spell_3", "spell_4"]);
+    assert.match(inventory, /Книга заклинаний/);
+    assert.match(inventory, /0\/4/);
     assert.doesNotMatch(inventory, /Аксессуар/);
     const plate = { ...bow, category: "ARMOR", armor_part: "BODY", name: "Латы", damage: null, defense: 3, illustration: null };
     const helm = { ...plate, size: "SMALL", armor_part: "HELMET", name: "Шлем" };
+    const scroll = { ...bow, name: "Отзвук", category: "SPELL", magic_effect: "ECHO", mana_cost: 2,
+        action_type: "QUICK", allowed_stats: ["intellect"], damage: 0, illustration: null };
     client.setQueryData(["inventory", 8], { items: [
         { id: 1, slot: "bag_2", item: bow, destinations: ["bag_1"] },
         { ...items[1], slot: "bag_1" },
         { id: 4, slot: "armor_1", item: plate, destinations: [] },
         { id: 5, slot: "armor_3", item: helm, destinations: [] },
+        { id: 6, slot: "spell_2", item: scroll, destinations: ["spell_1", "spell_3"] },
     ] });
     const packed = render(h(MemoryRouter, null, h(Inventory, { userId: 8 })));
     assert.match(packed, /3\/3/);
+    assert.match(packed, /2\/4/);
+    assert.match(packed, /Стр. 2–3 · Отзвук · Без броска d20 · Эхо · Мана −2/);
+    assert.doesNotMatch(packed, /data-slot="spell_3"/);
     assert.match(packed, /Ячейки 2–3 · Лук/);
     assert.match(packed, /Доспех и ботинки · Латы/);
     assert.match(packed, /Шлем · Шлем/);
     assert.doesNotMatch(packed, /data-slot="(?:bag_3|armor_2)"/);
+    const boots = { ...helm, armor_part: "BOOTS", name: "Сапоги" };
+    client.setQueryData(["inventory", 8], { items: [
+        { id: 4, slot: "armor_3", item: plate, destinations: ["armor_1"] },
+        { id: 5, slot: "armor_2", item: boots, destinations: [] },
+    ] });
+    const shifted = render(h(MemoryRouter, null, h(Inventory, { userId: 8 })));
+    assert.match(shifted, /Шлем и доспех · Латы/);
+    assert.match(shifted, /Ботинки · Сапоги/);
+    assert.doesNotMatch(shifted, /data-slot="armor_1"/);
 
     const { default: Card } = await vite.ssrLoadModule("/src/components/ItemCard/ItemCard.tsx");
     const { default: Fields } = await vite.ssrLoadModule("/src/pages/Admin/items/ItemFields.tsx");
@@ -150,9 +175,13 @@ test("шапка, компактный баланс с улучшениями и
     assert.match(preview, /Быстрое · 1 действие/);
     assert.match(preview, /выпить прямо из рюкзака/);
     assert.doesNotMatch(preview, /Полное действие/);
-    const editor = render(h(Fields, { values: largePotion, errors: {}, disabled: false }));
-    assert.match(editor, /<input[^>]*id="item_action_type"[^>]*readOnly=""[^>]*value="Быстрое · 1 действие"/);
-    assert.doesNotMatch(editor, /<button[^>]*id="item_action_type"/);
+    const editor = render(h(Fields, { values: scroll, errors: {}, disabled: false }));
+    assert.match(editor, /<input[^>]*id="item_action_type"[^>]*readOnly=""[^>]*value="Без затрат действий"/);
+    assert.doesNotMatch(editor, /item_damage|item_allowed_stats|Добавить эффект/);
+    assert.match(editor, /без урона и броска d20/);
+    const spellCard = render(h(Card, { item: scroll }));
+    assert.match(spellCard, /Эхо · Мана −2/);
+    assert.doesNotMatch(spellCard, /Характеристики атаки|Урон/);
     const shield = { ...bow, name: "Страж", category: "SHIELD", illustration: null, size: "SMALL", damage: null, defense: 3 };
     const card = render(h(Card, { item: shield }));
     assert.match(card, /Щит/);

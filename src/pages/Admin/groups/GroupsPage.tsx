@@ -141,10 +141,10 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
                 void client.invalidateQueries({ queryKey: ["admin-maze", userId] });
             }
             setDialog(undefined);
-            notify(text.success[command.action]);
+            notify(text.success[command.action === "grant" ? command.resource : command.action]);
         },
         onError: (error, command) => {
-            if (command.action === "steps") notify(message(error), "error");
+            if (command.action === "grant") notify(message(error), "error");
         },
     });
 

@@ -121,6 +121,27 @@ test("экран ученика различает проход, сундук, �
     assert.doesNotMatch(combat, /Мимик|<details|Действия и награды|Посмотреть рюкзак|17 \/ 20/);
     assert.match(combat, /Здоровье 5 \/ 10/);
     assert.match(combat, /Защита 11/);
+    const spell = { id: 7, name: "Огненный шар", slot: "spell_1", mana_cost: 2, magic_effect: "FIRE",
+        speed: 0, stat: "intellect", bonus: 0, value: 3 };
+    const caster = { ...hero, mana: 2, max_mana: 5, defense: -2,
+        spells: [spell, { ...spell, id: 8, name: "Отзвук", slot: "spell_2", magic_effect: "ECHO", value: 0, mana_cost: 4 }],
+        weapons: [{ ...hero.weapons[0], stat: "dexterity", bonus: 0, magic_effect: "COLD", mana_cost: 3 }] };
+    const casting = render({ ...battle, hero: caster, battle: { ...battle.battle, defense: -1,
+        hero_effects: ["ECHO", "FIRE", "COLD"], enemy_effects: ["POISON", "THUNDER", "CURSE", "WEAKNESS", "SILENCE"] } });
+    assert.match(casting, /Мана 2 \/ 5/);
+    assert.match(casting, /Защита 8/);
+    assert.match(casting, /Защита 9/);
+    assert.match(casting, /data-fan="spells" data-count="2"/);
+    assert.equal(casting.match(/data-action="CAST"/g).length, 2);
+    assert.match(casting, /data-action="CAST" title="[^"]+Интеллект \+0[^"]+Огонь · Мана −2/);
+    assert.match(casting, /data-action="CAST" disabled[^>]*Уже действует[^>]*Без броска d20/);
+    assert.match(render({ ...battle, hero: caster }), /data-action="CAST" disabled[^>]*Не хватает маны/);
+    assert.doesNotMatch(casting, /0 урона|undefined/);
+    assert.match(casting, /data-action="ATTACK" title="[^"]+Ловкость \+0[^"]+без чар/);
+    for (const effect of ["Слабость", "Эхо", "Яд", "Огонь", "Холод", "Гром", "Молчание", "Проклятие"]) {
+        assert.ok(casting.includes(">" + effect + "<"));
+    }
+    assert.doesNotMatch(render({ cell: "EMPTY", hero: caster }), /data-action="CAST"/);
     for (const [health, hearts] of [[6, 3], [5, 3], [4, 2], [3, 2], [2, 1], [1, 1]]) {
         const html = render({ ...battle, encounter: { ...battle.encounter, health: 6 },
             battle: { ...battle.battle, health } });
@@ -145,6 +166,7 @@ test("экран ученика различает проход, сундук, �
     assert.match(ready, /data-action="DODGE" disabled.*Уклонение готово/);
     const fresh = render({ ...battle, battle: { ...battle.battle, remaining: 2, flee_chance: 39 } });
     assert.match(fresh, /data-action="FLEE"(?! disabled).*Шанс 39%/);
+    assert.match(fresh, /Пропустить ход/);
     assert.match(combat, /data-action="GUARD"/);
     assert.match(combat, /Завершить ход/);
     assert.match(combat, /Раунд 3 · Твой ход/);
@@ -184,6 +206,8 @@ test("экран ученика различает проход, сундук, �
     assert.match(bossRolls, /Твой бросок.*1 \/ 5.*Следующий бросок/);
     const ambush = render({ ...battle, rolls: [foeRoll] });
     assert.match(ambush, /Бросок монстра.*Дальше/);
+    assert.match(render({ ...battle, rolls: [{ ...foeRoll, bonus: -3 }] }), /d20 · 8 − 3 против 10/);
+    assert.doesNotMatch(render({ ...battle, rolls: [{ ...foeRoll, bonus: -3, face: 1 }] }), /против 10/);
     for (const checkpoint of [0, null]) {
         const defeat = render({ respawn_pending: true, checkpoint, event: null });
         assert.match(defeat, /Поражение/);
@@ -222,7 +246,7 @@ test("экран ученика различает проход, сундук, �
         assertOverlay(dialog, "campfire");
         assert.match(dialog, /<img\b[^>]*left-straight-right\.png/);
         assert.match(html, /<dialog\b.*Сохраниться у костра\?/s);
-        assert.match(html, /Здоровье восстановлено/);
+        assert.match(html, /Здоровье и мана восстановлены/);
         assert.match(html, /<button\b(?![^>]*disabled)[^>]*>Да<\/button>/);
         assert.match(html, /<button\b(?![^>]*disabled)[^>]*>Нет<\/button>/);
         assert.doesNotMatch(html, /Все лабиринты|Закрыть|data-direction=|Шаги закончились/);
@@ -244,8 +268,8 @@ test("экран ученика различает проход, сундук, �
     const turned = { steps: 4, facing: "RIGHT", directions: ["UP", "RIGHT", "LEFT"] };
     const shelter = render({ ...turned, camping: true, rest_at: "2027-01-20T00:00:00+04:00" });
     assert.match(shelter, /passage__tent/);
-    assert.match(shelter, /В полночь здоровье восстановится/);
-    assert.match(render({ ...turned, camping: true, rest_at: null }), /Здоровье полностью восстановлено/);
+    assert.match(shelter, /В полночь здоровье и мана восстановятся/);
+    assert.match(render({ ...turned, camping: true, rest_at: null }), /Здоровье и мана полностью восстановлены/);
     assert.match(render({ ...turned, hero: { ...hero, tent_id: 17 } }), /Поставить палатку/);
     assert.doesNotMatch(render({ ...battle, hero: { ...hero, tent_id: 17 } }), /Поставить палатку/);
     const shop = render({ ...turned, cell: "MERCHANT", shop: { buy: [] } });

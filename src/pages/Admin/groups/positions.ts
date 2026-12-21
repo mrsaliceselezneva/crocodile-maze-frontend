@@ -2,10 +2,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import { AdminApiError, adminRequest } from "../../../api/admin.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
 import type { Encounter, SavedMaze } from "../mazes/model.ts";
-import type { Student } from "./model.ts";
+import type { Resource, Student } from "./model.ts";
 
 export type GroupMap = { groupId: number; mazeId: number; assignmentId: number };
-export type Player = Omit<Student, "steps"> & {
+export type Player = Omit<Student, Resource> & {
     position: number | null;
     moves: number;
     finished_at: string | null;

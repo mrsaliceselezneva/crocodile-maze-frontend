@@ -1,12 +1,17 @@
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import Dialog from "@/components/Controls/Dialog";
+import Icon from "@/components/Controls/Icon";
 import ItemArtwork from "@/components/ItemCard/ItemArtwork";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
+import { magicHint, magicLabel, spellOnly } from "@/components/ItemCard/item";
 import { inventory, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { hands, slotLabel, type Entry } from "../Inventory/slots";
 import { useInventory, useInventoryPicture } from "../Inventory/useInventory";
-import { effectText, groupPotions, type CardAction, type Battle, type Hero } from "./model";
+import {
+    effectText, groupPotions, potionBlocked, potionEffect, spellBlocked,
+    type CardAction, type Battle, type Hero, type Option, type Spell,
+} from "./model";
 import ManeuverArt from "./ManeuverArt";
 import MobileFan from "./MobileFan";
 import { cardKey, type Card } from "./MobileFanModel";
@@ -33,20 +38,42 @@ function Illustration({ entry, userId }: { entry: Entry; userId: number }) {
 }
 
 function CardFace({ card, userId }: { card: Card; userId: number }) {
-    const { command, speed, entry, source, title, effect } = card;
+    const { command, speed, entry, source, title, effect, manaCost, magic, inactive } = card;
+    const cast = command.action === "CAST";
     return <>
-        <span className="battle-card__top"><Speed speed={speed} /><span>{source}</span></span>
+        <span className="battle-card__top">
+            {!cast && <Speed speed={speed} />}
+            {!!manaCost && <span className="battle-card__mana" data-inactive={inactive}>
+                <Icon name="mana" />{manaCost}
+            </span>}
+            {(cast || !manaCost) && <span>{source}</span>}
+        </span>
         <span className="battle-card__art">
             {command.action === "DODGE" || command.action === "FLEE" ? <ManeuverArt action={command.action} />
                 : entry ? <Illustration userId={userId} entry={entry} /> :
-                <ItemArtwork item={{ category: command.action === "USE" ? "CONSUMABLE" :
-                    command.action === "GUARD" ? "SHIELD" : "WEAPON", image: null, size: "SMALL" }} />}
+                <ItemArtwork item={{ category: cast ? "SPELL" : command.action === "USE" ? "CONSUMABLE" :
+                    command.action === "GUARD" ? "SHIELD" : "WEAPON", image: null, size: "SMALL",
+                    illustration: card.potionResource === "mana" ? "mana_potion" : undefined, magic_effect: magic }} />}
+            {magic && <span className="battle-card__magic" data-magic={magic}>
+                {inactive && !cast ? text.noEnchant : magic === "CRIT" ? text.criticalLuck :
+                    magic === "FUMBLE" ? text.criticalJinx : items.magicEffects[magic]}
+            </span>}
         </span>
         <span className="battle-card__text">
             <strong>{title}</strong>
             <span>{effect}</span>
         </span>
     </>;
+}
+
+function enchantment(option: Option | Spell, mana: number) {
+    const { mana_cost: manaCost, magic_effect: magic } = option;
+    const inactive = !!manaCost && manaCost > mana;
+    return {
+        manaCost, magic, inactive,
+        hint: [magicLabel(option), magic && magicHint(magic),
+            inactive && option.speed !== 0 && items.enchantHint].filter(Boolean).join(" · "),
+    };
 }
 
 type Props = Controls & { userId: number };
@@ -60,12 +87,13 @@ function Fan({ userId, label, name, cards, busy, act }: {
             {cards.map((card, i) => {
                 const { command, source, title, effect, speed, hint, reason } = card;
                 const offset = i - (cards.length - 1) / 2;
-                const angle = offset * (cards.length <= 2 ? 16 : cards.length === 3 ? 10 : 8);
-                const style = { "--tilt": `${angle}deg`, "--rise": `${Math.abs(offset) * 5}%` } as CSSProperties;
+                const angle = offset * (cards.length <= 2 ? 16 : cards.length === 3 ? 9 : 5);
+                const style = { "--tilt": `${angle}deg`, "--rise": `${Math.abs(offset) * (cards.length > 3 ? 3 : 5)}%` } as CSSProperties;
                 const description = [source, hint, reason].filter(Boolean).join(" · ");
                 return <button key={cardKey(card)} type="button" className="battle-card" style={style}
                     data-action={command.action} disabled={busy || !!reason} title={description}
-                    aria-label={[title, effect, description, speed === 1 ? items.actionHints.QUICK : items.actionHints.FULL].join(" · ")}
+                    aria-label={[title, effect, description, speed === 0 ? items.spellAction :
+                        speed === 1 ? items.actionHints.QUICK : items.actionHints.FULL].join(" · ")}
                     onClick={event => { if (event.detail <= 1) act(command); }}>
                     <CardFace card={card} userId={userId} />
                 </button>;
@@ -87,31 +115,48 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
     const held: Card[] = hero.weapons.concat(hero.shields).map(option => {
         const entry = find(option.id);
         const guard = hero.shields.includes(option);
+        const enchant = enchantment(option, hero.mana);
         return {
+            ...enchant,
             command: { action: guard ? "GUARD" : "ATTACK", item_id: option.id },
             entry, source: handLabel(entry), title: option.name, speed: option.speed,
             effect: effectText(option.value, guard ? "DEFENSE" : "DAMAGE"),
             hint: [guard ? text.guard : text.attack, option.stat && items.stats[option.stat] + " +" + option.bonus,
-                option.description].filter(Boolean).join(" · "),
+                enchant.hint, option.description].filter(Boolean).join(" · "),
             reason: option.speed > battle.remaining ? text.quickOnly : undefined,
         };
     });
     held.sort((a, b) => Number(a.entry?.slot === "left_hand") - Number(b.entry?.slot === "left_hand"));
 
+    const spells: Card[] = (hero.spells ?? []).map(spell => {
+        const entry = find(spell.id);
+        const enchant = enchantment(spell, hero.mana);
+        const automatic = spellOnly(spell.magic_effect);
+        return {
+            ...enchant,
+            command: { action: "CAST", item_id: spell.id }, speed: 0, entry,
+            title: spell.name, effect: automatic ? items.noRoll : effectText(spell.value, "DAMAGE"),
+            source: spell.slot ? slotLabel(spell.slot, entry?.item.size === "LARGE") : text.spells,
+            hint: [text.cast, !automatic && spell.bonus != null && items.stats.intellect + " +" + spell.bonus,
+                enchant.hint, automatic ? items.spellRules : text.castHint, spell.description].filter(Boolean).join(" · "),
+            reason: spellBlocked(spell, hero, battle),
+        };
+    });
+
     const groups = groupPotions(hero.potions);
     const potions: Card[] = groups.map(potion => {
         const entry = find(potion.id);
         const count = potion.count > 1 ? " ×" + potion.count : "";
-        const title = entry?.item.illustration?.toLowerCase() === "potion"
+        const title = entry && ["potion", "mana_potion"].includes(entry.item.illustration?.toLowerCase() ?? "")
             ? text.potionCard[entry.item.size] : mobile ? potion.name : text.use;
         return {
             command: { action: "USE", item_id: potion.id }, speed: 1, entry,
             source: potion.source === "bag" ? text.bag : potion.slot && potion.count === 1
                 ? slotLabel(potion.slot) : inventory.pockets,
-            title: title + count, effect: effectText(potion.value, "HEAL"),
+            title: title + count, effect: potionEffect(potion), potionResource: potion.resource,
             hint: [title !== potion.name && potion.name + count, text.potionSource[potion.source],
                 potion.description].filter(Boolean).join(" · "),
-            reason: hero.health >= hero.max_health ? text.fullHealth : undefined,
+            reason: potionBlocked(hero, potion),
         };
     });
 
@@ -160,12 +205,13 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
             hint: text.fleeHint, reason: battle.remaining < 2 ? text.quickOnly : undefined,
         },
     ];
-    return <div className="battle-decks">
-        {mobile ? <MobileFan cards={[...held, ...potions, ...exchanges, ...actions]} busy={controls.busy}
+    return <div className="battle-decks" data-spells={spells.length > 0 || undefined}>
+        {mobile ? <MobileFan cards={[...held, ...spells, ...potions, ...exchanges, ...actions]} busy={controls.busy}
             act={playPocket} renderCard={card => <CardFace card={card} userId={controls.userId} />} />
             : <>
                 <Fan name="pockets" label={pocketLabel} cards={[...potions, ...exchanges]} {...controls} act={playPocket} />
                 <Fan name="hands" label={text.hands} cards={held} {...controls} />
+                {spells.length > 0 && <Fan name="spells" label={text.spells} cards={spells} {...controls} />}
                 <Fan name="actions" label={text.points} cards={actions} {...controls} />
             </>}
         {targets.length > 0 && <Dialog className="battle-swap" title={text.chooseHand}

@@ -8,7 +8,7 @@ import type { CardAction } from "./model";
 import "./MobileFan.css";
 
 const verbs = {
-    ATTACK: text.attack, GUARD: text.guard, USE: text.use, SWAP: text.swap, DODGE: fan.dodge, FLEE: fan.flee,
+    ATTACK: text.attack, GUARD: text.guard, CAST: text.cast, USE: text.use, SWAP: text.swap, DODGE: fan.dodge, FLEE: fan.flee,
 };
 
 type Props = {
@@ -70,7 +70,7 @@ export default function MobileFan({ cards, act, busy, renderCard }: Props) {
                     "--angle": angle + "deg", "--depth": Math.abs(offset),
                 } as CSSProperties;
                 const { title, effect, source, hint, reason, speed } = card;
-                const description = [title, effect, source, hint, reason, speed === 1
+                const description = [title, effect, source, hint, reason, speed === 0 ? items.spellAction : speed === 1
                     ? items.actionHints.QUICK : items.actionHints.FULL].filter(Boolean).join(" · ");
                 return <button key={cardKey(card)} type="button" className="battle-card" role="radio"
                     style={style} aria-checked={index === current} tabIndex={index === current ? 0 : -1}

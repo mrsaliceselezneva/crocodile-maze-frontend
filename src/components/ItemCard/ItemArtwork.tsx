@@ -4,9 +4,14 @@ import AdventureArt from "../AdventureArt";
 import StarterArt from "./StarterArt";
 import "./ItemCard.css";
 
-type Props = { item: Pick<GameItem, "category" | "image" | "size" | "illustration" | "armor_part"> };
+type Props = { item: Pick<GameItem, "category" | "image" | "size" | "illustration" | "armor_part" | "magic_effect"> };
+const seals = {
+    FIRE: "#cf5731", COLD: "#3785ba", THUNDER: "#c1932f", POISON: "#587d34", "": "#675baa",
+    ECHO: "#248d84", WEAKNESS: "#92634b", SILENCE: "#64547c", CURSE: "#9b437b",
+    LUCK: "#468041", CRIT: "#cf9134", FUMBLE: "#973330", JINX: "#774578", FEAR: "#445674",
+};
 
-function Illustration({ category, size, armor_part }: Props["item"]) {
+function Illustration({ category, size, armor_part, magic_effect }: Props["item"]) {
     if (armor_part === "HELMET") return <g>
         <path fill="#576c78" d="M16 43C16 1 80 1 80 43L84 74 61 85 48 69 35 85 12 74Z"/>
         <path fill="#90a5a9" d="M17 42Q21 9 48 11L43 48 25 58Z"/>
@@ -102,9 +107,10 @@ function Illustration({ category, size, armor_part }: Props["item"]) {
                     <path fill="#ecd09a" d="M29 78V22q0-9-6-9h49q8 0 8 9v54q0 9-9 9H34Z"/>
                     <path stroke="#986e45" fill="none" d="M40 29h27M40 37h22m-22 8h12"/>
                     <path fill="#b98c54" d="M69 85H22c-11 0-11-17 0-17h49c-12 0-12 17-2 17Z"/>
-                    <path fill="#b34930" d="m48 56-3 24 9-6 9 6-3-24Z"/>
-                    <circle fill="#ca5639" cx="54" cy="55" r="11"/>
-                    <path stroke="#f4b670" fill="none" d="m54 49 5 6-5 6-5-6Z"/>
+                    <path fill="#435683" d="m48 56-3 24 9-6 9 6-3-24Z"/>
+                    <circle fill={seals[magic_effect ?? ""]} cx="54" cy="55" r="12"/>
+                    <path fill="#fff2b7" stroke="none" d="m54 45 2.5 7.5L64 55l-7.5 2.5L54 65l-2.5-7.5L44 55l7.5-2.5Z"/>
+                    <path fill="#ffe998" stroke="#573d22" strokeWidth="1.5" d="m76 10 2 7 6 2-6 2-2 7-2-7-6-2 6-2Z"/>
                 </g>
             );
     }
@@ -114,7 +120,7 @@ export default function ItemArtwork({ item }: Props) {
     const [failed, setFailed] = useState<string | null>(null);
     if (item.category === "TENT") return <AdventureArt tile="tent" className="item-art" />;
     const viewBox = item.category === "CONSUMABLE" && item.size === "SMALL" ? "-12 -12 120 120" : "0 0 96 96";
-    if (item.illustration && !item.image && item.category !== "SHIELD") {
+    if (item.illustration && !item.image && item.category !== "SHIELD" && item.category !== "SPELL") {
         return <StarterArt name={item.illustration.toLowerCase()} viewBox={viewBox} />;
     }
     if (item.image && failed !== item.image) {

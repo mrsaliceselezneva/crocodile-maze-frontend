@@ -4,12 +4,13 @@ import AdventureArt from "@/components/AdventureArt";
 import Icon from "@/components/Controls/Icon";
 import BattleCards, { Speed } from "./BattleCards";
 import AttackArt from "./AttackArt";
+import type { MagicEffect } from "@/components/ItemCard/item";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import MonsterArt from "@/components/MonsterCard/MonsterArt";
-import { monsters } from "@/i18n";
+import { items, monsters } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
-import { effectText, groupPotions, type Battle, type Encounter, type Hero } from "./model";
+import { effectText, groupPotions, potionBlocked, potionEffect, type Battle, type Encounter, type Hero } from "./model";
 import type { Controls } from "./useRun";
 import "./Adventure.css";
 
@@ -23,11 +24,26 @@ function Defense({ value }: { value: number }) {
     return <span title={text.defense} aria-label={text.defense + " " + (10 + value)}><Icon name="shield" /> {10 + value}</span>;
 }
 
-function Vitals({ hp, max, defense }: { hp: number; max: number; defense: number }) {
+function StatusEffects({ effects }: { effects: MagicEffect[] }) {
+    if (!effects?.length) return null;
+    return <span className="game-effects">
+        {effects.map(effect => <span key={effect} data-magic={effect} title={items.magicDescriptions[effect]}
+            aria-label={items.magicEffects[effect] + " · " + items.magicDescriptions[effect]}>
+            {items.magicEffects[effect]}
+        </span>)}
+    </span>;
+}
+
+function Vitals({ hero }: { hero: Hero }) {
+    const { health: hp, max_health: max, defense, mana, max_mana } = hero;
     return <span className="game-vitals">
         <span title={text.health} aria-label={text.health + " " + hp + " / " + max}>
             <Icon name="heart" /> {hp} / {max}
         </span>
+        {max_mana > 0 && <span className="game-mana" title={items.effects.mana}
+            aria-label={items.effects.mana + " " + mana + " / " + max_mana}>
+            <Icon name="mana" /> {mana} / {max_mana}
+        </span>}
         <Defense value={defense} />
     </span>;
 }
@@ -55,6 +71,7 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
                 <EnemyHearts count={hearts} />
                 <Defense value={battle.defense} />
             </span>
+            <StatusEffects effects={battle.enemy_effects} />
         </span>
         {next && <span className="battle-intent">
             <span className="battle-intent__back" />
@@ -77,7 +94,7 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
 }) {
     if (!battle) {
         const tent = hero.tent_id;
-        const potions = hero.health < hero.max_health ? groupPotions(hero.potions) : [];
+        const potions = groupPotions(hero.potions).filter(p => !potionBlocked(hero, p));
         if (!tent && !potions.length) return null;
         return <div className="game-player game-potions">
             {tent && <button type="button" className="maze-button game-choice game-pitch"
@@ -86,7 +103,7 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
                 <span><strong>{text.pitch}</strong><small>{text.pitchHint}</small></span>
             </button>}
             {potions.map(potion => <button key={potion.id}
-                type="button" className="maze-button game-choice" data-action="USE" disabled={controls.busy}
+                type="button" className="maze-button game-choice" data-action="USE" disabled={controls.busy} data-resource={potion.resource}
                 onClick={event => {
                     if (event.detail <= 1) controls.act({ action: "USE", item_id: potion.id });
                 }}>
@@ -97,7 +114,7 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
                 </span>
                 <span>
                     <b>{text.use}</b>
-                    <small>{effectText(potion.value, "HEAL")} <Speed speed={1} /></small>
+                    <small>{potionEffect(potion)} <Speed speed={1} /></small>
                 </span>
             </button>)}
         </div>;
@@ -111,13 +128,18 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
                 </strong>
             </div>
             <span className="battle-arrow" aria-hidden="true" />
-            <Vitals hp={hero.health} max={hero.max_health} defense={hero.defense} />
+            <div className="battle-hero">
+                <Vitals hero={hero} />
+                <StatusEffects effects={battle.hero_effects} />
+            </div>
         </div>
         <BattleCards userId={userId} hero={hero} battle={battle} {...controls} />
-        {battle.remaining === 1 && <div className="battle-links">
+        <div className="battle-links">
             <button className="maze-button maze-button--quiet" type="button"
-                onClick={() => controls.act({ action: "END_TURN" })} disabled={controls.busy}>{text.endTurn}</button>
-        </div>}
+                onClick={event => { if (event.detail <= 1) controls.act({ action: "END_TURN" }); }} disabled={controls.busy}>
+                {battle.remaining === 2 ? text.skipTurn : text.endTurn}
+            </button>
+        </div>
     </section>;
 }
 

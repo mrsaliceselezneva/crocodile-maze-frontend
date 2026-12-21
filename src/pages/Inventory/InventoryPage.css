@@ -50,6 +50,7 @@
 .inventory section { min-width: 0; }
 .inventory header { margin-bottom: 8px; }
 .inventory h2 { font: 650 24px/1.25 var(--serif); }
+.inventory header h2 { flex: none; }
 .inventory small { color: var(--note); font-size: 13px; }
 .inventory header small { font-size: 14px; text-align: right; }
 .inventory b { color: var(--stat); font-weight: 700; }
@@ -165,6 +166,16 @@
 .gear-slot .gear-marks { position: absolute; top: 12px; right: 12px; }
 .gear-slot .gear-description small { padding-right: 78px; }
 .gear-slot[data-wide] .gear-art { width: 158px; }
+.gear-magic { color: #99cfff; font-size: 13px; overflow-wrap: anywhere; text-wrap: balance; }
+.gear-row[data-book] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: min(var(--gap), 1.5cqi); }
+.gear-row[data-book] .gear-empty { font-size: 14px; color: #a7bbd0; border-color: #445871; }
+.gear-row[data-book] .gear-piece { flex-direction: column; gap: 5px; }
+.gear-row[data-book] .gear-art { width: 100%; background: radial-gradient(ellipse, #36485e, #212d3e); }
+.gear-row[data-book] .gear-description { width: 100%; text-align: center; overflow-wrap: anywhere; }
+.gear-row[data-book] .gear-description small { padding: 0; }
+.gear-row[data-book] .gear-description strong { font-size: clamp(13px, 2.4cqi, 18px); white-space: normal; }
+.gear-row[data-book] .gear-details { justify-content: center; }
+.gear-row[data-book] .gear-details b { white-space: normal; }
 
 .move-dialog { --dialog-width: 408px; }
 .move-dialog .item-card__art { height: 104px; }
@@ -222,7 +233,19 @@
 }
 
 @container backpack (max-width: 624px) {
-    .inventory { gap: 20px; --gap: 8px; margin-top: 0; }
+    .gear-row[data-book] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .gear-row[data-book] .gear-description strong { font-size: 15px; }
+    /* Страницы 2–3 на сгибе. Читаем три свитка сверху вниз, сохраняя порядок. */
+    .gear-row[data-book]:has([data-slot="spell_2"][data-wide]) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: minmax(84px, auto);
+    }
+    .gear-row[data-book]:has([data-slot="spell_2"][data-wide]) .gear-slot { grid-column: auto; }
+    .gear-row[data-book]:has([data-slot="spell_2"][data-wide]) .gear-piece { flex-direction: row; }
+    .gear-row[data-book]:has([data-slot="spell_2"][data-wide]) .gear-art { width: 84px; }
+    .gear-row[data-book] .gear-description, .gear-row[data-book] .gear-magic { font-size: 12px; }
+    .gear-row[data-book] .gear-empty { font-size: 12px; }
+    .inventory { gap: 20px; --gap: 8px; margin-top: 8px; }
     .inventory h2 { font-size: 21px; }
     .inventory header { flex-wrap: wrap; }
     .inventory header small { order: 1; width: 100%; text-align: left; font-size: 12px; }

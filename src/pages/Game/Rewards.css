@@ -42,7 +42,7 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
     gap: 8px;
     font-variant-numeric: tabular-nums;
 }
-.growth-points, .growth-choice--max_health {
+.growth-points, .growth-choice--max_health, .growth-choice--max_mana {
     grid-column: 1 / -1;
 }
 .growth-points {
@@ -77,13 +77,14 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
 .growth-choice--strength svg { color: #ffc184; }
 .growth-choice--dexterity svg { color: #bdd991; }
 .growth-choice--intellect svg { color: #c7baff; }
-.growth-choice--max_health {
+.growth-choice--max_health, .growth-choice--max_mana {
     grid-template-columns: auto minmax(0, 1fr) auto;
     padding-block: 1px 9px;
     border-bottom: 1px solid #414940;
 }
 .growth-choice--max_health svg { color: #ff9a86; }
-.growth-choice--max_health .growth-choice__label { padding-left: 4px; max-width: 11ch; }
+.growth-choice--max_mana svg { color: #87cfff; }
+:is(.growth-choice--max_health, .growth-choice--max_mana) .growth-choice__label { padding-left: 4px; width: 11ch; }
 .growth-choice button {
     width: 100%;
     min-height: 40px;
@@ -99,13 +100,13 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
     font-size: 12px;
     color: var(--color-text);
 }
-.growth-choice--max_health button { padding-inline: 9px; }
+:is(.growth-choice--max_health, .growth-choice--max_mana) button { padding-inline: 9px; }
 .growth-choice button:enabled { color: var(--color-accent-text); border-color: #9dbe77; }
 .growth-choice button:disabled { opacity: .7; }
 
 @media (max-width: 355px) {
     .student-growth { gap: 6px 4px; }
-    .growth-choice--max_health button { padding-inline: 5px; }
+    :is(.growth-choice--max_health, .growth-choice--max_mana) button { padding-inline: 5px; }
     .growth-choice strong { font-size: 16px; }
     .growth-choice strong svg { font-size: 18px; }
     .growth-choice__label { font-size: 12px; }

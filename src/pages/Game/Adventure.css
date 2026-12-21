@@ -31,6 +31,31 @@
     font-variant-numeric: tabular-nums;
 }
 .game-vitals > span:first-child { color: #b7d98d; }
+.game-vitals > .game-mana, .game-choice[data-resource="mana"] b { color: #92cdff; }
+.game-player .game-choice[data-resource="mana"] { background: #202c3b; border-color: #3c5974; }
+.battle-hero { display: grid; min-width: 0; gap: 2px; justify-items: start; }
+.game-effects { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; justify-content: center; }
+.game-effects span {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+    border-radius: 6px;
+    background: #15191cc9;
+    padding: 2px 6px;
+    font-weight: 650;
+    font-size: 12px;
+}
+[data-magic="POISON"] { color: #bddd82; }
+[data-magic="FIRE"] { color: #ff9a76; }
+[data-magic="COLD"] { color: #96ceff; }
+[data-magic="THUNDER"] { color: #ffdf71; }
+[data-magic="ECHO"] { color: #9de8d4; }
+[data-magic="WEAKNESS"] { color: #eab186; }
+[data-magic="SILENCE"] { color: #cdb3ff; }
+[data-magic="CURSE"] { color: #f0a2da; }
+[data-magic="LUCK"], [data-magic="CRIT"] { color: #efda8e; }
+[data-magic="JINX"], [data-magic="FUMBLE"] { color: #f79b93; }
+[data-magic="FEAR"] { color: #adbce0; }
 .game-enemy .game-vitals > span:first-child { color: #ffac91; }
 .game-vitals svg, .game-coins svg { font-size: 18px; }
 .game-coins { color: #f9d179; font-weight: 650; font-variant-numeric: tabular-nums; }

@@ -74,7 +74,7 @@ test("оружие сохраняет несколько разрешённых 
         assert.ok(validateDraft({ ...item, allowed_stats }).allowed_stats);
         assert.throws(() => readItem({ ...item, allowed_stats }));
     }
-    for (const category of ["ARMOR", "SHIELD", "CONSUMABLE"]) {
+    for (const category of ["ARMOR", "SHIELD"]) {
         assert.deepEqual(categoryDefaults(category).allowed_stats, []);
         const other = normalizeDraft({ ...weapon, category, defense: 1 });
         assert.deepEqual(other.allowed_stats, []);
@@ -99,42 +99,77 @@ test("оружие без характеристик использует пре
     }
 });
 
-test("зелье всегда быстрое, у остальных категорий можно выбрать тип действия", () => {
+test("зелья отсутствуют в каталоге, у снаряжения можно выбрать тип действия", () => {
     const draft = initialDraft({ mode: "edit", item });
-    assert.deepEqual(Object.keys(items.categories), ["WEAPON", "SHIELD", "ARMOR", "CONSUMABLE"]);
+    assert.deepEqual(Object.keys(items.categories), ["WEAPON", "SHIELD", "ARMOR", "SPELL"]);
     const accessory = { ...item, category: "ACCESSORY", damage: null };
     assert.throws(() => readItem(accessory));
     assert.equal(validateDraft(accessory).category, items.chooseCategory);
     for (const category of Object.keys(items.categories)) {
         const updated = normalizeDraft({ ...draft, category, damage: 22, defense: 5, size: "SMALL", action_type: "FULL" });
-        assert.equal(updated.damage, category === "WEAPON" ? 22 : null);
+        assert.equal(updated.damage, ["WEAPON", "SPELL"].includes(category) ? 22 : null);
         assert.equal(updated.defense, ["ARMOR", "SHIELD"].includes(category) ? 5 : null);
         assert.equal(updated.size, "SMALL");
-        assert.equal(updated.action_type, category === "CONSUMABLE" ? "QUICK" : "FULL");
-        assert.deepEqual(updated.effects, item.effects);
+        assert.equal(updated.action_type, category === "SPELL" ? "QUICK" : "FULL");
+        assert.deepEqual(updated.effects, category === "SPELL" ? [] : item.effects);
         for (const field of ["equipment_slot", "is_equippable", "is_usable", "max_stack", "action_cost"]) {
             assert.ok(!(field in updated));
         }
     }
 });
 
-test("старые зелья нормализуются в каталоге, редакторе и при копировании", () => {
-    assert.equal(categoryDefaults("CONSUMABLE").action_type, "QUICK");
+test("заклинание срабатывает по интеллекту, требует ману и допускает любые чары", () => {
+    const potion = { ...item, category: "CONSUMABLE", damage: null, allowed_stats: [] };
+    assert.throws(() => readItem(potion));
+    assert.ok(validateDraft(potion).category);
     for (const size of ["SMALL", "LARGE"]) {
-        const old = { ...item, category: "CONSUMABLE", damage: null, action_type: "FULL", size, allowed_stats: undefined };
-        assert.equal(readItem(old).action_type, "QUICK");
-        for (const mode of ["edit", "copy"]) {
-            const editor = { mode, item: old };
+        const spell = { ...item, category: "SPELL", ...categoryDefaults("SPELL"), size };
+        assert.deepEqual(spell.allowed_stats, ["intellect"]);
+        assert.deepEqual([spell.damage, spell.mana_cost, spell.effects], [1, 1, []]);
+        for (const magic_effect of ["", "POISON", "THUNDER", "FIRE", "COLD"]) {
+            const editor = { mode: "copy", item: readItem({ ...spell, magic_effect, mana_cost: 4 }) };
             const draft = initialDraft(editor);
-            assert.equal(draft.action_type, "QUICK");
+            assert.deepEqual(validateDraft(draft), {});
             const { body } = templateRequest(editor, normalizeDraft(draft));
-            assert.equal(body.action_type, "QUICK");
-            assert.equal(body.size, size);
+            assert.deepEqual([body.action_type, body.size, body.magic_effect, body.mana_cost], ["QUICK", size, magic_effect, 4]);
         }
-        assert.equal(old.action_type, "FULL");
+        for (const patch of [{ mana_cost: 0 }, { mana_cost: 1.1 }, { damage: null }, { effects: item.effects },
+            { allowed_stats: ["strength"] }, { action_type: "FULL" }, { magic_effect: "WATER" }]) {
+            assert.throws(() => readItem({ ...spell, ...patch }));
+            assert.ok(Object.keys(validateDraft({ ...spell, ...patch })).length);
+        }
     }
 });
 
+test("эффекты без броска ограничены заклинаниями без урона", () => {
+    for (const magic_effect of ["ECHO", "CURSE", "WEAKNESS", "SILENCE", "LUCK", "CRIT", "JINX", "FUMBLE", "FEAR"]) {
+        const scroll = { ...item, category: "SPELL", ...categoryDefaults("SPELL"), magic_effect, damage: 0 };
+        assert.deepEqual(validateDraft(readItem(scroll)), {});
+        assert.equal(normalizeDraft({ ...scroll, damage: 5 }).damage, 0);
+        assert.ok(validateDraft({ ...scroll, damage: 1 }).damage);
+        assert.throws(() => readItem({ ...scroll, damage: 1 }));
+        for (const category of ["WEAPON", "ARMOR", "SHIELD"]) {
+            const equipment = { ...item, category, ...categoryDefaults(category), magic_effect, mana_cost: 1 };
+            assert.ok(validateDraft(equipment).magic_effect);
+            assert.throws(() => readItem(equipment));
+        }
+    }
+});
+
+test("на экипировке расход маны разрешён только вместе с чарами", () => {
+    for (const category of ["WEAPON", "ARMOR", "SHIELD"]) {
+        const piece = { ...item, category, ...categoryDefaults(category), effects: [{ code: "mana", value: 1 }] };
+        const magic = readItem({ ...piece, magic_effect: "COLD", mana_cost: 3 });
+        const draft = normalizeDraft(initialDraft({ mode: "edit", item: magic }));
+        assert.deepEqual(validateDraft(draft), {});
+        assert.equal(draft.mana_cost, 3);
+        assert.equal(draft.magic_effect, "COLD");
+        assert.deepEqual(draft.effects, piece.effects);
+        assert.equal(normalizeDraft({ ...draft, magic_effect: "" }).mana_cost, 0);
+        assert.throws(() => readItem({ ...piece, mana_cost: 3 }));
+        assert.ok(validateDraft({ ...draft, mana_cost: -1 }).mana_cost);
+    }
+});
 test("размер и тип действия оружия выбираются независимо из двух значений", () => {
     for (const size of ["SMALL", "LARGE"]) {
         for (const action_type of ["QUICK", "FULL"]) {

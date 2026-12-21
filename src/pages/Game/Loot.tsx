@@ -10,7 +10,7 @@ import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import { common } from "@/i18n";
 import text from "@/i18n/ru/loot.json";
 import MoveDialog from "../Inventory/MoveDialog";
-import { cells, equipment, fits, hands, itemStat, occupiedSlots, pockets, slotLabel,
+import { blockers, book, cells, equipment, fits, hands, itemStat, pockets, slotLabel,
     type Entry, type Slot } from "../Inventory/slots";
 import { useInventory, useInventoryPicture } from "../Inventory/useInventory";
 import "../Inventory/InventoryPage.css";
@@ -20,16 +20,14 @@ import type { Controls } from "./useRun";
 import "./Loot.css";
 
 type Props = Controls & { loot: Reward; reward?: string; userId: number; assignment: number; error: Error | null };
-const priority: Slot[] = [...cells, ...pockets, ...hands, ...equipment];
+const priority: Slot[] = [...cells, ...pockets, ...hands, ...equipment, ...book];
 
 // Показываем только обмены, которые действительно освобождают место.
 // Для большой вещи нужна целая пара, а не две произвольные ячейки.
 function placements(item: GameItem, entries: Entry[], marked: Entry[]) {
-    const options = priority.filter(slot => fits(item, slot)).map(slot => {
-        const target = occupiedSlots({ item, slot });
-        const blockers = entries.filter(entry => occupiedSlots(entry).some(cell => target.includes(cell)));
-        return { slot, blockers };
-    });
+    const options = priority.filter(slot => fits(item, slot)).map(slot => ({
+        slot, blockers: blockers(entries, item, slot),
+    }));
     const free = options.find(option => !option.blockers.length);
     return free ? [free] : options.filter(option => marked.every(entry => option.blockers.includes(entry)));
 }
@@ -75,6 +73,8 @@ export default function Loot({ loot, reward, userId, assignment, act, busy, erro
     const image = useItemPicture(["loot-image", userId, assignment, loot.id], loot.has_image,
         signal => gameApi(client, userId).offerImage(assignment, loot.id, signal));
     const item = displayItem({ ...loot, image: image.url });
+    const spell = item.category === "SPELL";
+    const related = entries.filter(entry => (entry.item.category === "SPELL") === spell);
     const [confirm, setConfirm] = useState<"exchange" | "leave">();
     const [selection, select] = useState<{ entries: Entry[]; marked: Entry[] }>();
     // После перестановки или смены инвентаря в другой вкладке выбор делается заново.
@@ -132,12 +132,12 @@ export default function Loot({ loot, reward, userId, assignment, act, busy, erro
             {reward && <p className="loot-reward" role="status"><Icon name="coin" /> {reward}</p>}
             <ItemCard item={item} />
             <section className="loot-inventory">
-                <h3>{text.inventory}</h3>
+                <h3>{spell ? text.book : text.inventory}</h3>
                 {query.isPending && <p role="status">{common.loading}</p>}
                 {query.data && <>
                     <p>{ready ? text.ready : text.prompt}</p>
                     <ul>
-                        {[...entries].sort((a, b) => priority.indexOf(a.slot) - priority.indexOf(b.slot)).map(entry =>
+                        {related.sort((a, b) => priority.indexOf(a.slot) - priority.indexOf(b.slot)).map(entry =>
                             <Row key={entry.id} userId={userId} entry={entry} chosen={marked.includes(entry)} busy={locked}
                                 inspect={() => inventory.inspect(entry.id)}
                                 toggle={options.some(option => option.blockers.includes(entry)) ? () => toggle(entry) : undefined} />)}

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
-import { hasDefense, sizeHint } from "@/components/ItemCard/item";
+import { hasDamage, hasDefense, magicHint, sizeHint, spellOnly } from "@/components/ItemCard/item";
 import { items as text } from "@/i18n";
 import AllowedStats from "../catalog/AllowedStats";
 import { optionsFor } from "../options";
@@ -13,6 +13,8 @@ const rarities = optionsFor(text.rarities);
 const sizes = optionsFor(text.sizes);
 const parts = optionsFor(text.armorParts);
 const actions = optionsFor(text.actionTypes);
+const magic = optionsFor(text.magicEffects);
+const enchantments = magic.filter(({ value }) => !spellOnly(value));
 const effectTypes = optionsFor(text.effects);
 
 type Props = {
@@ -34,7 +36,9 @@ function Field({ name, label, children, error }: { name: string; label?: string;
 }
 
 export default function ItemFields({ values, errors, disabled, imageField, onChange }: Props) {
-    const { effects } = values;
+    const { effects, category, magic_effect } = values;
+    const spell = category === "SPELL";
+    const automatic = spellOnly(magic_effect);
     const selected = new Set(effects.map(effect => effect.code));
     const remaining = effectTypes.filter(option => !selected.has(option.value));
 
@@ -49,7 +53,7 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
         };
     }
 
-    function numberField(name: "damage" | "defense") {
+    function numberField(name: "damage" | "defense" | "mana_cost") {
         const value = values[name];
         return (
             <Field name={name} label={fields[name]} error={errors[name]}>
@@ -102,11 +106,11 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
                         options={sizes} disabled={disabled || values.armor_part === "HELMET" || values.armor_part === "BOOTS"}
                         onChange={size => onChange({ size })} />
                 </Field>
-                {values.category === "WEAPON" && numberField("damage")}
+                {hasDamage(category) && !automatic && numberField("damage")}
                 {hasDefense(values.category) && numberField("defense")}
                 <Field name="action_type" label={fields.action_type} error={errors.action_type}>
-                    {values.category === "CONSUMABLE"
-                        ? <input {...input("action_type", fields.action_type)} readOnly value={text.potionAction} />
+                    {spell
+                        ? <input {...input("action_type", fields.action_type)} readOnly value={text.spellAction} />
                         : <Select id="item_action_type" label={fields.action_type} value={values.action_type}
                             options={actions} disabled={disabled} onChange={action_type => onChange({ action_type })} />}
                 </Field>
@@ -117,7 +121,20 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
             {values.category === "WEAPON" && <AllowedStats id="item_allowed_stats"
                 value={values.allowed_stats} hint={text.allowedStatsHint} error={errors.allowed_stats}
                 onChange={allowed_stats => onChange({ allowed_stats })} />}
-            <div className="item-effects">
+            <div className="item-editor__pair">
+                <Field name="magic_effect" label={fields.magic_effect} error={errors.magic_effect}>
+                    <Select id="item_magic_effect" label={fields.magic_effect} options={spell ? magic : enchantments} value={magic_effect ?? ""}
+                        disabled={disabled} onChange={effect => onChange({
+                            magic_effect: effect, mana_cost: spell || effect ? values.mana_cost || 1 : 0,
+                            ...(spell && { damage: spellOnly(effect) ? 0 : values.damage || 1 }),
+                        })} />
+                </Field>
+                {(spell || magic_effect) && numberField("mana_cost")}
+            </div>
+            {magic_effect && <p className="item-editor__size-hint">
+                {automatic && text.noDamage} {magicHint(magic_effect)} {!spell && (category === "ARMOR" ? text.armorEnchantHint : text.enchantHint)}
+            </p>}
+            {!spell && <div className="item-effects">
                 <div className="item-effects__header">
                     <strong>{fields.effects}</strong>
                     <button type="button" className="maze-button maze-button--quiet"
@@ -145,7 +162,7 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
                         </button>
                     </div>
                 ))}
-            </div>
+            </div>}
         </>
     );
 }

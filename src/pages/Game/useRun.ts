@@ -50,10 +50,15 @@ export default function useRun(userId: number, id: number, entering: boolean) {
         onMutate: () => client.cancelQueries({ queryKey: gameKey }),
         onSuccess: async (run, { command }) => {
             await Promise.all([gameKey, balanceKey].map(queryKey => client.cancelQueries({ queryKey })));
+            const before = client.getQueryData<Run>(key);
             updateSummary(run);
             client.setQueryData(key, run);
             if ("action" in command || run.battle) void client.invalidateQueries({ queryKey: inventoryKey });
-            if (run.event === "VICTORY") void refreshStudentStats(client, userId);
+            if (run.event === "VICTORY" || !!before?.battle !== !!run.battle
+                || before?.hero.mana !== run.hero.mana || before?.hero.health !== run.hero.health
+                || before?.hero.max_mana !== run.hero.max_mana || before?.hero.max_health !== run.hero.max_health) {
+                void refreshStudentStats(client, userId);
+            }
             if (run.finished_at) await client.invalidateQueries({ queryKey: queueKey });
         },
         onError: async error => {

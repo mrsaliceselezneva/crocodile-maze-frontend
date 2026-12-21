@@ -75,22 +75,23 @@ function Staff() {
     );
 }
 
-function Potion() {
+function Potion({ mana = false }: { mana?: boolean }) {
     const id = useId();
     return (
         <g transform="rotate(12 48 48)">
             <defs>
                 <radialGradient id={id} cx=".38" cy=".28" r=".75">
-                    <stop stopColor="#f58056" />
-                    <stop offset=".62" stopColor="#c04936" />
-                    <stop offset="1" stopColor="#732c29" />
+                    <stop stopColor={mana ? "#7ce6ff" : "#f58056"} />
+                    <stop offset=".62" stopColor={mana ? "#3685dc" : "#c04936"} />
+                    <stop offset="1" stopColor={mana ? "#244693" : "#732c29"} />
                 </radialGradient>
             </defs>
             <path fill="#aa7950" d="M36 5h24l-3 17H39Z" />
             <path stroke="#dcb883" d="M39 7h17" />
             <path fill="#97b1a3" fillOpacity=".28" stroke="#ccc8a6"
                 d="M38 18h20v14a30 30 0 1 1-20 0Z" />
-            <path fill={`url(#${id})`} stroke="#e7a573" d="M22 56q12-6 26-2t26-3a27 27 0 1 1-52 5Z" />
+            <path fill={`url(#${id})`} stroke={mana ? "#7ddaff" : "#e7a573"} d="M22 56q12-6 26-2t26-3a27 27 0 1 1-52 5Z" />
+            {mana && <path fill="#d0f7ff" stroke="none" d="M48 54q1 10 11 12-10 2-11 13-2-11-11-13 9-2 11-12Z" />}
             <path fill="none" stroke="#f9edce" strokeWidth="4" d="M27 48q3-7 12-10m-13 22q0 3 2 7" />
             <path fill="none" stroke="#ead7af" d="M63 40q9 8 11 18M34 81q13 8 25 2" />
             <path fill="#ab8956" d="M32 13h32v10H32z" />
@@ -153,7 +154,7 @@ function Bow() {
 
 const illustrations = {
     sword: <Blade />, dagger: <Blade dagger />, axe: <Axe />, staff: <Staff />,
-    potion: <Potion />, armor: <Armor />, bow: <Bow />,
+    potion: <Potion />, mana_potion: <Potion mana />, armor: <Armor />, bow: <Bow />,
 };
 
 export default function StarterArt({ name, viewBox }: { name: string; viewBox: string }) {

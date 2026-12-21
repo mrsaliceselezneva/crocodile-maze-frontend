@@ -136,6 +136,7 @@
 .item-card__content b {
     color: var(--color-accent-text);
 }
+.item-card__magic b { color: #99cfff; }
 
 .item-card__content b.is-negative {
     color: #ff9a81;

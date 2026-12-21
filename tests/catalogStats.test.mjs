@@ -30,11 +30,22 @@ test("редакторы и карточки показывают выбор х�
     assert.match(render(ItemCard, { item }), /Ловкость \/ Интеллект/);
     assert.match(weapons, /id="item_damage"[^>]*value="2147483647"/);
     assert.match(render(ItemCard, { item }), /<dd>2147483647<\/dd>/);
-    for (const category of ["ARMOR", "SHIELD", "CONSUMABLE"]) {
+    for (const category of ["ARMOR", "SHIELD"]) {
         const values = { ...item, category, ...categoryDefaults(category) };
         assert.doesNotMatch(render(ItemFields, { ...props, values }), /item_allowed_stats/);
         assert.doesNotMatch(render(ItemCard, { item: values }), /Характеристики атаки/);
     }
+
+    const spell = { ...item, category: "SPELL", ...categoryDefaults("SPELL"), magic_effect: "COLD" };
+    const spellFields = render(ItemFields, { ...props, values: spell });
+    assert.doesNotMatch(spellFields, /item_allowed_stats|Добавить эффект/);
+    assert.match(spellFields, /item_magic_effect/);
+    assert.match(spellFields, /item_mana_cost/);
+    assert.doesNotMatch(weapons, /item_mana_cost/);
+    const scroll = render(ItemCard, { item: spell });
+    assert.match(scroll, /Интеллект/);
+    assert.match(scroll, /Холод · Мана −1/);
+    assert.match(scroll, /Ловкость −2/);
 
     const monster = {
         ...createMonster({ mode: "create" }), id: 8, name: "Страж", image: null, updated_at: "2026-12-21",

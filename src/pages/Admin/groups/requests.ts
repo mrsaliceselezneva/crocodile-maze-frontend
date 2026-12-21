@@ -4,7 +4,8 @@ import text from "../../../i18n/ru/groups.json" with { type: "json" };
 import { readSummary, type MazeSummary } from "../mazes/model.ts";
 import { readAdminUser, type AdminUser } from "../users/users.ts";
 import {
-    batchLimit, fullName, maxSteps, pageParams, readGroup, type Candidate, type Filter, type Group, type PickKind,
+    batchLimit, fullName, maxSteps, pageParams, readGroup, resources,
+    type Candidate, type Filter, type Group, type PickKind, type Resource,
 } from "./model.ts";
 
 export async function candidates(
@@ -41,7 +42,7 @@ export type Change =
     | { action: "revoke"; groupId: number; id: number }
     | { action: PickKind; groupId: number; ids: number[] }
     | { action: "removeStudent" | "removeMaze"; groupId: number; id: number }
-    | { action: "steps"; groupId: number; studentId: number; amount: number; requestId: string };
+    | { action: "grant"; groupId: number; studentId: number; resource: Resource; amount: number; requestId: string };
 
 export function groupRequest(change: Change) {
     const path = change.action === "create" ? "groups" : "groups/" + change.groupId;
@@ -78,13 +79,17 @@ export function groupRequest(change: Change) {
                 path: path + (change.action === "removeStudent" ? "/students/" : "/mazes/") + change.id,
                 method: "DELETE" as const,
             };
-        case "steps":
+        case "grant":
+            if (!resources.includes(change.resource)) throw new Error(text.invalid);
             if (!Number.isSafeInteger(change.amount) || change.amount < 1 || change.amount > maxSteps) {
                 throw new Error(text.invalidAmount);
             }
             return {
                 path: path + "/steps", method: "POST" as const,
-                body: { student_id: change.studentId, amount: change.amount, request_id: change.requestId },
+                body: {
+                    student_id: change.studentId, resource: change.resource.toUpperCase(),
+                    amount: change.amount, request_id: change.requestId,
+                },
             };
     }
 }

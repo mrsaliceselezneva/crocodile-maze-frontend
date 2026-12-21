@@ -21,7 +21,7 @@ after(() => vite?.close());
 test("новые назначения идут первыми до пагинации, а номера и текущая карта ученика сохраняют порядок прохождения", async () => {
     const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
     const maze_count = defaultPageSize + 2;
-    const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3 };
+    const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3, coins: 11, points: 4 };
     const assignments = Array.from({ length: maze_count }, (_, index) => ({
         id: 80 - index, maze_id: 50 - index, code: `MZ-${50 - index}`, width: 5, height: 7,
         progress: index === 0 ? [{ student_id: 8, moves: 17, finished_at: "2026-07-14T08:01:00Z" }] : [],
@@ -37,6 +37,9 @@ test("новые назначения идут первыми до пагина�
     assert.deepEqual(rows.map(([, number, code]) => [Number(number), code]),
         Array.from({ length: defaultPageSize }, (_, i) => [maze_count - i, assignments.at(-1 - i).code]));
     assert.match(html, /<small>MZ-50<\/small>/);
+    for (const label of ["Начислить шаги · owl · 3", "Начислить золото · owl · 11", "Начислить баллы развития · owl · 4"]) {
+        assert.ok(html.includes('aria-label="' + label + '"'));
+    }
     assert.deepEqual(group, original);
     for (const label of ["Добавить лабиринты", "Добавить учеников"]) {
         const button = html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>.*?</button>`))?.[0];
@@ -67,14 +70,17 @@ test("подсказки о новых шагах, торговце и срок�
     }
 });
 
-test("учитель приглашает вместо прямого добавления, видит ответы и не начисляет шаги", async () => {
+test("учитель приглашает и видит балансы без кнопок начисления", async () => {
     const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
-    const student = { id: 9, username: "red", first_name: "Саша", last_name: "Лис", steps: 4 };
+    const student = { id: 9, username: "red", first_name: "Саша", last_name: "Лис", steps: 4, coins: 5, points: 1 };
     const group = { id: 3, student_count: 1, students: [student], maze_count: 0, assignments: [],
         invitations: [{ id: 41, student: { ...student, id: 11, username: "guest7" } }] };
     const html = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group, teacher: true, busy: false })));
     assert.match(html, /Пригласить ученика/);
     assert.match(html, /Отозвать приглашение · guest7/);
-    assert.doesNotMatch(html, /Добавить учеников|Начислить шаги/);
+    for (const resource of ["steps", "coins", "points"]) {
+        assert.ok(html.includes('data-resource="' + resource + '" title="' + groups[resource] + '"'));
+    }
+    assert.doesNotMatch(html, /Добавить учеников|Начислить|Назначить учителя/);
     assert.match(html, /Добавить лабиринты/);
 });

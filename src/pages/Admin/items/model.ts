@@ -1,6 +1,6 @@
 import { validAllowedStats, validStat, type Stat } from "../../../components/combatStats.ts";
 import {
-    codePattern, displayItem, hasDefense, itemAction, validArmorPart, validateItemFields, weaponStats,
+    codePattern, displayItem, hasDamage, hasDefense, itemAction, spellOnly, validArmorPart, validateItemFields, validMagic, weaponStats,
 } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
@@ -47,14 +47,16 @@ export function readItem(item: Item): Item {
 }
 
 export function categoryDefaults(category: GameItem["category"]) {
-    const allowed_stats: Stat[] = category === "WEAPON" ? ["strength"] : [];
+    const allowed_stats: Stat[] = category === "WEAPON" ? ["strength"] : category === "SPELL" ? ["intellect"] : [];
     return {
         allowed_stats,
         armor_part: category === "ARMOR" ? "BODY" as const : "" as const,
-        damage: category === "WEAPON" ? 1 : null,
+        damage: hasDamage(category) ? 1 : null,
+        magic_effect: "" as const,
+        mana_cost: category === "SPELL" ? 1 : 0,
         defense: hasDefense(category) ? 1 : null,
         ...(category === "SHIELD" && { size: "SMALL" as const }),
-        ...(category === "CONSUMABLE" && { action_type: "QUICK" as const }),
+        ...(category === "SPELL" && { action_type: "QUICK" as const, size: "SMALL" as const, effects: [] }),
     };
 }
 
@@ -73,6 +75,8 @@ export function initialDraft(editor: Editor): Draft {
         armor_part: category === "ARMOR" && editor.mode === "copy"
             ? editor.item.armor_part || "BODY" : editor.item.armor_part ?? "",
         allowed_stats: weaponStats(editor.item),
+        magic_effect: editor.item.magic_effect ?? "",
+        mana_cost: editor.item.mana_cost ?? 0,
         effects: effects.map(effect => ({ ...effect })),
     };
 }
@@ -87,10 +91,12 @@ export function normalizeDraft(values: Draft): Draft {
         size: values.size,
         armor_part: category === "ARMOR" ? values.armor_part ?? "BODY" : "",
         action_type: itemAction(values),
-        damage: category === "WEAPON" ? values.damage : null,
+        damage: category === "SPELL" && spellOnly(values.magic_effect) ? 0 : hasDamage(category) ? values.damage : null,
+        magic_effect: values.magic_effect ?? "",
+        mana_cost: category === "SPELL" || values.magic_effect ? values.mana_cost : 0,
         allowed_stats: weaponStats(values),
         defense: hasDefense(category) ? values.defense : null,
-        effects: values.effects.map(({ code, value }) => ({ code, value })),
+        effects: category === "SPELL" ? [] : values.effects.map(({ code, value }) => ({ code, value })),
     };
 }
 
@@ -102,8 +108,18 @@ export function validateDraft(draft: Draft) {
     if (!Object.keys(text.sizes).includes(draft.size)) errors.size = text.required;
     if (!validArmorPart(draft)) errors.armor_part = text.armorPartError;
     if (!Object.keys(text.actionTypes).includes(draft.action_type)) errors.action_type = text.required;
-    if (draft.category === "WEAPON" && !validStat(draft.damage)) errors.damage = text.statRange;
-    if (!validAllowedStats(draft.allowed_stats, draft.category === "WEAPON")) errors.allowed_stats = text.allowedStatsError;
+    if (draft.category === "SPELL" && spellOnly(draft.magic_effect)) {
+        if (draft.damage !== 0) errors.damage = text.noDamage;
+    } else if (hasDamage(draft.category) && !validStat(draft.damage)) errors.damage = text.statRange;
+    if (!validAllowedStats(draft.allowed_stats, hasDamage(draft.category))) errors.allowed_stats = text.allowedStatsError;
+    if (draft.category === "SPELL") {
+        if (draft.allowed_stats?.length !== 1 || draft.allowed_stats[0] !== "intellect") errors.allowed_stats = text.spellStatError;
+        if (draft.effects.length) errors.effects = text.spellEffectsError;
+        if (draft.action_type !== "QUICK") errors.action_type = text.spellAction;
+    }
+    if (!Object.prototype.hasOwnProperty.call(text.magicEffects, draft.magic_effect ?? "")
+        || (draft.category !== "SPELL" && spellOnly(draft.magic_effect))) errors.magic_effect = text.effectHint;
+    else if (!validMagic(draft)) errors.mana_cost = draft.magic_effect || draft.category === "SPELL" ? text.statRange : text.noMagicCost;
     if (hasDefense(draft.category) && !validStat(draft.defense)) errors.defense = text.statRange;
     const seen = new Set<string>();
     draft.effects.forEach(({ code, value }, i) => {

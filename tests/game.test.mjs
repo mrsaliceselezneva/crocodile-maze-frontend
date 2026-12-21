@@ -172,6 +172,53 @@ const buy = { action: "BUY", item_id: 0, offer_index: 0 };
 const buyLarge = { ...buy, item_id: -4 };
 const saveCamp = { action: "SAVE_CAMP" };
 const skipCamp = { action: "SKIP_CAMP" };
+const cast = { action: "CAST", item_id: 23 };
+
+test("заклинание расходует только ману, чары без маны не блокируют оружие и щит", () => {
+    const caster = { ...hero, mana: 2, max_mana: 5, spells: [{ id: 23, mana_cost: 2, speed: 0 }],
+        weapons: [{ id: 5, mana_cost: 3, magic_effect: "POISON", speed: 1 }],
+        shields: [{ id: 4, mana_cost: 4, magic_effect: "THUNDER", speed: 1 }] };
+    const run = { ...opened, steps: 0, battle: { remaining: 1 }, hero: caster };
+    assert.ok(canPlay(run, cast));
+    assert.ok(canPlay(run, hit));
+    assert.ok(canPlay(run, guard));
+    assert.ok(!canPlay(run, { ...cast, item_id: 5 }));
+    for (const patch of [{ battle: null, encounter: null }, { hero: { ...caster, mana: 1 } },
+        { hero: { ...caster, spells: [] } }, { camp_pending: true }, { closed: true }, { respawn_pending: true }]) {
+        assert.ok(!canPlay({ ...run, ...patch }, cast));
+    }
+});
+
+test("нельзя повторно наложить активное заклинание без урона или совместить две удачи на одной стороне", () => {
+    for (const [effect, side, conflicts] of [
+        ["LUCK", "hero_effects", ["LUCK", "CRIT"]], ["CRIT", "hero_effects", ["LUCK", "CRIT"]],
+        ["FUMBLE", "enemy_effects", ["JINX", "FUMBLE"]], ["JINX", "enemy_effects", ["JINX", "FUMBLE"]],
+        ["ECHO", "hero_effects", ["ECHO"]], ["FEAR", "enemy_effects", ["FEAR"]],
+        ["SILENCE", "enemy_effects", ["SILENCE"]], ["WEAKNESS", "enemy_effects", ["WEAKNESS"]],
+        ["CURSE", "enemy_effects", ["CURSE"]], ["FIRE", "enemy_effects", []],
+    ]) {
+        const run = { ...opened, battle: { remaining: 2, [side]: [effect] } };
+        for (const magic_effect of ["LUCK", "CRIT", "FUMBLE", "JINX", "ECHO", "FEAR", "SILENCE", "WEAKNESS", "CURSE", "FIRE"]) {
+            const spells = [{ id: 23, mana_cost: 1, speed: 0, magic_effect }];
+            assert.equal(canPlay({ ...run, hero: { ...hero, mana: 1, spells } }, cast), !conflicts.includes(magic_effect));
+        }
+    }
+});
+
+test("зелье маны доступно в бою и вне его независимо от здоровья", () => {
+    const flask = { id: 3, name: "Эликсир", slot: "bag_2", value: 5 };
+    const potions = [flask, { ...flask, id: 4, resource: "mana" }];
+    assert.equal(groupPotions(potions).length, 2);
+    for (const run of [opened, chest]) {
+        const full = { ...hero, potions, mana: 4, max_mana: 5, health: 10 };
+        const thirsty = { ...run, hero: full, steps: 0 };
+        const hurt = { ...run, hero: { ...full, health: 9, mana: 5 } };
+        assert.ok(canPlay(thirsty, { ...potion, item_id: 4 }));
+        assert.ok(!canPlay(thirsty, potion));
+        assert.ok(canPlay(hurt, potion));
+        assert.ok(!canPlay(hurt, { ...potion, item_id: 4 }));
+    }
+});
 
 test("у костра обязателен ответ даже без шагов, после возрождения повторного вопроса нет", () => {
     const camp = { ...chest, cell: "CAMP", can_open: false, camp_pending: true, position: 4, checkpoint: 0 };
@@ -233,7 +280,8 @@ test("без шагов доступны оружие в руке и зелья 
     assert.equal(canPlay({ ...chest, steps: 0 }, { direction: "UP" }), false);
     assert.equal(canPlay(run, hit), true);
     assert.equal(canPlay(run, { ...hit, item_id: 0 }), false);
-    assert.equal(canPlay(run, end), false);
+    assert.equal(canPlay(run, end), true);
+    assert.equal(canPlay(chest, end), false);
     assert.equal(canPlay(run, guard), true);
     assert.equal(canPlay(run, swap), true);
     assert.equal(canPlay(run, { ...swap, hand_id: 9 }), false);
@@ -321,7 +369,7 @@ test("команды сохраняют позицию, нулевой и отр
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
     const commands = [open, hit, potion, buy, buyLarge, { ...buy, offer_index: 3, item_id: 1 },
-        take, leave, swap, guard, end, saveCamp, skipCamp,
+        take, leave, swap, guard, end, saveCamp, skipCamp, cast, { ...buy, item_id: -7, offer_index: 6 },
         { action: "DODGE" }, { action: "FLEE" }];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {

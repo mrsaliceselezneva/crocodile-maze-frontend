@@ -11,6 +11,8 @@ export type Student = {
     last_name: string;
     avatar?: Avatar | null;
     steps: number;
+    coins: number;
+    points: number;
 };
 type Progress = { student_id: number; moves: number; finished_at: string | null };
 export type Assignment = {
@@ -32,6 +34,8 @@ export type Candidate = { id: number; title: string; subtitle: string; avatar?: 
 export type Filter = { page: number; size: number; search: string };
 export const batchLimit = 1000;
 export const maxSteps = 2_147_483_647;
+export const resources = ["steps", "coins", "points"] as const;
+export type Resource = typeof resources[number];
 
 function integer(value: number, min = 0) {
     return Number.isSafeInteger(value) && value >= min;
@@ -63,7 +67,8 @@ export function readGroup(group: Group, expectedId?: number) {
         !invite || !integer(invite.id, 1) || !person(invite.student))) throw new Error(text.invalid);
     const students = new Set<number>();
     for (const student of group.students) {
-        if (!person(student) || students.has(student.id) || !integer(student.steps) || student.steps > maxSteps) {
+        if (!person(student) || students.has(student.id) || student.steps > maxSteps
+            || resources.some(resource => !integer(student[resource]))) {
             throw new Error(text.invalid);
         }
         students.add(student.id);

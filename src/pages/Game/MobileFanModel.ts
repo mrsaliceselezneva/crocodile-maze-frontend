@@ -1,4 +1,5 @@
 import type { Entry } from "../Inventory/slots";
+import type { MagicEffect } from "../../components/ItemCard/item";
 import type { CardAction } from "./model";
 
 export type Card = {
@@ -10,6 +11,10 @@ export type Card = {
     hint: string;
     entry?: Entry;
     reason?: string;
+    manaCost?: number;
+    magic?: MagicEffect | "";
+    inactive?: boolean;
+    potionResource?: "health" | "mana";
 };
 
 export function cardKey({ command }: Card): string {

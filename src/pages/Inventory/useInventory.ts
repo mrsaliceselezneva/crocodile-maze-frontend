@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { inventoryImage, inventoryRequest, type InventoryCommand } from "@/api/inventory";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import { inventory as text } from "@/i18n";
+import { refreshStudentStats } from "../Game/api";
 import { slotLabel, type Entry, type Slot } from "./slots";
 
 export function useInventoryPicture(userId: number, entry: Entry) {
@@ -37,6 +38,7 @@ export function useInventory(userId: number) {
             await client.cancelQueries({ queryKey });
             client.setQueryData(queryKey, inventory);
             void client.invalidateQueries({ queryKey: gameKey });
+            void refreshStudentStats(client, userId);
             select(undefined);
             if (command.discard) {
                 void client.invalidateQueries({ queryKey, refetchType: "none" });

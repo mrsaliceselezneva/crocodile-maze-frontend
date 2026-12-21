@@ -3,7 +3,7 @@ import { statNames } from "@/components/combatStats";
 import { items as text } from "@/i18n";
 import ItemArtwork from "./ItemArtwork";
 import ItemMarks from "./ItemMarks";
-import { gameCategories, hasDefense, weaponStats, type GameItem } from "./item";
+import { gameCategories, hasDamage, hasDefense, magicHint, magicLabel, spellOnly, weaponStats, type GameItem } from "./item";
 import "./ItemCard.css";
 
 function translated(labels: Record<string, string>, code: string, fallback: string) {
@@ -14,8 +14,9 @@ type Props = { item: GameItem; badge?: ReactNode; footer?: ReactNode };
 
 export default function ItemCard({ item, badge, footer }: Props) {
     const { category, rarity, damage, defense } = item;
-    const stat = category === "WEAPON" ? damage : defense;
+    const stat = hasDamage(category) ? damage : defense;
     const attack = weaponStats(item);
+    const automatic = spellOnly(item.magic_effect);
     const effects = item.effects.filter(effect => effect.code && Number.isFinite(effect.value));
     return (
         <article className="item-card" data-rarity={rarity}>
@@ -32,14 +33,19 @@ export default function ItemCard({ item, badge, footer }: Props) {
                 </div>
                 <h3>{item.name || text.untitled}</h3>
                 {item.description && <p>{item.description}</p>}
-                {(category === "WEAPON" || hasDefense(category)) && (
+                {!automatic && (hasDamage(category) || hasDefense(category)) && (
                     <dl className="item-card__stats">
-                        <dt>{category === "WEAPON" ? text.fields.damage : text.fields.defense}</dt>
+                        <dt>{hasDamage(category) ? text.fields.damage : text.fields.defense}</dt>
                         <dd>{Number.isFinite(stat) ? stat : "—"}</dd>
                     </dl>
                 )}
-                {attack.length > 0 && <p title={text.allowedStatsHint}>
+                {automatic && <p>{text.noRoll}</p>}
+                {!automatic && attack.length > 0 && <p title={text.allowedStatsHint}>
                     {text.fields.allowed_stats} · <b>{statNames(attack)}</b>
+                </p>}
+                {!!item.mana_cost && <p className="item-card__magic"><b>{magicLabel(item)}</b>
+                    {category === "SPELL" && <> · {text.spellAction}</>}
+                    {item.magic_effect && <><br />{magicHint(item.magic_effect)}</>}
                 </p>}
                 {effects.length > 0 && (
                     <ul>
