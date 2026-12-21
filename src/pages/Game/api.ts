@@ -40,7 +40,8 @@ export function gameApi(client: QueryClient, userId: number) {
             signal?.throwIfAborted();
             if (!response.ok || !data) {
                 const message = validationMessages(data?.detail)[0] || validationMessages(data?.item_id)[0]
-                    || validationMessages(data?.discard_ids)[0] || validationMessages(data?.action)[0] || validationMessages(data?.revision)[0];
+                    || validationMessages(data?.offer_index)[0] || validationMessages(data?.discard_ids)[0]
+                    || validationMessages(data?.action)[0] || validationMessages(data?.revision)[0];
                 if (response.status === 409 && data?.code === "busy_cell") throw new BusyCellError(message);
                 throw new Error(message || text.error);
             }
@@ -60,6 +61,7 @@ export function gameApi(client: QueryClient, userId: number) {
                 ...(["USE", "ATTACK", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
                     && { item_id: command.item_id }),
                 ...(command.action === "TAKE" && { discard_ids: command.discard_ids }),
+                ...(command.action === "BUY" && { offer_index: command.offer_index }),
                 ...(command.action === "SWAP" && { hand_id: command.hand_id }),
             }),
         enemyImage: (id: number, signal: AbortSignal) => userImage(client, userId, "game", `${id}/enemy-image`, signal),

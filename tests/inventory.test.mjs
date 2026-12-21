@@ -56,6 +56,21 @@ test("две ячейки рюкзака вмещают одну большую 
     assert.equal(slotLabel("bag_1", true), inventory.bothCells);
 });
 
+test("большому зелью нужны две свободные ячейки рюкзака, маленькое помещается и в карман", () => {
+    const large = { ...potion, size: "LARGE" };
+    assert.equal(firstFreeCell([], large), "bag_1");
+    assert.deepEqual(occupiedSlots(entry(1, "bag_1", large)), ["bag_1", "bag_2"]);
+    for (const slot of ["bag_1", "bag_2"]) {
+        assert.equal(firstFreeCell([entry(1, slot)], large), undefined);
+    }
+    assert.equal(fits(large, "bag_2"), false);
+    for (const slot of ["pocket_1", "pocket_2"]) {
+        assert.equal(fits(large, slot), false);
+        assert.equal(fits(potion, slot), true);
+    }
+    assert.equal(firstFreeCell([entry(1, "bag_1", large)], potion), "pocket_1");
+});
+
 test("крупная броня занимает обе ячейки даже при размещении во второй", () => {
     const large = entry(1, "armor_2", armor);
     const pair = [entry(2, "armor_1", vest), entry(3, "armor_2", vest)];

@@ -7,7 +7,7 @@ import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
 export { imageRequest } from "../catalog/requests.ts";
 
-export type Item = GameItem & { id: number; is_archived: boolean; updated_at: string };
+export type Item = GameItem & { id: number; is_archived: boolean; updated_at: string; merchant_price: number | null };
 export type Editor = { mode: "create" } | { mode: "copy" | "edit"; item: Item };
 export type Draft = Omit<GameItem, "image">;
 export type Filters = {
@@ -31,7 +31,8 @@ export function listParams(filter: Filters) {
 
 export function readItem(item: Item): Item {
     validateItemFields(item);
-    if (!Number.isSafeInteger(item.id) || item.id < 1 || typeof item.is_archived !== "boolean") {
+    if (!Number.isSafeInteger(item.id) || item.id < 1 || typeof item.is_archived !== "boolean"
+        || (item.merchant_price != null && (!Number.isSafeInteger(item.merchant_price) || item.merchant_price < 0))) {
         throw new Error(text.invalidResponse);
     }
     const result = displayItem(item);

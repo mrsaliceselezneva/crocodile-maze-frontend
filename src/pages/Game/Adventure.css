@@ -12,7 +12,7 @@
     background: #222c26;
     border-color: #445749;
 }
-.game-choice > span { display: grid; min-width: 0; gap: 2px; }
+.game-choice > span { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
 .game-choice > span + span { text-align: right; flex: none; max-width: 48%; }
 .game-choice small { font-size: 13px; font-weight: 400; color: var(--faint); }
 .game-choice b { color: #b9dd9a; }
@@ -60,6 +60,7 @@
 }
 
 .game-market { --dialog-width: 1060px; }
+.game-market:has(.game-market__grid > :only-child) { --dialog-width: 380px; }
 .game-market__tools {
     position: sticky;
     top: -8px;
@@ -73,22 +74,21 @@
 .game-market__tools [role="status"] { color: var(--color-accent-text); }
 .game-market__grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 204px), 1fr));
     gap: 12px;
 }
+.game-market__grid .item-card__content h3 { text-wrap: balance; }
+.game-market__grid .item-card__marks button::after { font-size: 12px; line-height: 1.28; padding: 5px 7px; }
 .game-market__grid .item-card footer { min-height: 85px; align-items: center; flex-direction: column; gap: 6px; padding: 10px; }
 .game-market__stock { font-size: 13px; color: var(--color-text-muted); }
 .game-market__grid .maze-button { width: 100%; }
 .game-market .maze-dialog__footer .game-coins { margin-right: auto; font-size: 18px; }
-@media (max-width: 925px) {
-    .game-market__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 466px) {
-    .game-market__grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 945px) {
+    .game-market__grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(204px, 40%)), 1fr)); }
 }
 @media (max-width: 680px) {
     .game-player, .game-journal { padding: 13px; }
     .game-player .game-choice { padding: 7px 10px; }
-    .game-market__grid .item-card__art { height: 96px; }
-    .game-market__grid .item-card__art .item-art { height: 80px; }
+    .game-market__grid .item-card__art { height: 116px; }
+    .game-market__grid .item-card__art .item-art { height: 96px; }
 }

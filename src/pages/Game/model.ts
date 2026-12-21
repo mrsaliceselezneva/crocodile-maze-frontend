@@ -85,7 +85,7 @@ export type Battle = {
 };
 export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot: Slot | ""; has_image: boolean };
 export type Loot = Offer;
-export type Shop = { buy: (Offer & { remaining: number })[]; resets_at: string };
+export type Shop = { buy: (Offer & { offer_index: number; remaining: number })[]; resets_at: string };
 
 // Подгружаем новый ассортимент к полуночи сервера, даже если окно магазина открыто.
 export function refreshInterval(shop?: Shop | null, now = Date.now()) {
@@ -99,7 +99,7 @@ export type CardAction = { action: "DODGE" | "FLEE" }
     | { action: "ATTACK" | "GUARD" | "USE"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
 export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
-    | { action: "BUY"; item_id: number }
+    | { action: "BUY"; item_id: number; offer_index: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] };
 export type Command = { direction: Direction } | Action;
@@ -185,7 +185,8 @@ export function canPlay(run: Run, command: Command): boolean {
         case "TAKE":
         case "LEAVE": return false;
         case "BUY": return run.cell === "MERCHANT" && !!run.shop?.buy.some(
-            item => item.id === command.item_id && item.remaining > 0 && item.price <= run.hero.coins);
+            item => item.offer_index === command.offer_index && item.id === command.item_id
+                && item.remaining > 0 && item.price <= run.hero.coins);
         default: return false;
     }
 }

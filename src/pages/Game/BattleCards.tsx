@@ -98,16 +98,22 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
     });
     held.sort((a, b) => Number(a.entry?.slot === "left_hand") - Number(b.entry?.slot === "left_hand"));
 
-    const potions: Card[] = groupPotions(hero.potions).map(potion => ({
-        command: { action: "USE", item_id: potion.id }, speed: 1, entry: find(potion.id),
-        source: potion.source === "bag" ? text.bag : potion.slot && potion.count === 1
-            ? slotLabel(potion.slot) : inventory.pockets,
-        title: (mobile ? potion.name : text.use) + (potion.count > 1 ? " ×" + potion.count : ""),
-        effect: effectText(potion.value, "HEAL"),
-        hint: [!mobile && potion.name + (potion.count > 1 ? " ×" + potion.count : ""), text.potionSource[potion.source],
-            potion.description].filter(Boolean).join(" · "),
-        reason: hero.health >= hero.max_health ? text.fullHealth : undefined,
-    }));
+    const groups = groupPotions(hero.potions);
+    const potions: Card[] = groups.map(potion => {
+        const entry = find(potion.id);
+        const count = potion.count > 1 ? " ×" + potion.count : "";
+        const title = entry?.item.illustration?.toLowerCase() === "potion"
+            ? text.potionCard[entry.item.size] : mobile ? potion.name : text.use;
+        return {
+            command: { action: "USE", item_id: potion.id }, speed: 1, entry,
+            source: potion.source === "bag" ? text.bag : potion.slot && potion.count === 1
+                ? slotLabel(potion.slot) : inventory.pockets,
+            title: title + count, effect: effectText(potion.value, "HEAL"),
+            hint: [title !== potion.name && potion.name + count, text.potionSource[potion.source],
+                potion.description].filter(Boolean).join(" · "),
+            reason: hero.health >= hero.max_health ? text.fullHealth : undefined,
+        };
+    });
 
     const exchanges: Card[] = [];
     // У одного предмета может быть две допустимые замены. До выбора руки ход не тратится.
@@ -139,6 +145,9 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
             controls.act(command);
         }
     }
+    const hasPocket = exchanges.length > 0 || groups.some(potion => potion.source === "pocket");
+    const pocketLabel = groups.some(potion => potion.source === "bag")
+        ? hasPocket ? text.pocketBag : text.bag : inventory.pockets;
     const actions: Card[] = [
         {
             command: { action: "DODGE" }, title: text.dodge, source: text.maneuver, speed: 1,
@@ -155,7 +164,7 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
         {mobile ? <MobileFan cards={[...held, ...potions, ...exchanges, ...actions]} busy={controls.busy}
             act={playPocket} renderCard={card => <CardFace card={card} userId={controls.userId} />} />
             : <>
-                <Fan name="pockets" label={inventory.pockets} cards={[...potions, ...exchanges]} {...controls} act={playPocket} />
+                <Fan name="pockets" label={pocketLabel} cards={[...potions, ...exchanges]} {...controls} act={playPocket} />
                 <Fan name="hands" label={text.hands} cards={held} {...controls} />
                 <Fan name="actions" label={text.points} cards={actions} {...controls} />
             </>}

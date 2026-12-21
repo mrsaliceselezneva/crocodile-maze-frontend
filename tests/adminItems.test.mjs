@@ -12,6 +12,19 @@ const item = {
     effects: [{ code: "cold_damage", value: 2.5 }, { code: "speed", value: -1 }],
 };
 
+test("цену у торговца получаем с сервера и не отправляем при редактировании или копировании", () => {
+    for (const merchant_price of [null, 8, 24]) {
+        const row = readItem({ ...item, merchant_price });
+        assert.equal(row.merchant_price, merchant_price);
+        for (const mode of ["edit", "copy"]) {
+            const editor = { mode, item: row };
+            assert.ok(!("merchant_price" in initialDraft(editor)));
+            assert.ok(!("merchant_price" in templateRequest(editor, normalizeDraft(initialDraft(editor))).body));
+        }
+    }
+    for (const merchant_price of ["12", -1, 2.5]) assert.throws(() => readItem({ ...item, merchant_price }));
+});
+
 test("редактор и копия предмета сохраняют большие значения урона, защиты и эффектов", () => {
     for (const category of ["WEAPON", "ARMOR", "SHIELD"]) {
         const key = category === "WEAPON" ? "damage" : "defense";

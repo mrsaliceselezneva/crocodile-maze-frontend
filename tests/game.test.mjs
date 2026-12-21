@@ -109,7 +109,12 @@ const chest = { hero, steps: 1, cell: "CHEST", directions: ["UP"], encounter: nu
 const opened = { ...chest, can_open: false, battle: { remaining: 2 }, encounter: { kind: "MIMIC" } };
 const market = {
     hero, steps: 0, cell: "MERCHANT", shop: {
-        buy: [{ id: 0, price: 4, remaining: 2 }, { id: 1, price: 8, remaining: 1 }, { id: 2, price: 4, remaining: 0 }],
+        buy: [
+            { id: 0, offer_index: 0, price: 4, remaining: 2 },
+            { id: 1, offer_index: 1, price: 8, remaining: 1 },
+            { id: 1, offer_index: 2, price: 8, remaining: 0 },
+            { id: 1, offer_index: 3, price: 8, remaining: 1 },
+        ],
         resets_at: "2026-12-21T00:00:00+04:00",
     },
 };
@@ -122,7 +127,8 @@ const potion = { action: "USE", item_id: 3 };
 const reward = { ...chest, hero: { ...hero, loot: { id: 8 } } };
 const take = { action: "TAKE", item_id: 8, discard_ids: [3, 11] };
 const leave = { action: "LEAVE", item_id: 8 };
-const buy = { action: "BUY", item_id: 0 };
+const buy = { action: "BUY", item_id: 0, offer_index: 0 };
+const buyLarge = { ...buy, item_id: -4 };
 const saveCamp = { action: "SAVE_CAMP" };
 const skipCamp = { action: "SKIP_CAMP" };
 
@@ -202,6 +208,18 @@ test("без шагов доступны оружие в руке и зелья 
     assert.equal(canPlay(run, { ...potion, item_id: 9 }), false);
 });
 
+test("при 9/10 можно потратить последнее действие на любое зелье, даже если лечение больше потери", () => {
+    const potions = [{ id: 3, value: 5, speed: 1, slot: "bag_1" }, { id: 4, value: 2, speed: 1, slot: "pocket_1" }];
+    for (const state of [chest, { ...opened, battle: { remaining: 1 } }]) {
+        const run = { ...state, steps: 0, hero: { ...hero, health: 9, potions } };
+        for (const { id } of potions) {
+            const command = { action: "USE", item_id: id };
+            assert.equal(canPlay(run, command), true);
+            assert.equal(canPlay({ ...run, hero: { ...run.hero, health: 10 } }, command), false);
+        }
+    }
+});
+
 test("одинаковые зелья группируются по отделению, включая старые зелья с двумя действиями", () => {
     const first = { id: 3, name: "Зелье", speed: 1, value: 2, description: "Настой трав.", slot: "pocket_1" };
     const other = { ...first, id: 4, slot: "pocket_2", speed: 2 };
@@ -227,11 +245,21 @@ test("общий ассортимент запрашивается каждые 
 
 test("у торговца проверяются остатки, монеты и режим игры, шаги не нужны", () => {
     assert.equal(canPlay(market, buy), true);
-    assert.equal(canPlay(market, { ...buy, item_id: 1 }), false);
-    assert.equal(canPlay(market, { ...buy, item_id: 2 }), false);
+    assert.equal(canPlay(market, { ...buy, item_id: 1, offer_index: 1 }), false);
+    const big = { ...market, shop: { buy: [{ id: -4, offer_index: 0, price: 8, remaining: 2 }] } };
+    assert.equal(canPlay(big, buyLarge), false);
+    assert.equal(canPlay({ ...big, hero: { ...hero, coins: 8 } }, buyLarge), true);
     assert.equal(canPlay(market, { action: "SELL", item_id: 0 }), false);
     for (const change of [{ cell: "CAMP" }, { encounter: {} }, { shop: null }]) {
         assert.equal(canPlay({ ...market, ...change }, buy), false);
+    }
+});
+
+test("каждый из трёх одинаковых товаров имеет свой остаток и индекс позиции", () => {
+    const run = { ...market, hero: { ...hero, coins: 8 } };
+    for (const offer_index of [0, 1, 2, 3, 4, undefined]) {
+        assert.equal(canPlay(run, { ...buy, item_id: 1, offer_index }), [1, 3].includes(offer_index));
+        assert.equal(canPlay(run, { ...buy, offer_index }), offer_index === 0);
     }
 });
 
@@ -244,10 +272,11 @@ test("на закрытой, пройденной и заблокированн�
     }
 });
 
-test("команды сохраняют нулевой ID, не отправляют цены и награды, не повторяются после 409", async t => {
+test("команды сохраняют позицию, нулевой и отрицательный ID, не отправляют цены и не повторяются после 409", async t => {
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
-    const commands = [open, hit, potion, buy, take, leave, swap, guard, end, saveCamp, skipCamp,
+    const commands = [open, hit, potion, buy, buyLarge, { ...buy, offer_index: 3, item_id: 1 },
+        take, leave, swap, guard, end, saveCamp, skipCamp,
         { action: "DODGE" }, { action: "FLEE" }];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -261,7 +290,7 @@ test("команды сохраняют нулевой ID, не отправля
     });
     const api = gameApi(client, 42);
     for (const [revision, command] of commands.entries()) {
-        const run = await api.action(12, { item_id: 1, price: 2, coins: 900, ...command }, revision);
+        const run = await api.action(12, { item_id: 1, offer_index: 1, price: 2, coins: 900, ...command }, revision);
         assert.equal(run.revision, revision + 1);
         assert.deepEqual(run.log, ["Событие"]);
         assert.deepEqual(payloads[revision], { ...command, revision });

@@ -2,6 +2,21 @@
     container: items / inline-size;
 }
 
+.item-merchant-price {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 8px;
+    padding: 3px 7px;
+    background: #141913dd;
+    color: #f9d179;
+    font-size: 13px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.item-merchant-price svg { font-size: 16px; }
+
 .admin-toolbar.item-toolbar {
     gap: 8px;
 }

@@ -213,6 +213,7 @@
     transform: translateY(var(--rise)) rotate(var(--tilt));
     -webkit-tap-highlight-color: transparent;
 }
+.battle-card:is([data-action="USE"], [data-card="USE"]) { grid-template-rows: 15% 41% 44%; }
 .battle-fan .battle-card + .battle-card { margin-left: calc(var(--card) * -.045); }
 .battle-fan[data-count="3"] .battle-card + .battle-card,
 .battle-fan[data-count="4"] .battle-card + .battle-card { margin-left: calc(var(--card) * -.14); }

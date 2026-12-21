@@ -20,16 +20,19 @@ function MarketCard({ item, userId, assignment, coins, busy, act }: CardProps) {
     const key = ["offer-image", userId, assignment, item.id];
     const image = useItemPicture(key, item.has_image, signal =>
         gameApi(client, userId).offerImage(assignment, item.id, signal));
-    const card = displayItem({ ...item, image: item.has_image ? image.url : null });
+    const card = displayItem({
+        ...item, image: item.has_image ? image.url : null,
+        description: item.category === "CONSUMABLE" ? text.potionSpace[item.size] : item.description,
+    });
     const sold = !item.remaining;
     const affordable = item.price <= coins;
     const label = sold ? text.soldOut : affordable ? text.buy : text.poor;
     return <ItemCard item={card} footer={<>
         {!sold && <span className="game-market__stock">{text.remaining} · {item.remaining}</span>}
         <button className="maze-button" type="button" disabled={busy || sold || !affordable}
-            aria-label={[label, item.name, item.price, text.coins].join(" · ")}
+            aria-label={[label, item.name, item.price, text.coins, text.offerNumber + (item.offer_index + 1)].join(" · ")}
             onClick={event => {
-                if (event.detail <= 1) act({ action: "BUY", item_id: item.id });
+                if (event.detail <= 1) act({ action: "BUY", item_id: item.id, offer_index: item.offer_index });
             }}>
             {label}
             <span className="game-coins"><Icon name="coin" /> {item.price}</span>
@@ -37,10 +40,16 @@ function MarketCard({ item, userId, assignment, coins, busy, act }: CardProps) {
     </>} />;
 }
 
+export function MarketGrid({ shop, ...controls }: Omit<Props, "error" | "log">) {
+    const offers = shop.buy.filter(item => Object.prototype.hasOwnProperty.call(items.categories, item.category));
+    if (!offers.length) return <p>{text.nothingToBuy}</p>;
+    return <div className="game-market__grid">
+        {offers.map(item => <MarketCard key={item.offer_index} item={item} {...controls} />)}
+    </div>;
+}
+
 export default function Merchant({ shop, error, log, ...controls }: Props) {
     const [open, setOpen] = useState(false);
-    const offers = shop.buy.filter(item => Object.prototype.hasOwnProperty.call(items.categories, item.category));
-
     return <>
         <button type="button" className="maze-button maze-button--accent game-interact" disabled={controls.busy}
             onClick={() => setOpen(true)} aria-haspopup="dialog">
@@ -57,10 +66,7 @@ export default function Merchant({ shop, error, log, ...controls }: Props) {
                 {error ? <p className="maze-error" role="alert">{error.message}</p>
                     : log.length > 0 && <p role="status">{log[log.length - 1]}</p>}
             </div>
-            {offers.length === 0 && <p>{text.nothingToBuy}</p>}
-            <div className="game-market__grid">
-                {offers.map(item => <MarketCard key={item.id} item={item} {...controls} />)}
-            </div>
+            <MarketGrid shop={shop} {...controls} />
         </Dialog>}
     </>;
 }

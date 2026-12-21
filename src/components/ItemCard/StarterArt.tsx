@@ -156,10 +156,10 @@ const illustrations = {
     potion: <Potion />, armor: <Armor />, bow: <Bow />,
 };
 
-export default function StarterArt({ name }: { name: string }) {
+export default function StarterArt({ name, viewBox }: { name: string; viewBox: string }) {
     if (!Object.prototype.hasOwnProperty.call(illustrations, name)) return null;
     return (
-        <svg className="item-art" viewBox={name === "staff" || name === "bow" ? "0 0 180 96" : "0 0 96 96"}
+        <svg className="item-art" viewBox={name === "staff" || name === "bow" ? "0 0 180 96" : viewBox}
             stroke="#2b271f" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {illustrations[name as keyof typeof illustrations]}
         </svg>

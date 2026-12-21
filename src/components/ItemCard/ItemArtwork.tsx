@@ -93,14 +93,15 @@ function Illustration({ category, size }: Props["item"]) {
 
 export default function ItemArtwork({ item }: Props) {
     const [failed, setFailed] = useState<string | null>(null);
+    const viewBox = item.category === "CONSUMABLE" && item.size === "SMALL" ? "-12 -12 120 120" : "0 0 96 96";
     if (item.illustration && !item.image && item.category !== "SHIELD") {
-        return <StarterArt name={item.illustration} />;
+        return <StarterArt name={item.illustration.toLowerCase()} viewBox={viewBox} />;
     }
     if (item.image && failed !== item.image) {
         return <img className="item-art" src={item.image} alt="" loading="lazy" onError={() => setFailed(item.image)} />;
     }
     return (
-        <svg className="item-art" viewBox="0 0 96 96" stroke="#201e19" strokeWidth="2.5"
+        <svg className="item-art" viewBox={viewBox} stroke="#201e19" strokeWidth="2.5"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <Illustration {...item} />
         </svg>

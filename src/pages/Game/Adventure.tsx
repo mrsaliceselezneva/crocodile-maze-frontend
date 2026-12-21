@@ -84,7 +84,7 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
                 </span>
                 <span>
                     <b>{text.use}</b>
-                    <small>{text.health} {potion.value} <Speed speed={1} /></small>
+                    <small>{effectText(potion.value, "HEAL")} <Speed speed={1} /></small>
                 </span>
             </button>)}
         </div>;
