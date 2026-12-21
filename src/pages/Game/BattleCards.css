@@ -99,24 +99,13 @@
 .battle-intent__back {
     position: absolute;
     inset: 6% 3% 4%;
-    background: repeating-linear-gradient(var(--stripe, 45deg), #343431 0 1px, #2a2a27 1px 3px);
+    background: #2e2822 url("@/assets/maze/attack-card-back.svg") center / 100% 100% no-repeat;
     transform-origin: 50% 100%;
     transform: translateX(calc(-1 * var(--offset))) rotate(calc(-1 * var(--spread)));
     border-color: #756d53;
 }
 .battle-intent__back + .battle-intent__back {
-    --stripe: -45deg;
     transform: translateX(var(--offset)) rotate(var(--spread));
-}
-.battle-intent__back::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    width: 58%;
-    aspect-ratio: 1;
-    transform: rotate(45deg);
-    border: 3px double #756d53;
 }
 .battle-intent__face {
     position: absolute;
