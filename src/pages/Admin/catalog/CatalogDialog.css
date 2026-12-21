@@ -110,7 +110,7 @@
     flex-wrap: wrap;
 }
 
-.item-editor__stats > .maze-field { flex: 1 1 90px; }
+.item-editor__stats > .maze-field { flex: 1 1 130px; }
 .item-editor__stats > .maze-field:first-child { flex-basis: 152px; }
 .item-editor__stats > .maze-field:last-child { flex-basis: 150px; }
 
@@ -178,7 +178,7 @@
     }
 
     .item-effects__row {
-        grid-template-columns: minmax(0, 1fr) 64px 40px;
+        grid-template-columns: minmax(0, 1fr) minmax(108px, 1fr) 40px;
         gap: 4px;
     }
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createServer } from "vite";
 import { initialDraft as createItem, categoryDefaults } from "../src/pages/Admin/items/model.ts";
 import { initialDraft as createMonster } from "../src/pages/Admin/monsters/model.ts";
@@ -17,23 +18,30 @@ test("редакторы и карточки показывают выбор х�
     const ItemCard = await component("/src/components/ItemCard/ItemCard.tsx");
     const MonsterFields = await component("/src/pages/Admin/monsters/MonsterFields.tsx");
     const MonsterCard = await component("/src/components/MonsterCard/MonsterCard.tsx");
+    const MazeMonsterCard = await component("/src/pages/Admin/mazes/MazeMonsterCard.tsx");
     const render = (view, props) => renderToStaticMarkup(h(view, props));
     const allowed_stats = ["dexterity", "intellect"];
-    const item = { ...createItem({ mode: "create" }), image: null, allowed_stats };
+    const item = { ...createItem({ mode: "create" }), image: null, allowed_stats, damage: 2_147_483_647 };
     const props = { errors: {}, userId: 1, disabled: false };
     const weapons = render(ItemFields, { ...props, values: item });
     assert.match(weapons, /id="item_allowed_stats"/);
     assert.equal(weapons.match(/type="checkbox"/g).length, 3);
     assert.equal(weapons.match(/checked=""/g).length, 2);
     assert.match(render(ItemCard, { item }), /Ловкость \/ Интеллект/);
+    assert.match(weapons, /id="item_damage"[^>]*value="2147483647"/);
+    assert.match(render(ItemCard, { item }), /<dd>2147483647<\/dd>/);
     for (const category of ["ARMOR", "SHIELD", "CONSUMABLE"]) {
         const values = { ...item, category, ...categoryDefaults(category) };
         assert.doesNotMatch(render(ItemFields, { ...props, values }), /item_allowed_stats/);
         assert.doesNotMatch(render(ItemCard, { item: values }), /Характеристики атаки/);
     }
 
-    const monster = { ...createMonster({ mode: "create" }), strength: 4, dexterity: 2, intellect: 5 };
-    const action = monster.attacks[0];
+    const monster = {
+        ...createMonster({ mode: "create" }), id: 8, name: "Страж", image: null, updated_at: "2026-12-21",
+        strength: 2147483647, dexterity: 50000, intellect: 88, radius: 40000,
+        health: 120000, defense: 98765, coins: 654321,
+    };
+    const action = { ...monster.attacks[0], value: 1000001 };
     monster.attacks = [
         { ...action, effect: "DEFENSE", allowed_stats: [] },
         { ...action, effect: "POISON", allowed_stats },
@@ -41,19 +49,33 @@ test("редакторы и карточки показывают выбор х�
     ];
     const form = render(MonsterFields, { ...props, values: monster, errors: { attacks_1_allowed_stats: "Выбери атрибут" } });
     assert.match(form, /Поведение/);
-    for (const name of ["strength", "dexterity", "intellect"]) {
+    for (const name of ["strength", "dexterity", "intellect", "health", "defense", "coins", "radius"]) {
         const input = form.match(new RegExp('<input[^>]*id="monster_' + name + '"[^>]*>'))?.[0];
-        assert.ok(input?.includes('min="1"') && input.includes('max="6"') && input.includes('value="' + monster[name] + '"'));
+        assert.ok(input?.includes(name === "defense" ? 'min="0"' : 'min="1"'));
+        assert.ok(!input.includes('max=') && input.includes('value="' + monster[name] + '"'));
     }
+    assert.match(form, /id="monster_attacks_1_value"[^>]*value="1000001"/);
+    const mimic = render(MonsterFields, { ...props, values: { ...monster, kind: "MIMIC", radius: 0 } });
+    assert.match(mimic, /id="monster_drop_chance"[^>]*max="100"/);
+    assert.doesNotMatch(mimic, /id="monster_radius"/);
     assert.doesNotMatch(form, /monster_attacks_[02]_allowed_stats/);
     assert.match(form, /aria-describedby="monster_attacks_1_allowed_stats_error"/);
     assert.match(form, /Выбери атрибут/);
     assert.equal(form.match(/checked=""/g).length, 2);
-    for (const compact of [false, true]) {
-        const card = render(MonsterCard, { monster, image: null, compact });
-        assert.match(card, /Сила <b>4<\/b>/);
-        assert.match(card, /Ловкость <b>2<\/b>/);
-        assert.match(card, /Интеллект <b>5<\/b>/);
+    const preview = render(MonsterCard, { monster, image: null });
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    const map = renderToStaticMarkup(h(QueryClientProvider, { client },
+        h(MazeMonsterCard, { userId: 1, monster })));
+    assert.match(map, /monster-card--compact/);
+    for (const card of [preview, map]) {
+        assert.match(card, /Сила <b>2147483647<\/b>/);
+        assert.match(card, /Ловкость <b>50000<\/b>/);
+        assert.match(card, /Интеллект <b>88<\/b>/);
+        assert.match(card, /Радиус 40000/);
+        for (const value of [monster.health, monster.coins, monster.defense, action.value]) {
+            assert.ok(card.includes(String(value)));
+        }
         assert.equal(card.match(/Ловкость \/ Интеллект/g).length, 1);
     }
 });

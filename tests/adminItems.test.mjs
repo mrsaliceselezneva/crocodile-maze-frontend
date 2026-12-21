@@ -12,6 +12,19 @@ const item = {
     effects: [{ code: "cold_damage", value: 2.5 }, { code: "speed", value: -1 }],
 };
 
+test("редактор и копия предмета сохраняют большие значения урона, защиты и эффектов", () => {
+    for (const category of ["WEAPON", "ARMOR", "SHIELD"]) {
+        const key = category === "WEAPON" ? "damage" : "defense";
+        const effects = [{ code: "health", value: 3_000_000.75 }];
+        const row = readItem({ ...item, category, ...categoryDefaults(category), [key]: 2_147_483_647, effects });
+        const draft = normalizeDraft(initialDraft({ mode: "copy", item: row }));
+        assert.deepEqual(validateDraft(draft), {});
+        assert.equal(draft[key], 2_147_483_647);
+        assert.deepEqual(draft.effects, effects);
+        assert.ok(validateDraft({ ...draft, [key]: 2_147_483_648 })[key]);
+    }
+});
+
 test("оружие сохраняет несколько разрешённых характеристик в заданном порядке", () => {
     assert.deepEqual(item.allowed_stats, ["strength"]);
     const weapon = readItem({ ...item, allowed_stats: ["intellect", "strength"] });

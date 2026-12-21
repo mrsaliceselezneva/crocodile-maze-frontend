@@ -7,6 +7,16 @@ import {
 } from "../src/pages/Game/model.ts";
 import { gameApi } from "../src/pages/Game/api.ts";
 
+test("после поражения только явный возврат, в том числе без шагов", () => {
+    const run = { respawn_pending: true, steps: 0 };
+    const back = { action: "RESPAWN" };
+    assert.ok(canPlay(run, back));
+    assert.ok(!canPlay({ ...run, steps: 2, directions: ["UP"] }, { direction: "UP" }));
+    for (const action of ["ATTACK", "DODGE", "USE", "SKIP_CAMP", "OPEN"]) assert.ok(!canPlay(run, { action }));
+    assert.ok(!canPlay({ ...run, closed: true }, back));
+    assert.ok(!canPlay({ ...run, respawn_pending: false }, back));
+});
+
 test("очереди независимы, закрытая карта не задерживает следующую", () => {
     const list = [
         { id: 1, group_id: 7, finished_at: "today" },

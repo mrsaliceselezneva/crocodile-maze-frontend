@@ -1,7 +1,7 @@
 import {
     behaviorFields, behaviorOf, canRoam, defaultAttackStats, type Attack, type GameMonster,
 } from "../../../components/MonsterCard/monster.ts";
-import { statKeys, validAllowedStats } from "../../../components/combatStats.ts";
+import { statKeys, validAllowedStats, validStat } from "../../../components/combatStats.ts";
 import { items, monsters as text } from "../../../i18n/index.ts";
 
 export type Monster = GameMonster & {
@@ -84,10 +84,6 @@ export function normalizeDraft(values: GameMonster): Draft {
     };
 }
 
-function validStat(value: number, min = 1, max = 2_147_483_647) {
-    return Number.isInteger(value) && value >= min && value <= max;
-}
-
 function validId(id: number | null) {
     return id !== null && Number.isSafeInteger(id) && id > 0;
 }
@@ -98,12 +94,10 @@ export function validateDraft(draft: Draft) {
     else if (draft.name.length > 150) errors.name = items.maxName;
     if (!Object.keys(text.kinds).includes(draft.kind) || !Object.keys(text.intelligence).includes(draft.intelligence)
         || (draft.kind === "MIMIC" && draft.intelligence !== "STATIC")) errors.intelligence = items.required;
-    if (canRoam(behaviorOf(draft)) ? !validStat(draft.radius, 1, 20) : draft.radius !== 0) errors.radius = text.radiusHint;
-    if (!validStat(draft.health)) errors.health = items.statRange;
+    if (canRoam(behaviorOf(draft)) ? !validStat(draft.radius) : draft.radius !== 0) errors.radius = items.statRange;
     if (!validStat(draft.defense, 0)) errors.defense = text.defenseHint;
-    if (!validStat(draft.coins)) errors.coins = items.statRange;
-    for (const stat of statKeys) {
-        if (!validStat(draft[stat], 1, 6)) errors[stat] = text.statRange;
+    for (const stat of [...statKeys, "health", "coins"] as const) {
+        if (!validStat(draft[stat])) errors[stat] = items.statRange;
     }
     if (!draft.attacks.some(action => defaultAttackStats(action.effect).length)) errors.attacks = text.missingAttack;
     draft.attacks.forEach(({ description, value, speed, effect, allowed_stats }, index) => {

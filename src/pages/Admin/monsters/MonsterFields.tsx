@@ -59,7 +59,7 @@ function input(name: string, error?: string) {
 
 type NumericProps = FieldProps & { value: number; max?: number; onChange: (value: number) => void };
 
-function NumberField({ name, label, error, value, max = 2147483647, onChange }: NumericProps) {
+function NumberField({ name, label, error, value, max, onChange }: NumericProps) {
     return (
         <Field name={name} label={label} error={error}>
             <input {...input(name, error)} type="number" inputMode="numeric" min={name === "defense" ? 0 : 1}
@@ -154,12 +154,12 @@ export default function MonsterFields(props: Props) {
                 {number("health")}
                 {number("defense")}
                 {number("coins")}
-                {roaming && number("radius", 20)}
+                {roaming && number("radius")}
             </div>
             {roaming && <p className="monster-hint">{text.radiusDescription} {text.behavior[behavior]}</p>}
             <div className="monster-attributes">
                 {statKeys.map(stat => <NumberField key={stat} name={stat} label={items.stats[stat]}
-                    value={values[stat]} max={6} error={errors[stat]} onChange={value => onChange({ [stat]: value })} />)}
+                    value={values[stat]} error={errors[stat]} onChange={value => onChange({ [stat]: value })} />)}
             </div>
             <p className="monster-hint">{text.statsHint}</p>
             {values.kind === "MIMIC" && (

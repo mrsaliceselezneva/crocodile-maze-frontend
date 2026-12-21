@@ -55,8 +55,8 @@
     gap: 8px;
 }
 .monster-identity { grid-template-columns: minmax(0, 1fr) 186px; }
-.monster-stats { grid-template-columns: repeat(4, minmax(0, 100px)); gap: 12px; }
-.monster-attributes { grid-template-columns: repeat(3, minmax(0, 100px)); gap: 12px; }
+.monster-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.monster-attributes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .monster-stats + .monster-hint, .monster-attributes + .monster-hint { margin-top: -5px; }
 .monster-fields .monster-intelligence {
     min-width: 36px;
@@ -82,7 +82,7 @@
 .monster-drop .monster-hint { grid-column: 1 / -1; margin: 0; }
 .monster-actions { padding-top: 4px; }
 .monster-action {
-    grid-template-columns: minmax(142px, 1fr) 68px 84px 32px;
+    grid-template-columns: minmax(142px, 1fr) 120px 84px 32px;
     grid-template-areas: "effect value speed trash" "description description chance chance";
     gap: 6px;
     margin-top: 9px;
@@ -114,17 +114,22 @@
 .monster-action .maze-field label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .monster-action + .monster-action { padding-top: 8px; border-top: 1px solid #414940; }
 .monster-action .maze-input::placeholder { color: #919b90; }
+@container monster-fields (max-width: 495px) {
+    .monster-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container monster-fields (max-width: 425px) {
     .monster-action {
-        grid-template-columns: 84px minmax(54px, 1fr) minmax(60px, 1fr) 32px;
+        grid-template-columns: 84px minmax(0, 1fr) minmax(114px, 1fr) 32px;
         grid-template-areas: "effect effect value trash" "speed chance chance chance"
             "description description description description";
     }
     .monster-chance { align-self: end; padding-block: 8px; }
 }
+@container monster-fields (max-width: 370px) {
+    .monster-attributes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container monster-fields (max-width: 354px) {
     .monster-identity { grid-template-columns: minmax(0, 1fr); }
-    .monster-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .monster-drop { padding: 8px; grid-template-columns: minmax(0, 1fr) 72px; }
     .monster-drop .maze-button { gap: 4px; padding-inline: 6px; }
     .monster-drop .maze-button svg:first-child { display: none; }

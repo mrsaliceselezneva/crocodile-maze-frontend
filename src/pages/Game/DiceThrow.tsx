@@ -1,19 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { items } from "@/i18n";
+import { EnemyHearts } from "./Adventure";
 import text from "@/i18n/ru/game.json";
 import { faceValues, projectDie } from "./d20";
 import { effectText, type Roll } from "./model";
 import "./DiceThrow.css";
 
-function Die({ roll, index }: { roll: Roll; index: number }) {
-    const [time, setTime] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0);
+function Die({ roll }: { roll: Roll }) {
+    const [time, setTime] = useState(() => typeof matchMedia === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0);
     const values = useMemo(() => faceValues(roll.face), [roll.face]);
     const hero = roll.side === "HERO";
     const hue = roll.face === 20 ? 44 : hero ? 90 : 17;
     useEffect(() => {
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const start = performance.now() + index * 140;
+        const start = performance.now();
         let frame: number;
         function advance(now: number) {
             const t = Math.max(0, Math.min(1, (now - start) / 715));
@@ -22,34 +22,50 @@ function Die({ roll, index }: { roll: Roll; index: number }) {
         }
         frame = requestAnimationFrame(advance);
         return () => cancelAnimationFrame(frame);
-    }, [index]);
-    const result = roll.dodged ? text.avoided : !roll.damage ? text.miss : effectText(roll.damage, "DAMAGE");
-    const label = hero ? text.yourRoll : text.enemyRoll;
-    return <div className="game-die" style={{ animationDelay: index * 140 + "ms" }}>
-        <svg viewBox="-2 -2 4 4" aria-hidden="true">
-            {projectDie(time).map(({ index: face, points, light, matrix }) =>
-                <g key={face}>
-                    <polygon points={points} fill={`hsl(${hue} 40% ${light}%)`} stroke="#302a21" strokeWidth=".038" />
-                    <text transform={`matrix(${matrix.join(" ")})`} y=".18" textAnchor="middle"
-                        fill="#1e201a" fontSize=".68" fontWeight="800">{values[face]}</text>
-                </g>)}
-        </svg>
-        <span className="game-die__label">
-            <span>{label}</span>
-            <strong>{roll.face === 20 ? text.critical : result}</strong>
-            <span className="game-die__detail">d20 · {roll.face} + {roll.bonus} ({items.stats[roll.stat]}) {text.versus} {roll.target}</span>
-        </span>
-    </div>;
+    }, []);
+    return <svg viewBox="-2 -2 4 4" aria-hidden="true">
+        {projectDie(time).map(({ index: face, points, light, matrix }) =>
+            <g key={face}>
+                <polygon points={points} fill={`hsl(${hue} 40% ${light}%)`} stroke="#302a21" strokeWidth=".038" />
+                <text transform={`matrix(${matrix.join(" ")})`} y=".18" textAnchor="middle"
+                    fill="#1e201a" fontSize=".68" fontWeight="800">{values[face]}</text>
+            </g>)}
+    </svg>;
 }
 
-export default function DiceThrow({ rolls }: { rolls: Roll[] }) {
-    const [visible, setVisible] = useState(true);
-    useEffect(() => {
-        const timer = setTimeout(() => setVisible(false), 2350);
-        return () => clearTimeout(timer);
+type Props = { rolls: Roll[]; victory: boolean; onDone: () => void };
+
+export default function DiceThrow({ rolls, victory, onDone }: Props) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const [index, setIndex] = useState(0);
+    useLayoutEffect(() => {
+        const dialog = ref.current!;
+        dialog.showModal();
+        return () => dialog.close();
     }, []);
-    if (!visible || typeof document === "undefined") return null;
-    return createPortal(<div role="status" className="game-dice">
-        {rolls.map((roll, i) => <Die key={i} roll={roll} index={i} />)}
-    </div>, document.body);
+    const roll = rolls[index];
+    const last = index === rolls.length - 1;
+    const label = roll.side === "HERO" ? text.yourRoll : text.enemyRoll;
+    const result = roll.dodged ? text.avoided : !roll.damage ? text.miss : effectText(roll.damage, "DAMAGE");
+    const dialog = <dialog className="game-dice" ref={ref} aria-label={label}
+        onCancel={e => e.preventDefault()}>
+        <button type="button" className="game-dice__advance" onClick={e => {
+            if (e.detail > 1) return;
+            if (last) onDone();
+            else setIndex(index + 1);
+        }}>
+            <span className="game-dice__sequence" aria-live="polite">
+                <span>{label}{rolls.length > 1 && <small> {index + 1} / {rolls.length}</small>}</span>
+                <span className="game-die" key={index}><Die roll={roll} /></span>
+                <span className="game-die__label" key={"result-" + index}>
+                    <strong>{roll.face === 20 && <>{text.critical} · </>}{result}</strong>
+                    <span>d20 · {roll.face}{roll.side === "HERO" && roll.face !== 1 && roll.face !== 20 &&
+                        <> + {roll.bonus} {text.versus} {roll.target}</>}</span>
+                    {victory && last && <span className="game-die__victory"><EnemyHearts count={0} /> {text.victory}</span>}
+                </span>
+            </span>
+            <span className="game-dice__next">{last ? text.closeRoll : text.nextRoll} →</span>
+        </button>
+    </dialog>;
+    return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }

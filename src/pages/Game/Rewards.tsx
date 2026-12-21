@@ -13,35 +13,25 @@ function decimal(value: number) {
     return (value / 10).toLocaleString("ru-RU", { minimumFractionDigits: 1 });
 }
 
-function settledLabel(day: string) {
-    const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" });
-    const date = day.split("-").reverse().join(".");
-    return date === yesterday ? text.yesterday : text.settled.replace("{date}", date);
-}
-
 export function RewardSummary({ info }: { info: Balance }) {
     return <>
-        <dl>
-            <dt>{text.steps}</dt><dd>{info.steps}</dd>
-            <dt>{text.bonus}</dt><dd>×{decimal(info.multiplier_tenths)}</dd>
-            <dt>{text.gold}</dt><dd>{info.coins}</dd>
+        <dl className="reward-summary">
+            <div><dt>{text.steps}</dt><dd>{info.steps}</dd></div>
+            <div><dt>{text.bonus}</dt><dd>×{decimal(info.multiplier_tenths)}</dd></div>
+            <div><dt>{text.gold}</dt><dd>{info.coins}</dd></div>
         </dl>
-        {info.handle && <h3>Codeforces · {info.handle}</h3>}
-        <p>{text.schedule}</p>
-        <dl>
-            {info.settled_day && <>
-                <dt>{settledLabel(info.settled_day)}</dt><dd>{info.yesterday}</dd>
-            </>}
-            <dt>{text.solved}</dt><dd>{info.solved}</dd>
-            <dt>{text.streak}</dt><dd>{info.streak}</dd>
-            <dt>{text.record}</dt><dd>{info.record_days}</dd>
-            <dt>{text.carry}</dt><dd>{decimal(info.remainder_tenths)}</dd>
-        </dl>
-        <p>{text.reward}</p>
-        <p>{text.bonusHint}</p>
         {info.pending && <p role="status">{text.settling}</p>}
-        {info.last_sync && <small>{text.updated} · {new Date(info.last_sync).toLocaleString("ru-RU")}</small>}
     </>;
+}
+
+export function RewardsDialog({ userId, info, message, onClose }: {
+    userId: number; info?: Balance; message?: string; onClose: () => void;
+}) {
+    return <Dialog title={text.balance} className="student-rewards" onClose={onClose} footer={null}>
+        {info ? <RewardSummary info={info} /> : !message && <p role="status">{common.loading}</p>}
+        {message && <p role="alert" className="maze-error">{message}</p>}
+        <StudentGrowth userId={userId} />
+    </Dialog>;
 }
 
 export default function Rewards({ userId, covered }: { userId: number; covered: boolean }) {
@@ -70,11 +60,6 @@ export default function Rewards({ userId, covered }: { userId: number; covered: 
             <span title={text.bonus}>{multiplier}</span>
             <span title={text.gold}><Icon name="coin" />{coins}</span>
         </button>
-        {open && <Dialog title={text.balance} className="student-rewards" onClose={() => setOpen(false)}
-            footer={<button className="maze-button" type="button" onClick={() => setOpen(false)}>{common.close}</button>}>
-            <StudentGrowth userId={userId} />
-            {info ? <RewardSummary info={info} /> : !message && <p role="status">{common.loading}</p>}
-            {message && <p role="alert" className="maze-error">{message}</p>}
-        </Dialog>}
+        {open && <RewardsDialog userId={userId} info={info} message={message} onClose={() => setOpen(false)} />}
     </>;
 }

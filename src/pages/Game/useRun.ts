@@ -58,12 +58,13 @@ export default function useRun(userId: number, id: number) {
     }
 
     // Фоновый GET сохраняет журнал, но не повторяет тип события.
-    const event = run?.event ?? (mutation.data && mutation.data.revision === run?.revision ? mutation.data.event : null);
+    const turn = mutation.data && mutation.data.revision === run?.revision ? mutation.data : run;
+    const event = turn?.event ?? null;
     const attempt = mutation.variables;
     const warning = mutation.error instanceof BusyCellError && attempt && "direction" in attempt.command
         && attempt.revision === run?.revision ? { direction: attempt.command.direction, message: mutation.error.message } : null;
     return {
-        query, play, event, warning, dismiss: mutation.reset,
+        query, play, event, rolls: turn?.rolls, warning, dismiss: mutation.reset,
         busy: mutation.isPending || !!warning, error: warning ? null : mutation.error,
     };
 }

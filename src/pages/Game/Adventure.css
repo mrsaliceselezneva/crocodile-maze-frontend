@@ -34,33 +34,21 @@
 .game-enemy .game-vitals > span:first-child { color: #ffac91; }
 .game-vitals svg, .game-coins svg { font-size: 18px; }
 .game-coins { color: #f9d179; font-weight: 650; font-variant-numeric: tabular-nums; }
-.game-learned { display: flex; align-items: start; gap: 7px; color: #dec2ff; margin-top: 5px; }
-.game-learned svg { flex: none; font-size: 19px; }
-.game-chances ul { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0; padding: 0; }
-.game-chances li {
-    border: 1px solid #554b3b;
-    background: #191917;
-    border-radius: 8px;
-    padding: 4px 7px;
-    font-variant-numeric: tabular-nums;
-    font-size: 13px;
-}
-.game-chances b { color: #f7d697; margin-left: 4px; }
-.game-intent {
-    display: flex;
-    gap: 10px;
-    justify-content: space-between;
-    padding: 9px 12px;
-    border-radius: 10px;
-    background: #141615bf;
-    line-height: 1.4;
-}
-.game-intent > div + div { text-align: right; flex: none; }
-.game-intent div > span { color: var(--faint); font-size: 13px; }
-.game-intent strong { display: block; color: #ffceb3; font-size: 16px; }
 .game-speed { gap: 0; }
+.enemy-hearts, .game-vitals > .enemy-hearts { display: inline-flex; gap: 2px; color: #ffac91; }
+.enemy-hearts > span { display: inline-flex; }
+.enemy-hearts [data-filled="true"] svg { fill: currentColor; }
+.enemy-hearts [data-filled="false"] { opacity: .42; }
+.game-defeat {
+    width: min(100%, 380px);
+    margin: 12dvh auto 0;
+    padding: 28px 14px;
+    display: grid;
+    justify-items: center;
+    gap: 20px;
+}
+.game-defeat h2 { display: flex; align-items: center; gap: 10px; color: #ffac91; }
 .game-speed svg, .game-choice .game-speed svg { width: 17px; height: 17px; }
-.battle-information p { margin-top: 6px; }
 .game-journal { scroll-margin-top: 12px; }
 .game-journal h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 .game-journal p { color: #e6e5de; }
@@ -70,7 +58,6 @@
     border-color: #738955;
     background: #2a3927;
 }
-.game-journal[data-event="DEATH"] { color: #ffac95; border-color: #92533f; background: #382826; }
 
 .game-market { --dialog-width: 1060px; }
 .game-market__tools {

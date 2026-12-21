@@ -32,19 +32,13 @@
 .game-play[data-battle="true"] .game-turn > [role="alert"] { margin-top: 44px; }
 .game-enemy {
     --portrait: clamp(156px, min(26.5dvh, 30cqw), 258px);
-    width: min(100%, 512px);
-    min-width: 0;
-}
-.game-enemy summary {
     display: grid;
     justify-items: center;
     width: var(--portrait);
+    min-width: 0;
+    gap: 8px;
     margin-inline: auto;
-    cursor: pointer;
-    list-style: none;
-    border-radius: 17px;
 }
-.game-enemy summary::-webkit-details-marker { display: none; }
 .battle-portrait {
     position: relative;
     display: flex;
@@ -85,26 +79,13 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
-.battle-portrait__info {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 23px;
-    height: 23px;
-    text-align: center;
-    border-radius: 50%;
-    font: italic 600 16px/21px var(--serif);
-    color: #e4d7b3;
-    background: #1a1b18de;
-    border: 1px solid #948867;
-}
-.game-enemy summary:is(:hover,:focus-visible) .battle-portrait__info,
-.game-enemy[open] .battle-portrait__info { color: #151915; background: #ecd79f; }
 .battle-intent {
     width: clamp(84px, calc(var(--portrait) * .4), 94px);
     aspect-ratio: .79;
     position: relative;
-    margin-top: -7px;
+    margin-block: 0 10px;
+    --spread: 16deg;
+    --offset: 18%;
     font-size: 13px;
     --line: #867457;
     --accent: #ffce9d;
@@ -117,18 +98,25 @@
 }
 .battle-intent__back {
     position: absolute;
-    inset: 5% 2%;
-    background: repeating-linear-gradient(45deg, #343431 0 1px, #2a2a27 1px 3px);
-    transform: translate(-36%, 4%) rotate(-16deg);
-    border-color: #655f4c;
+    inset: 6% 3% 4%;
+    background: repeating-linear-gradient(var(--stripe, 45deg), #343431 0 1px, #2a2a27 1px 3px);
+    transform-origin: 50% 100%;
+    transform: translateX(calc(-1 * var(--offset))) rotate(calc(-1 * var(--spread)));
+    border-color: #756d53;
 }
-.battle-intent__back + .battle-intent__back { transform: translate(36%, 4%) rotate(16deg); }
+.battle-intent__back + .battle-intent__back {
+    --stripe: -45deg;
+    transform: translateX(var(--offset)) rotate(var(--spread));
+}
 .battle-intent__back::before {
     content: "";
     position: absolute;
-    inset: 25% 19%;
-    rotate: 45deg;
-    border: 3px double #655f4c;
+    inset: 0;
+    margin: auto;
+    width: 58%;
+    aspect-ratio: 1;
+    transform: rotate(45deg);
+    border: 3px double #756d53;
 }
 .battle-intent__face {
     position: absolute;
@@ -142,8 +130,6 @@
 .battle-intent .game-speed { position: absolute; top: 6px; left: 7px; }
 .battle-intent .game-speed svg { width: 11px; height: 11px; }
 .attack-art { height: 78%; max-width: 75%; align-self: end; margin-bottom: 3px; }
-.battle-information { margin-top: 12px; }
-.battle-information .game-intent { margin-block: 10px; }
 .battle-player { width: 100%; }
 .battle-turn {
     display: grid;
@@ -173,12 +159,18 @@
     width: 32%;
     text-align: center;
     container-type: inline-size;
+}
+.battle-fan, .mobile-fan {
     --accent: #d3ddad;
     --line: #777958;
     --glow: #464836;
 }
-.battle-fan[data-fan="pockets"] { --accent: #f1d5ac; --line: #8d745b; --glow: #514035; }
-.battle-fan[data-fan="actions"] { --accent: #bdd9bf; --line: #617767; --glow: #314538; }
+.battle-fan[data-fan="pockets"], .mobile-fan :is([data-card="USE"], [data-card="SWAP"]) {
+    --accent: #f1d5ac; --line: #8d745b; --glow: #514035;
+}
+.battle-fan[data-fan="actions"], .mobile-fan :is([data-card="DODGE"], [data-card="FLEE"]) {
+    --accent: #bdd9bf; --line: #617767; --glow: #314538;
+}
 .battle-swap .battle-fan {
     width: 100%;
     --serif: "Maze Serif", Georgia, serif;
@@ -232,21 +224,21 @@
     transform: translateY(var(--rise)) rotate(var(--tilt));
     -webkit-tap-highlight-color: transparent;
 }
-.battle-card + .battle-card { margin-left: calc(var(--card) * -.045); }
+.battle-fan .battle-card + .battle-card { margin-left: calc(var(--card) * -.045); }
 .battle-fan[data-count="3"] .battle-card + .battle-card,
 .battle-fan[data-count="4"] .battle-card + .battle-card { margin-left: calc(var(--card) * -.14); }
-.battle-card:not(:last-child) :is(.battle-card__top,.battle-card__text) { padding-right: 7%; }
+.battle-fan .battle-card:not(:last-child) :is(.battle-card__top,.battle-card__text) { padding-right: 7%; }
 .battle-fan:has(.battle-card:nth-child(3)) .battle-card:not(:last-child) :is(.battle-card__top,.battle-card__text) {
     padding-right: 14%;
 }
 .battle-card:disabled { filter: saturate(.38) brightness(.66); cursor: default; }
-.battle-card:not(:disabled):is(:focus-visible,:active) {
+.battle-fan .battle-card:not(:disabled):is(:focus-visible,:active) {
     z-index: 1;
     border-color: var(--accent);
     transform: translateY(-7%) rotate(0);
 }
 @media (hover: hover) {
-    .battle-card:enabled:hover {
+    .battle-fan .battle-card:enabled:hover {
         z-index: 1;
         border-color: var(--accent);
         transform: translateY(-7%) rotate(0);
@@ -309,23 +301,7 @@
 }
 .battle-intent .battle-card__text { font-size: 12px; gap: 2px; }
 .battle-intent .battle-card__text strong { font-size: 12.5px; }
-.battle-links { display: flex; justify-content: center; gap: 20px; align-items: center; margin-top: 10px; }
-.battle-links a { color: var(--faint); text-underline-offset: 3px; }
-.battle-log { max-width: 100%; width: 535px; color: var(--faint); text-align: center; font-size: 13px; }
-.battle-log p + p { margin-top: 4px; }
-@container arena (min-width: 866px) {
-    .game-turn:not(:has(.game-enemy[open])) .battle-log {
-        position: absolute;
-        top: min(13cqw, 12dvh);
-        max-height: max(180px, 30dvh);
-        overflow-y: auto;
-        right: 0;
-        width: 26cqw;
-        text-align: left;
-        border-left: 1px solid #82795e;
-        padding-left: 14px;
-    }
-}
+.battle-links { display: flex; justify-content: center; margin-top: 10px; }
 @container arena (max-width: 865px) {
     .battle-fan:has(.battle-card:nth-child(3)) { width: 60%; }
     .battle-fan__cards { --card: min(120px, 82cqw); }
@@ -333,28 +309,21 @@
     .battle-round strong { line-height: 1; }
     .game-page .game-tools > button span { display: none; }
 }
-@container arena (max-width: 610px) {
+@container arena (max-width: 740px) {
     .game-page .game-tools h2 { display: none; }
     .game-enemy { --portrait: clamp(118px, min(39cqw, 20dvh), 168px); }
-    .game-enemy summary:has(.battle-intent) {
+    .game-enemy:has(.battle-intent) {
         grid-template-columns: var(--portrait) auto;
         align-items: center;
         width: fit-content;
         gap: clamp(15px, 9cqw, 46px);
-        padding-inline: 38px 12px;
+        padding-inline: 42px 32px;
     }
+    .battle-intent { margin-block: 0; --spread: 14deg; --offset: 15%; }
+    .game-enemy .enemy-hearts svg { font-size: 15px; }
     .battle-portrait { padding-bottom: 8px; }
     .battle-portrait__name { margin: 3px auto; font-size: 16px; }
-    .game-enemy .game-vitals { font-size: 13px; gap: 6px; }
-    .battle-decks { gap: 15px 2%; }
-    .battle-fan { width: 49%; }
-    .battle-fan[data-count="2"]:has(+ [data-count="1"]) { width: 64%; }
-    .battle-fan[data-count="2"] + [data-count="1"] { width: 34%; }
-    .battle-fan:has(.battle-card:nth-child(3)) { width: 100%; }
-    .battle-decks .battle-fan__cards { --card: min(clamp(91px,14dvh,115px), 85cqw); }
-    .battle-decks .battle-fan[data-count="2"] .battle-fan__cards { --card: min(clamp(91px,14dvh,115px), 46cqw); }
-    .battle-decks .battle-fan[data-count="2"]:last-child { width: 60%; }
-    .battle-decks:has(.battle-card:nth-child(3)) .battle-fan:last-child { width: 49%; }
+    .game-enemy .game-vitals { font-size: 13px; gap: 6px; flex-wrap: wrap; justify-content: center; }
     .battle-turn { grid-template-columns: 1fr 54px 1fr; gap: 4px; font-size: 12px; margin: 0 auto 6px; }
     .battle-turn .game-vitals { gap: 8px; font-size: 13px; flex-wrap: wrap; }
     .battle-turn .game-vitals svg { font-size: 15px; }
@@ -365,16 +334,33 @@
     .battle-card__top span:last-child { max-width: 6em; }
 }
 @container arena (max-width: 342px) {
-    .battle-decks { gap: 13px 1%; }
-    .game-enemy summary:has(.battle-intent) { padding-inline: 40px 16px; gap: 16px; }
-    .battle-intent { width: 74px; }
-    .battle-intent__back:first-child { transform: translate(-23%, 4%) rotate(-12deg); }
-    .battle-intent__back + .battle-intent__back { transform: translate(23%, 4%) rotate(12deg); }
+    .game-enemy:has(.battle-intent) { padding-inline: 46px 20px; gap: 24px; }
+    .battle-intent { width: 70px; --spread: 12deg; --offset: 10%; }
     .battle-card__top .game-speed svg { width: 9px; height: 10px; }
     .battle-card__text strong { font-size: 10.5px; }
     .battle-card__text > span { font-size: 9.5px; }
     .battle-turn { grid-template-columns: 1fr 36px 1fr; }
-    .battle-turn .game-vitals { flex-direction: column; gap: 0; }
+    .battle-turn .game-vitals { flex-direction: column; align-items: flex-start; gap: 0; }
+}
+@container arena (max-width: 290px) {
+    .game-enemy { --portrait: 105px; }
+    .game-enemy:has(.battle-intent) { gap: 20px; }
+    .game-enemy .enemy-hearts svg { font-size: 13px; }
+    .game-enemy .game-vitals { font-size: 12px; }
+}
+@media (max-width: 760px) {
+    .account--overlay:has(.battle-player) .account__header::before { bottom: -16px; }
+}
+@media (max-width: 760px) and (max-height: 640px) {
+    .account.account--overlay:has(.battle-player) {
+        --page-y: 8px;
+        row-gap: 8px;
+    }
+    .game-play[data-battle="true"] .game-turn { gap: 4px; }
+    .game-enemy__art { height: min(14dvh, 85px); }
+    .battle-portrait { padding-bottom: 5px; }
+    .battle-turn { margin: 0; }
+    .battle-links { margin-top: 2px; }
 }
 @container (max-width: 205px) {
     .battle-card, .battle-empty { min-height: 126px; }

@@ -1,0 +1,121 @@
+.mobile-fan {
+    container-type: inline-size;
+    width: min(100%, 520px);
+    min-width: 0;
+}
+.mobile-fan__cards {
+    --card: clamp(102px, 35cqw, 122px);
+    position: relative;
+    height: calc(var(--card) * 198 / 144 + 38px);
+    isolation: isolate;
+    overflow: hidden;
+    overflow: clip;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.mobile-fan .battle-card {
+    /* Резерв по краям нужен для наклонённых верхних углов карт. */
+    --step: min(90px, (50cqw - var(--card) / 2 - 22px) / max(1, var(--cards)));
+    --edge: calc(50% + var(--side) * (var(--card) - var(--step)) / 2);
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    z-index: calc(10 - var(--depth));
+    transform: translate(calc(-50% + var(--step) * var(--offset)), calc(12px + 1.4px * var(--depth))) rotate(var(--angle));
+}
+.mobile-fan .battle-card[aria-checked="true"] {
+    transform: translateX(-50%);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 2px #21221e, inset 0 0 0 3px var(--line), 0 5px 15px #000b;
+}
+.mobile-fan .battle-card__top { font-size: 11px; }
+.mobile-fan .battle-card__top .game-speed svg { width: 12px; height: 12px; }
+.mobile-fan .battle-card__text { gap: 2px; }
+.mobile-fan .battle-card__text strong { font-size: 14.5px; }
+.mobile-fan .battle-card__text > span { font-size: 12.5px; }
+
+/* На боковых картах вместо обрезанных надписей видны рисунки и стоимость хода. */
+.mobile-fan [aria-checked="false"] .battle-card__text,
+.mobile-fan [aria-checked="false"] .battle-card__top > span:last-child { display: none; }
+.mobile-fan [aria-checked="false"] .battle-card__top {
+    position: absolute;
+    justify-content: center;
+    top: 12%;
+    left: var(--edge);
+    transform: translateX(-50%);
+    width: auto;
+}
+.mobile-fan [aria-checked="false"] .game-speed {
+    flex-direction: column;
+    background: transparent;
+    border: 0;
+}
+.mobile-fan [aria-checked="false"] .battle-card__art {
+    position: absolute;
+    left: var(--edge);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(58px, var(--step));
+    height: min(58px, var(--step));
+}
+.mobile-fan [aria-checked="false"]::after {
+    content: "";
+    position: absolute;
+    bottom: 17%;
+    left: var(--edge);
+    transform: translateX(-50%) rotate(45deg);
+    width: 5px;
+    height: 5px;
+    border: 1px solid var(--line);
+}
+.mobile-fan [aria-checked="false"][data-blocked="true"] { filter: saturate(.35) brightness(.7); }
+.mobile-fan__dots {
+    position: absolute;
+    z-index: 11;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 5px;
+    padding: 4px 7px;
+    border-radius: 12px;
+    background: #141916eb;
+    pointer-events: none;
+}
+.mobile-fan__dots span { width: 5px; height: 5px; border-radius: 50%; background: #636a59; }
+.mobile-fan__dots [data-active="true"] { background: #f7d697; }
+.mobile-fan__controls {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 10px;
+    max-width: 290px;
+    margin-inline: auto;
+}
+.mobile-fan__controls .maze-button {
+    width: 100%;
+    min-height: 44px;
+    white-space: normal;
+    padding: 4px;
+    line-height: 1.18;
+    touch-action: manipulation;
+}
+.mobile-fan__controls .maze-button--accent:disabled {
+    color: #d3d5ca;
+    border-color: #51594a;
+    background: #2b3029;
+    opacity: 1;
+}
+@media (max-height: 640px) {
+    .mobile-fan__cards {
+        --card: clamp(98px, 17.5dvh, 110px);
+        height: calc(var(--card) * 198 / 144 + 34px);
+    }
+}
+@container (max-width: 310px) {
+    .mobile-fan .battle-card__top { font-size: 9.5px; }
+    .mobile-fan .battle-card__text strong { font-size: 12px; }
+    .mobile-fan .battle-card__text > span { font-size: 11px; }
+}
+.mobile-fan__controls button:first-child svg { transform: rotate(90deg); }
+.mobile-fan__controls button:last-child svg { transform: rotate(-90deg); }

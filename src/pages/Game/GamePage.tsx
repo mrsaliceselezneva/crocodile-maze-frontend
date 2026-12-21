@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import Dialog from "@/components/Controls/Dialog";
@@ -68,21 +68,36 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
 }
 
 function Play({ id, userId, queue, open }: { id: number; userId: number; queue: Queue; open: Open }) {
-    const { query, play, busy, error, event, warning, dismiss } = useRun(userId, id);
+    const { query, play, busy, error, event, rolls, warning, dismiss } = useRun(userId, id);
+    const [seen, setSeen] = useState<number>();
     const run = query.data;
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
     if (!run) return <p role="status">{common.loading}</p>;
     const controls = { act: play, busy };
-    const dice = run.rolls?.length ? <DiceThrow key={run.revision} rolls={run.rolls} /> : null;
-    if (run.hero.loot) return <>{dice}<Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
-        userId={userId} error={error} {...controls} /></>;
+    const dice = rolls?.length && seen !== run.revision
+        ? <DiceThrow key={run.revision} rolls={rolls} victory={event === "VICTORY"} onDone={() => setSeen(run.revision)} /> : null;
+    // Окно добычи не должно перехватывать фокус у последнего броска.
+    if (run.hero.loot) return dice ?? <Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
+        userId={userId} error={error} {...controls} />;
     const ended = !!run.finished_at || run.closed;
+    if (run.respawn_pending && !ended) return <>
+        {dice}
+        <section className="game-panel game-defeat">
+            <h2><Icon name="heart" /> {text.death}</h2>
+            {error && <p role="alert">{error.message}</p>}
+            <button className="maze-button maze-button--accent" type="button" disabled={busy || !!dice}
+                onClick={e => { if (e.detail <= 1) play({ action: "RESPAWN" }); }}>
+                <Icon name={run.checkpoint !== null ? "camp" : "back"} />
+                {run.checkpoint !== null ? text.toCheckpoint : text.toStart}
+            </button>
+        </section>
+    </>;
     if (run.camp_pending && !ended && !run.encounter && run.cell === "CAMP") {
         return <Camp run={run} error={error} {...controls} />;
     }
     const next = nextMaze(run, queue.results);
     const fighting = !!run.encounter && !ended;
-    const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} assignment={id} {...controls} />;
+    const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
 
     return <div className="game-play" data-battle={fighting}>
@@ -99,9 +114,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
             {fighting && run.encounter && run.battle ? <>
                 <Enemy enemy={run.encounter} battle={run.battle} userId={userId} assignment={id} position={run.position} />
                 {player}
-                {run.log.length > 0 && <div className="battle-log" role="status">
-                    {run.log.map((entry, index) => <p key={index}>{entry}</p>)}
-                </div>}
+                {event === "FLEE" && <p role="status" className="game-note">{text.failedFlee}</p>}
             </> : <>
                 {!ended && run.can_open && <button className="maze-button maze-button--accent game-interact"
                     type="button" disabled={busy} onClick={() => play({ action: "OPEN" })}>

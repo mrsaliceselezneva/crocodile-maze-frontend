@@ -12,23 +12,22 @@ const parameters: Upgrade[] = [...statKeys, "max_health"];
 export function GrowthChoices({ stats, busy, onUpgrade }: {
     stats: StudentStats; busy: boolean; onUpgrade: (stat: Upgrade) => void;
 }) {
-    return <section className="student-growth" aria-busy={busy}>
-        <h3>{text.growth}</h3>
+    return <section className="student-growth" aria-label={text.growth} aria-busy={busy}>
         <div className="growth-points" role="status">{text.unspent} <strong>{stats.points}</strong></div>
-        <p>{stats.in_battle ? text.upgradeLock : text.upgradeCost}</p>
         {parameters.map(stat => {
             const value = stats[stat];
             const maximum = value >= (stat === "max_health" ? 20 : 6);
             const step = stat === "max_health" ? 2 : 1;
             return <div key={stat} className="growth-choice">
-                <div>
-                    <strong>{labels[stat]} · {value}</strong>
-                    <small>{text.upgradeHints[stat]}</small>
-                </div>
+                <span>{labels[stat]}</span>
+                <strong>{value}</strong>
                 <button className="maze-button" type="button" disabled={busy || stats.in_battle || maximum || stats.points < 10}
-                    aria-label={labels[stat] + " · " + (maximum ? text.upgradeMax : text.upgrade + " " + value + " → " + (value + step))}
+                    aria-label={labels[stat] + " · " + (maximum ? text.upgradeMax :
+                        `${text.upgrade} ${value} → ${value + step} · ${text.upgradeCost}`)}
+                    title={stats.in_battle ? text.upgradeLock : undefined}
+                    aria-description={stats.in_battle ? text.upgradeLock : undefined}
                     onClick={event => { if (event.detail <= 1) onUpgrade(stat); }}>
-                    {maximum ? text.upgradeMax : "+" + step}
+                    {maximum ? text.upgradeMax : <>+{step}<span>{text.upgradeCost}</span></>}
                 </button>
             </div>;
         })}

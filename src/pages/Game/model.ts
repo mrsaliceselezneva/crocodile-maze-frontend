@@ -91,7 +91,7 @@ export function refreshInterval(shop?: Shop | null, now = Date.now()) {
 export type CardAction = { action: "DODGE" | "FLEE" }
     | { action: "ATTACK" | "GUARD" | "USE"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
-export type Action = CardAction | { action: "OPEN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
+export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
     | { action: "BUY"; item_id: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] };
@@ -103,6 +103,7 @@ export type Run = Assignment & {
     position: number;
     checkpoint: number | null;
     camp_pending: boolean;
+    respawn_pending: boolean;
     facing: Direction;
     directions: Direction[];
     cell: keyof typeof mazes.types;
@@ -142,6 +143,8 @@ export function effectText(value: number, effect: string) {
 // Баланс шагов ограничивает только перемещение. Состав действий определяет сервер.
 export function canPlay(run: Run, command: Command): boolean {
     if (run.finished_at || run.closed || run.locked) return false;
+    const respawning = "action" in command && command.action === "RESPAWN";
+    if (run.respawn_pending || respawning) return !!run.respawn_pending && respawning;
     if (run.camp_pending) {
         return run.cell === "CAMP" && !run.encounter && !run.hero.loot && "action" in command
             && (command.action === "SAVE_CAMP" || command.action === "SKIP_CAMP");

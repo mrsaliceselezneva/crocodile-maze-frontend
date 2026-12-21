@@ -4,6 +4,11 @@ export type Stat = keyof typeof items.stats;
 export type CombatStats = Record<Stat, number>;
 export const statKeys = Object.keys(items.stats) as Stat[];
 
+// Целочисленные поля каталога хранятся в PostgreSQL как integer.
+export function validStat(value: number | null, min = 1, max = 2_147_483_647) {
+    return value !== null && Number.isInteger(value) && value >= min && value <= max;
+}
+
 export function validAllowedStats(values: unknown, damaging: boolean): values is Stat[] {
     return Array.isArray(values) && (values.length > 0) === damaging
         && new Set(values).size === values.length && values.every(value => statKeys.includes(value));

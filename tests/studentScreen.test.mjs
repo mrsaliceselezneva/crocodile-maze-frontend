@@ -43,7 +43,7 @@ test("улучшение отправляет только выбранную х
     assert.equal(fetch.mock.calls[0].arguments[0], url);
 });
 
-test("шапка, ночная сводка и рюкзак ученика с двуручным луком", async t => {
+test("шапка, компактный баланс с улучшениями и рюкзак ученика с двуручным луком", async t => {
     const vite = await createServer({
         server: { middlewareMode: true, hmr: false, ws: false, watch: null },
         cacheDir: "node_modules/.vite-student-test", optimizeDeps: { noDiscovery: true, include: [] },
@@ -51,26 +51,34 @@ test("шапка, ночная сводка и рюкзак ученика с д
     t.after(() => vite.close());
     const client = new QueryClient();
     t.after(() => client.clear());
-    const { default: Rewards, RewardSummary } = await vite.ssrLoadModule("/src/pages/Game/Rewards.tsx");
+    const { default: Rewards, RewardsDialog } = await vite.ssrLoadModule("/src/pages/Game/Rewards.tsx");
     const { default: Inventory } = await vite.ssrLoadModule("/src/pages/Inventory/InventoryPage.tsx");
     const { GrowthChoices } = await vite.ssrLoadModule("/src/pages/Game/StudentGrowth.tsx");
     const render = element => renderToStaticMarkup(h(QueryClientProvider, { client }, element));
-    const growth = stats => render(h(GrowthChoices, { stats: {
-        points: 10, max_health: 10, strength: 1, dexterity: 1, intellect: 1, in_battle: false, ...stats,
-    } }));
+    const base = { points: 10, max_health: 10, strength: 1, dexterity: 1, intellect: 1, in_battle: false };
+    const growth = (stats, busy = false) => render(h(GrowthChoices, { stats: { ...base, ...stats }, busy }));
     assert.equal(growth().match(/<button\b(?![^>]*disabled)/g).length, 4);
-    assert.equal(growth({ in_battle: true }).match(/ disabled/g).length, 4);
+    const lockedGrowth = growth({ in_battle: true });
+    assert.equal(lockedGrowth.match(/ disabled/g).length, 4);
+    assert.doesNotMatch(lockedGrowth, />Заверши бой/);
+    assert.equal(lockedGrowth.match(/aria-description="Заверши бой/g).length, 4);
+    assert.equal(growth({}, true).match(/ disabled/g).length, 4);
     assert.equal(growth({ points: 9 }).match(/ disabled/g).length, 4);
     assert.equal(growth({ max_health: 20, intellect: 6 }).match(/ disabled/g).length, 2);
     client.setQueryData(rewardsKey(8), info);
     assert.match(render(h(Rewards, { userId: 8 })), /Шаги 35 · Множитель ×1,3 · Золото 9/);
     assert.doesNotMatch(render(h(Rewards, { userId: 9 })), /Шаги 35|Золото 9/);
-    const summary = render(h(RewardSummary, { info }));
-    assert.match(summary, /00:00 до 01:00 по Москве/);
-    assert.match(summary, /Решено за 03.01.2025<\/dt><dd>2/);
-    assert.match(summary, /Дней подряд<\/dt><dd>10/);
-    assert.match(summary, /Лучшая серия, дней<\/dt><dd>14/);
-    assert.doesNotMatch(summary, /Проверить решения/);
+    client.setQueryData(["student-stats", 8], base);
+    const summary = render(h(RewardsDialog, { userId: 8, info, onClose() {} }));
+    assert.equal(summary.match(/Закрыть/g).length, 1);
+    assert.equal(summary.match(/<button\b/g).length, 5);
+    assert.match(summary, /Шаги<\/dt><dd>35/);
+    assert.match(summary, /Множитель<\/dt><dd>×1,3/);
+    assert.match(summary, /Золото<\/dt><dd>9/);
+    assert.match(summary, /Баллы развития <strong>10/);
+    assert.match(summary, /Улучшить 1 → 2 · 10 баллов/);
+    assert.match(summary, /Улучшить 10 → 12 · 10 баллов/);
+    assert.doesNotMatch(summary, /Codeforces|Дней подряд|Решено|Лучшая серия|player|задач|Одно улучшение|<small/);
 
     const bow = {
         category: "WEAPON", name: "Лук", illustration: "bow", size: "LARGE", damage: 2,

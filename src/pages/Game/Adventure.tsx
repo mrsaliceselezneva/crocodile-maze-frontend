@@ -1,26 +1,33 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import Icon from "@/components/Controls/Icon";
 import BattleCards, { Speed } from "./BattleCards";
 import AttackArt from "./AttackArt";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import MonsterArt from "@/components/MonsterCard/MonsterArt";
-import { behaviorOf, canRoam, chanceLabel } from "@/components/MonsterCard/monster";
-import { items, mazes, monsters } from "@/i18n";
-import { statKeys, statNames } from "@/components/combatStats";
+import { monsters } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
 import { effectText, groupPotions, type Battle, type Encounter, type Hero } from "./model";
 import type { Controls } from "./useRun";
 import "./Adventure.css";
 
+export function EnemyHearts({ count }: { count: number }) {
+    return <span className="enemy-hearts" role="img" aria-label={text.enemyHearts + " " + count + " / 3"}>
+        {[1, 2, 3].map(n => <span key={n} data-filled={n <= count}><Icon name="heart" /></span>)}
+    </span>;
+}
+
+function Defense({ value }: { value: number }) {
+    return <span title={text.defense} aria-label={text.defense + " " + (10 + value)}><Icon name="shield" /> {10 + value}</span>;
+}
+
 function Vitals({ hp, max, defense }: { hp: number; max: number; defense: number }) {
     return <span className="game-vitals">
         <span title={text.health} aria-label={text.health + " " + hp + " / " + max}>
             <Icon name="heart" /> {hp} / {max}
         </span>
-        <span title={text.defense} aria-label={text.defense + " " + (10 + defense)}><Icon name="shield" /> {10 + defense}</span>
+        <Defense value={defense} />
     </span>;
 }
 
@@ -30,82 +37,37 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
     const api = gameApi(useQueryClient(), userId);
     const image = useItemPicture(["enemy-image", userId, assignment, position, enemy.name, enemy.intelligence], enemy.has_image,
         signal => api.enemyImage(assignment, signal));
-    const behavior = behaviorOf(enemy);
+    const hearts = Math.ceil(3 * battle.health / enemy.health);
     const next = enemy.attacks[battle.attack_index];
-    return <details className="game-enemy">
-        <summary title={text.enemyDetails}>
-            <span className="battle-portrait">
-                <span className="game-enemy__art">
-                    <MonsterArt kind={enemy.kind} intelligence={enemy.intelligence} image={enemy.has_image ? image.url : null} />
-                </span>
-                <span className="battle-portrait__name">{enemy.name}</span>
-                <Vitals hp={battle.health} max={enemy.health} defense={battle.defense} />
-                <span className="battle-portrait__info" aria-label={text.enemyDetails}>i</span>
+    return <div className="game-enemy">
+        <span className="battle-portrait">
+            <span className="game-enemy__art">
+                <MonsterArt kind={enemy.kind} intelligence={enemy.intelligence} image={enemy.has_image ? image.url : null} />
             </span>
-            {next && <span className="battle-intent">
-                <span className="battle-intent__back" />
-                <span className="battle-intent__back" />
-                <span className="battle-intent__face">
-                    <Speed speed={next.speed} />
-                    <AttackArt effect={next.effect} />
-                    <span className="battle-card__text">
-                        <strong>{next.effect === "COLD_DAMAGE" || next.effect === "POISON"
-                            ? text.shortEffects[next.effect] : monsters.effects[next.effect]}</strong>
-                        <span>{effectText(next.value, next.effect)}</span>
-                    </span>
+            <span className="battle-portrait__name">{enemy.name}</span>
+            <span className="game-vitals">
+                <EnemyHearts count={hearts} />
+                <Defense value={battle.defense} />
+            </span>
+        </span>
+        {next && <span className="battle-intent">
+            <span className="battle-intent__back" />
+            <span className="battle-intent__back" />
+            <span className="battle-intent__face">
+                <Speed speed={next.speed} />
+                <AttackArt effect={next.effect} />
+                <span className="battle-card__text">
+                    <strong>{next.effect === "COLD_DAMAGE" || next.effect === "POISON"
+                        ? text.shortEffects[next.effect] : monsters.effects[next.effect]}</strong>
+                    <span>{effectText(next.value, next.effect)}</span>
                 </span>
-            </span>}
-        </summary>
-        <div className="battle-information game-panel">
-            <h3>{text.enemyDetails}</h3>
-            <p>{text.fight} · {behavior === "MIMIC" ? mazes.mimic : monsters.intelligence[behavior]}
-                {canRoam(behavior) && <> · {monsters.fields.radius} {enemy.radius}</>}
-            </p>
-            <p>{battle.monster_first ? text.monsterFirst : text.playerFirst}</p>
-            <p>{statKeys.map(key => items.stats[key] + " " + enemy[key]).join(" · ")}</p>
-            <p className="game-note">{monsters.behavior[behavior]}
-                {behavior === "SMART" && battle.learned && <strong className="game-learned" role="status">
-                    <Icon name="brain" /> {text.learned}
-                </strong>}
-            </p>
-            {next && <div className="game-intent">
-                <div>
-                    <span>{text.nextAction}</span>
-                    <strong>{monsters.effects[next.effect]} · {next.value}</strong>
-                    {!!next.allowed_stats?.length && <span>{statNames(next.allowed_stats)}</span>}
-                    {next.description && <span>{next.description}</span>}
-                </div>
-                <div>
-                    <span>{text.cost}</span>
-                    <strong>{next.speed} <Speed speed={next.speed} /></strong>
-                </div>
-            </div>}
-            {enemy.attacks.length > 0 && <div className="game-chances">
-                <p className="game-note">{text.nextChances}</p>
-                <ul>
-                    {enemy.attacks.map((action, i) => <li key={i} title={action.description}>
-                        <Speed speed={action.speed} /> {monsters.effects[action.effect]} {action.value} <b>{chanceLabel(battle.chances[i])}</b>
-                    </li>)}
-                </ul>
-            </div>}
-            {enemy.attacks.map((action, i) => <p key={i}>
-                <Speed speed={action.speed} /> {monsters.effects[action.effect]} · {action.value}
-                {action.description && <span className="game-note"> · {action.description}</span>}
-            </p>)}
-            <p>{text.loot} · <span className="game-coins"><Icon name="coin" /> {enemy.coins}</span>
-                {enemy.drop_item_name && <> · {enemy.drop_item_available
-                    ? `${enemy.drop_item_name} · ${enemy.drop_chance}%` : mazes.dropUnavailable}</>}
-            </p>
-            {behavior !== "SMART" && <p className="game-note">{text.ordinaryChances}</p>}
-            <p className="game-note">{text.speedHint}</p>
-            <p className="game-note">{text.dieRule}</p>
-            <p className="game-note">{text.dodge} · {text.dodgeHint} {text.flee} · {text.fleeHint}</p>
-        </div>
-    </details>;
+            </span>
+        </span>}
+    </div>;
 }
 
-export function Player({ hero, battle, userId, assignment, ...controls }: Controls & {
-    hero: Hero; battle: Battle | null; userId: number; assignment: number;
+export function Player({ hero, battle, userId, ...controls }: Controls & {
+    hero: Hero; battle: Battle | null; userId: number;
 }) {
     if (!battle) {
         if (hero.health >= hero.max_health || !hero.potions.length) return null;
@@ -139,25 +101,24 @@ export function Player({ hero, battle, userId, assignment, ...controls }: Contro
             <Vitals hp={hero.health} max={hero.max_health} defense={hero.defense} />
         </div>
         <BattleCards userId={userId} hero={hero} battle={battle} {...controls} />
-        <div className="battle-links">
-            <Link to="/backpack" state={{ assignment }}>{text.viewGear}</Link>
-            {battle.remaining === 1 && <button className="maze-button maze-button--quiet" type="button"
-                onClick={() => controls.act({ action: "END_TURN" })} disabled={controls.busy}>{text.endTurn}</button>}
-        </div>
+        {battle.remaining === 1 && <div className="battle-links">
+            <button className="maze-button maze-button--quiet" type="button"
+                onClick={() => controls.act({ action: "END_TURN" })} disabled={controls.busy}>{text.endTurn}</button>
+        </div>}
     </section>;
 }
 
 export function Journal({ log, event }: { log: string[]; event: string | null }) {
     const panel = useRef<HTMLElement>(null);
-    const victory = event === "VICTORY", death = event === "DEATH", camp = event === "CAMP";
+    const victory = event === "VICTORY", camp = event === "CAMP";
     useEffect(() => {
-        if ((victory || death) && panel.current && panel.current.getBoundingClientRect().top < 0) {
+        if (victory && panel.current && panel.current.getBoundingClientRect().top < 0) {
             panel.current.scrollIntoView({ block: "start" });
         }
-    }, [victory, death]);
-    if (!log.length && !victory && !death && !camp) return null;
+    }, [victory]);
+    if (!log.length && !victory && !camp) return null;
     return <section role="status" ref={panel} className="game-panel game-journal" data-event={event}>
-        <h3>{victory ? <><Icon name="treasure" /> {text.victory}</> : death ? <><Icon name="heart" /> {text.death}</>
+        <h3>{victory ? <><EnemyHearts count={0} /> {text.victory}</>
             : camp ? <><Icon name="camp" /> {text.campReached}</> : text.journal}</h3>
         {log.map((entry, i) => <p key={i}>{entry}</p>)}
     </section>;

@@ -1,5 +1,5 @@
 import { items as text } from "../../i18n/index.ts";
-import { validAllowedStats, type Stat } from "../combatStats.ts";
+import { validAllowedStats, validStat, type Stat } from "../combatStats.ts";
 
 export type Category = keyof typeof text.categories;
 export type Rarity = keyof typeof text.rarities;
@@ -21,7 +21,6 @@ export type GameItem = {
 };
 
 export const codePattern = /^[a-zA-Z0-9_-]{1,64}$/;
-const maxNumber = 2_147_483_647;
 
 // В снимках старых предметов ещё нет списка характеристик для удара.
 export function weaponStats(item: Pick<GameItem, "category" | "allowed_stats" | "illustration" | "name">): Stat[] {
@@ -62,10 +61,6 @@ export function sizeHint({ category, size }: Pick<GameItem, "category" | "size">
     if (category === "ARMOR") return text.armorHints[size];
     if (category === "CONSUMABLE") return text.potionHints[size];
     return text.sizeHints[size];
-}
-
-export function validStat(value: number | null) {
-    return value !== null && Number.isInteger(value) && value >= 1 && value <= maxNumber;
 }
 
 export function validateItemFields(item: GameItem) {

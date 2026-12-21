@@ -104,7 +104,16 @@ test("экран ученика различает проход, сундук, �
         assert.match(html, /Из рюкзака · 1 действие/);
         assert.equal(html.match(/<button\b(?![^>]*disabled)[^>]*data-action="USE"/g)?.length, 2);
     }
-    assert.match(combat, /Мимик/);
+    assert.doesNotMatch(combat, /Мимик|<details|Действия и награды|Посмотреть рюкзак|17 \/ 20/);
+    assert.match(combat, /Здоровье 5 \/ 10/);
+    assert.match(combat, /Защита 11/);
+    for (const [health, hearts] of [[6, 3], [5, 3], [4, 2], [3, 2], [2, 1], [1, 1]]) {
+        const html = render({ ...battle, encounter: { ...battle.encounter, health: 6 },
+            battle: { ...battle.battle, health } });
+        assert.equal(html.match(/data-filled="true"/g)?.length, hearts);
+        assert.equal(html.match(/data-filled=/g)?.length, 3);
+        assert.doesNotMatch(html, /Здоровье \d+ \/ 6|[1-6] \/ 6/);
+    }
     assert.match(combat, /Клык/);
     assert.doesNotMatch(combat, /Удар рукой/);
     assert.match(combat, /Кинжал/);
@@ -141,18 +150,27 @@ test("экран ученика различает проход, сундук, �
         battle: { ...battle.battle, monster_first: true, remaining: 2, attack_index: 1, chances: [62.5, 37.5], learned: true },
     };
     const smart = render(hunt);
-    assert.match(smart, /Монстр догнал тебя/);
-    assert.match(smart, /Умный · Радиус 8/);
-    assert.match(smart, /сохраняет опыт/);
-    assert.match(smart, /Уже выбрано<\/span><strong>Отравление · 3/);
-    assert.match(smart, /62,5%/);
-    assert.match(smart, /37,5%/);
-    assert.doesNotMatch(smart, /50%/);
-    assert.doesNotMatch(render({ ...hunt, battle: { ...hunt.battle, learned: false } }), /сохраняет опыт/);
+    assert.doesNotMatch(smart, /Монстр догнал тебя|Умный · Радиус|сохраняет опыт|Уже выбрано|62,5%|37,5%|Шансы в начале/);
+    assert.match(smart, /battle-intent__face.*Яд/);
+    const playerRoll = { side: "HERO", face: 14, bonus: 1, target: 10, damage: 2, stat: "strength" };
+    const foeRoll = { ...playerRoll, side: "MONSTER", face: 8 };
+    const rolled = render({ ...battle, rolls: [playerRoll, foeRoll, foeRoll] });
+    assert.equal(rolled.match(/class="game-die"/g)?.length, 1);
+    assert.match(rolled, /Твой бросок.*1 \/ 3.*Следующий бросок/);
+    assert.doesNotMatch(rolled, /Бросок монстра/);
+    const ambush = render({ ...battle, rolls: [foeRoll] });
+    assert.match(ambush, /Бросок монстра.*Дальше/);
+    for (const checkpoint of [0, null]) {
+        const defeat = render({ respawn_pending: true, checkpoint, event: null });
+        assert.match(defeat, /Поражение/);
+        assert.match(defeat, checkpoint === null ? /Вернуться на старт/ : /Вернуться к костру/);
+        assert.doesNotMatch(defeat, /data-direction=|battle-player|game-journal/);
+    }
     const victory = render({
         cell: "EMPTY", event: "VICTORY", log: ["Получено 7 мон."],
     });
     assert.match(victory, /Победа!/);
+    assert.equal(victory.match(/data-filled="false"/g)?.length, 3);
     assert.match(victory, /Получено 7 мон/);
     assert.doesNotMatch(victory, /Отложенные награды|Забрать позже|passage__overlay|Открыть сундук/);
     // Пока ждём ответа, directions пуст. У клетки 4 выходы вверх, вниз и вправо (1 + 2 + 8).
@@ -176,7 +194,7 @@ test("экран ученика различает проход, сундук, �
     assert.match(first, /со старта/);
     assert.match(restored, /ранее сохранённому костру/);
     assert.match(same, /уже служит точкой возрождения/);
-    for (const event of ["SAVE_CAMP", "SKIP_CAMP", "DEATH", null]) {
+    for (const event of ["SAVE_CAMP", "SKIP_CAMP", "RESPAWN", null]) {
         const answered = render({ ...camp, event, camp_pending: false, checkpoint: 4, steps: 1,
             directions: ["UP", "RIGHT", "DOWN"] });
         assertOverlay(answered, "campfire");
@@ -184,9 +202,9 @@ test("экран ученика различает проход, сундук, �
         assert.match(answered, /data-direction="UP"/);
     }
     assert.doesNotMatch(render({ ...camp, closed: true }), /Сохраниться у костра/);
-    const death = render({ cell: "START", event: "DEATH", log: ["Возвращение на старт."] });
-    assert.match(death, /Поражение/);
-    assert.match(death, /Возвращение на старт/);
+    const respawn = render({ cell: "START", event: "RESPAWN", log: ["Ты вернулся на старт с полным здоровьем."] });
+    assert.doesNotMatch(respawn, /Поражение|Вернуться на старт/);
+    assert.match(respawn, /Ты вернулся на старт/);
     const turned = { steps: 4, facing: "RIGHT", directions: ["UP", "RIGHT", "LEFT"] };
     const shop = render({ ...turned, cell: "MERCHANT", shop: { buy: [] } });
     assert.match(shop, /Торговать/);

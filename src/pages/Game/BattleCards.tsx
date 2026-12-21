@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import Dialog from "@/components/Controls/Dialog";
 import ItemArtwork from "@/components/ItemCard/ItemArtwork";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
@@ -8,19 +8,17 @@ import { hands, slotLabel, type Entry } from "../Inventory/slots";
 import { useInventory, useInventoryPicture } from "../Inventory/useInventory";
 import { effectText, groupPotions, type CardAction, type Battle, type Hero } from "./model";
 import ManeuverArt from "./ManeuverArt";
+import MobileFan from "./MobileFan";
+import { cardKey, type Card } from "./MobileFanModel";
 import type { Controls } from "./useRun";
 import "./BattleCards.css";
 
-type Card = {
-    command: CardAction;
-    speed: number;
-    source: string;
-    title: string;
-    effect: string;
-    hint: string;
-    entry?: Entry;
-    reason?: string;
-};
+const compact = typeof window !== "undefined" ? window.matchMedia?.("(max-width: 760px)") : undefined;
+
+function onResize(notify: () => void) {
+    compact?.addEventListener("change", notify);
+    return () => compact?.removeEventListener("change", notify);
+}
 
 export function Speed({ speed }: { speed: number }) {
     const label = speed === 2 ? items.actionHints.FULL : items.actionHints.QUICK;
@@ -34,6 +32,23 @@ function Illustration({ entry, userId }: { entry: Entry; userId: number }) {
     return <ItemArtwork item={item} />;
 }
 
+function CardFace({ card, userId }: { card: Card; userId: number }) {
+    const { command, speed, entry, source, title, effect } = card;
+    return <>
+        <span className="battle-card__top"><Speed speed={speed} /><span>{source}</span></span>
+        <span className="battle-card__art">
+            {command.action === "DODGE" || command.action === "FLEE" ? <ManeuverArt action={command.action} />
+                : entry ? <Illustration userId={userId} entry={entry} /> :
+                <ItemArtwork item={{ category: command.action === "USE" ? "CONSUMABLE" :
+                    command.action === "GUARD" ? "SHIELD" : "WEAPON", image: null, size: "SMALL" }} />}
+        </span>
+        <span className="battle-card__text">
+            <strong>{title}</strong>
+            <span>{effect}</span>
+        </span>
+    </>;
+}
+
 type Props = Controls & { userId: number };
 
 function Fan({ userId, label, name, cards, busy, act }: {
@@ -42,28 +57,17 @@ function Fan({ userId, label, name, cards, busy, act }: {
     return <section className="battle-fan" data-fan={name} data-count={cards.length} aria-label={label}>
         <div className="battle-fan__cards">
             {!cards.length && <span className="battle-empty">{inventory.empty}</span>}
-            {cards.map(({ command, source, title, effect, speed, hint, entry, reason }, i) => {
+            {cards.map((card, i) => {
+                const { command, source, title, effect, speed, hint, reason } = card;
                 const offset = i - (cards.length - 1) / 2;
                 const angle = offset * (cards.length <= 2 ? 16 : cards.length === 3 ? 10 : 8);
                 const style = { "--tilt": `${angle}deg`, "--rise": `${Math.abs(offset) * 5}%` } as CSSProperties;
-                const id = command.action === "SWAP" ? command.item_id + "-" + command.hand_id
-                    : "item_id" in command ? command.item_id : "";
                 const description = [source, hint, reason].filter(Boolean).join(" · ");
-                return <button key={command.action + id} type="button" className="battle-card" style={style}
+                return <button key={cardKey(card)} type="button" className="battle-card" style={style}
                     data-action={command.action} disabled={busy || !!reason} title={description}
                     aria-label={[title, effect, description, speed === 1 ? items.actionHints.QUICK : items.actionHints.FULL].join(" · ")}
                     onClick={event => { if (event.detail <= 1) act(command); }}>
-                    <span className="battle-card__top"><Speed speed={speed} /><span>{source}</span></span>
-                    <span className="battle-card__art">
-                        {command.action === "DODGE" || command.action === "FLEE" ? <ManeuverArt action={command.action} />
-                            : entry ? <Illustration userId={userId} entry={entry} /> :
-                            <ItemArtwork item={{ category: command.action === "USE" ? "CONSUMABLE" :
-                                command.action === "GUARD" ? "SHIELD" : "WEAPON", image: null, size: "SMALL" }} />}
-                    </span>
-                    <span className="battle-card__text">
-                        <strong>{title}</strong>
-                        <span>{effect}</span>
-                    </span>
+                    <CardFace card={card} userId={userId} />
                 </button>;
             })}
         </div>
@@ -74,6 +78,7 @@ function Fan({ userId, label, name, cards, busy, act }: {
 export default function BattleCards({ hero, battle, ...controls }: Props & { hero: Hero; battle: Battle }) {
     // Только сервер решает, что можно сыграть. Из рюкзака берём изображение и подпись ячейки.
     const { entries } = useInventory(controls.userId);
+    const mobile = useSyncExternalStore(onResize, () => !!compact?.matches, () => false);
     const [choosing, choose] = useState<number>();
     const find = (id: number) => entries.find(entry => entry.id === id);
     const handLabel = (entry?: Entry) => entry && hands.some(slot => slot === entry.slot)
@@ -97,9 +102,9 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
         command: { action: "USE", item_id: potion.id }, speed: 1, entry: find(potion.id),
         source: potion.source === "bag" ? text.bag : potion.slot && potion.count === 1
             ? slotLabel(potion.slot) : inventory.pockets,
-        title: text.use + (potion.count > 1 ? " ×" + potion.count : ""),
+        title: (mobile ? potion.name : text.use) + (potion.count > 1 ? " ×" + potion.count : ""),
         effect: effectText(potion.value, "HEAL"),
-        hint: [potion.name + (potion.count > 1 ? " ×" + potion.count : ""), text.potionSource[potion.source],
+        hint: [!mobile && potion.name + (potion.count > 1 ? " ×" + potion.count : ""), text.potionSource[potion.source],
             potion.description].filter(Boolean).join(" · "),
         reason: hero.health >= hero.max_health ? text.fullHealth : undefined,
     }));
@@ -113,7 +118,7 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
         exchanges.push({
             command: { action: "SWAP", item_id: id, hand_id: swap.hand_id }, speed: 1, entry,
             source: entry?.slot.startsWith("pocket_") ? slotLabel(entry.slot) : inventory.pockets,
-            title: text.swap, effect: swap.incoming,
+            title: mobile ? swap.incoming : text.swap, effect: mobile ? text.exchange : swap.incoming,
             hint: options.length > 1 ? text.chooseHand : [
                 text.swapFor.replace("{name}", () => swap.outgoing), swap.to_bag ? text.stowBow : text.stowItem,
             ].join(" · "),
@@ -147,9 +152,13 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
         },
     ];
     return <div className="battle-decks">
-        <Fan name="pockets" label={inventory.pockets} cards={[...potions, ...exchanges]} {...controls} act={playPocket} />
-        <Fan name="hands" label={text.hands} cards={held} {...controls} />
-        <Fan name="actions" label={text.points} cards={actions} {...controls} />
+        {mobile ? <MobileFan cards={[...held, ...potions, ...exchanges, ...actions]} busy={controls.busy}
+            act={playPocket} renderCard={card => <CardFace card={card} userId={controls.userId} />} />
+            : <>
+                <Fan name="pockets" label={inventory.pockets} cards={[...potions, ...exchanges]} {...controls} act={playPocket} />
+                <Fan name="hands" label={text.hands} cards={held} {...controls} />
+                <Fan name="actions" label={text.points} cards={actions} {...controls} />
+            </>}
         {targets.length > 0 && <Dialog className="battle-swap" title={text.chooseHand}
             footer={null} onClose={() => choose(undefined)}>
             <Fan name="swap" label={targets[0].hint} cards={targets} {...controls} act={command => {

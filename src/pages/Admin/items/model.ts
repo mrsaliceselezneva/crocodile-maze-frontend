@@ -1,6 +1,6 @@
-import { validAllowedStats, type Stat } from "../../../components/combatStats.ts";
+import { validAllowedStats, validStat, type Stat } from "../../../components/combatStats.ts";
 import {
-    codePattern, displayItem, hasDefense, itemAction, validStat, validateItemFields, weaponStats,
+    codePattern, displayItem, hasDefense, itemAction, validateItemFields, weaponStats,
 } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";

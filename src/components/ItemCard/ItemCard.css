@@ -102,6 +102,7 @@
 
 .item-card__stats {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 6px;
     margin: 10px 0 0;

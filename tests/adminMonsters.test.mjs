@@ -44,14 +44,17 @@ test("здоровье и монеты положительные, базова�
     assert.ok(errors.health && errors.coins);
 });
 
-test("сила, ловкость и интеллект не зависят от поведения и принимают целые от 1 до 6", () => {
+test("сила, ловкость и интеллект принимают положительные целые независимо от поведения", () => {
     const created = initialDraft({ mode: "create" });
     const previous = readMonster(mimic);
     for (const key of ["strength", "dexterity", "intellect"]) {
         assert.equal(created[key], 1);
         assert.equal(previous[key], 1);
-        for (const value of [1, 6]) assert.deepEqual(validateDraft({ ...previous, [key]: value }), {});
-        for (const value of [0, -1, 1.5, 7, "4", null, true, NaN]) {
+        for (const value of [1, 6, 7, 100_000, 2_147_483_647]) {
+            assert.deepEqual(validateDraft({ ...previous, [key]: value }), {});
+            assert.equal(readMonster({ ...mimic, [key]: value })[key], value);
+        }
+        for (const value of [0, -1, 1.5, 2_147_483_648, "4", null, true, NaN]) {
             assert.ok(validateDraft({ ...previous, [key]: value })[key]);
             assert.throws(() => readMonster({ ...mimic, [key]: value }));
         }
@@ -244,15 +247,15 @@ test("раздел монстров в меню и прямая ссылка н�
     }
 });
 
-test("подвижному и умному нужен радиус 1–20, мимик и статичный остаются на месте", () => {
+test("подвижному и умному нужен положительный радиус, мимик и статичный остаются на месте", () => {
     const monster = normalizeDraft({ ...initialDraft({ mode: "create" }), name: "Страж" });
     for (const behavior of ["MOBILE", "SMART"]) {
-        for (const radius of [1, 8, 20]) {
+        for (const radius of [1, 8, 20, 21, 40_000, 2_147_483_647]) {
             const draft = { ...monster, ...behaviorFields(behavior, radius) };
             assert.equal(normalizeDraft(draft).radius, radius);
             assert.deepEqual(validateDraft(draft), {});
         }
-        for (const radius of [0, -1, 21, 1.5, NaN, "1", true, null, undefined]) {
+        for (const radius of [0, -1, 2_147_483_648, 1.5, NaN, "1", true, null, undefined]) {
             assert.ok(validateDraft({ ...monster, ...behaviorFields(behavior), radius }).radius);
         }
     }
@@ -262,9 +265,9 @@ test("подвижному и умному нужен радиус 1–20, ми�
         assert.equal(normalizeDraft(draft).radius, 0);
         assert.ok(validateDraft(draft).radius);
     }
-    const original = readMonster({ ...mimic, ...monster, ...behaviorFields("SMART", 20),
+    const original = readMonster({ ...mimic, ...monster, ...behaviorFields("SMART", 40_000),
         drop_item_name: null, drop_item_available: false });
-    assert.equal(initialDraft({ mode: "copy", monster: original }).radius, 20);
+    assert.equal(initialDraft({ mode: "copy", monster: original }).radius, 40_000);
 });
 
 test("действия изначально равновероятны", () => {
