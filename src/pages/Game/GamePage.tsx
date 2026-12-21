@@ -14,7 +14,7 @@ import DiceThrow from "./DiceThrow";
 import Merchant from "./Merchant";
 import Invitations from "./Invitations";
 import useRun from "./useRun";
-import Passage from "./Passage";
+import Passage, { MovementLock } from "./Passage";
 import Loot from "./Loot";
 import Camp from "./Camp";
 import "./GamePage.css";
@@ -87,6 +87,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
         {dice}
         <section className="game-panel game-defeat">
             <h2><Icon name="heart" /> {text.death}</h2>
+            {run.movement_locked_until && <MovementLock />}
             {error && <p role="alert">{error.message}</p>}
             <button className="maze-button maze-button--accent" type="button" disabled={busy || !!dice}
                 onClick={e => { if (e.detail <= 1) play({ action: "RESPAWN" }); }}>

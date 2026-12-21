@@ -12,6 +12,7 @@ import merchant from "@/assets/maze/merchant.png";
 import campfire from "@/assets/maze/campfire.png";
 import chest from "@/assets/maze/chest.png";
 import AdventureArt from "@/components/AdventureArt";
+import Icon from "@/components/Controls/Icon";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
@@ -31,14 +32,17 @@ function overlayFor(run: Run) {
 }
 
 function visibleExits(run: Run) {
-    // До ответа у костра сервер скрывает команды движения. У посещённой клетки
-    // остаётся маска реальных проходов, из которой можно выбрать тот же рисунок.
-    if (run.camp_pending) {
+    // Если движение временно запрещено, рисуем проходы по маске посещённой клетки.
+    if (run.camp_pending || run.movement_locked_until) {
         const mask = run.visited_exits[run.visited.indexOf(run.position)] ?? 0;
         const bits = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8 };
         return directions.filter(dir => mask & bits[mapDirection(dir, run.facing)]);
     }
     return directions.filter(dir => run.directions.includes(mapDirection(dir, run.facing)));
+}
+
+export function MovementLock() {
+    return <p className="game-note game-movement-lock" role="status"><Icon name="lock" /> {text.movementLocked}</p>;
 }
 
 export function PassageArt({ run, exits = visibleExits(run) }: { run: Run; exits?: Direction[] }) {
@@ -60,7 +64,7 @@ export default function Passage({ run, busy, onMove }: {
     const [tilt, setTilt] = useState<Direction>();
     const card = useRef<HTMLDivElement>(null);
     const ended = !!run.finished_at || run.closed;
-    const enabled = !ended && !busy && run.steps > 0;
+    const enabled = !ended && !busy && !run.movement_locked_until && run.steps > 0;
     const exits = visibleExits(run);
 
     function attempt(direction: Direction) {
@@ -127,7 +131,8 @@ export default function Passage({ run, busy, onMove }: {
                     onMouseEnter={() => setTilt(dir)} onMouseLeave={() => setTilt(undefined)}
                     onClick={() => attempt(dir)} />
             )}
-            {!ended && !run.steps && <p className="game-note" role="status">{text.noSteps}</p>}
+            {!ended && (run.movement_locked_until ? <MovementLock /> :
+                !run.steps && <p className="game-note" role="status">{text.noSteps}</p>)}
         </div>
     );
 }

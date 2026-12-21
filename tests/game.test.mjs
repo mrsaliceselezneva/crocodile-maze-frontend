@@ -21,7 +21,7 @@ test("после победы обновляем баллы для профил�
 });
 
 test("после поражения только явный возврат, в том числе без шагов", () => {
-    const run = { respawn_pending: true, steps: 0 };
+    const run = { respawn_pending: true, steps: 0, movement_locked_until: "2027-01-20T00:00:00+04:00" };
     const back = { action: "RESPAWN" };
     assert.ok(canPlay(run, back));
     assert.ok(!canPlay({ ...run, steps: 2, directions: ["UP"] }, { direction: "UP" }));
@@ -173,6 +173,20 @@ const buyLarge = { ...buy, item_id: -4 };
 const saveCamp = { action: "SAVE_CAMP" };
 const skipCamp = { action: "SKIP_CAMP" };
 const cast = { action: "CAST", item_id: 23 };
+
+test("после возврата запрет действует только на переходы и снимается ответом сервера", () => {
+    const lock = { movement_locked_until: "2027-01-20T00:00:00+04:00" };
+    const run = { ...chest, ...lock, started: true, hero: { ...hero, tent_id: 17 } };
+    const move = { direction: "UP" };
+    assert.ok(!canPlay({ ...run, directions: [] }, move));
+    assert.ok(!canPlay(run, move));
+    assert.ok(canPlay({ ...run, movement_locked_until: null }, move));
+    assert.ok(canPlay(run, open));
+    assert.ok(canPlay(run, { action: "PITCH", item_id: 17 }));
+    assert.ok(canPlay(run, potion));
+    assert.ok(canPlay({ ...opened, ...lock }, hit));
+    assert.ok(canPlay({ ...market, ...lock }, buy));
+});
 
 test("заклинание расходует только ману, чары без маны не блокируют оружие и щит", () => {
     const caster = { ...hero, mana: 2, max_mana: 5, spells: [{ id: 23, mana_cost: 2, speed: 0 }],
@@ -331,6 +345,10 @@ test("общий ассортимент запрашивается каждые 
     assert.equal(refreshInterval(market.shop, midnight + 100), 5_000);
     assert.equal(refreshInterval(null, midnight), 30_000);
     assert.equal(refreshInterval(null, midnight - 500), 600);
+    assert.equal(refreshInterval(null, midnight - 500, market.shop.resets_at), 600);
+    const serverEnd = new Date(midnight + 1_000).toISOString();
+    assert.equal(refreshInterval(null, midnight, serverEnd), 1_100);
+    assert.equal(refreshInterval(null, midnight, market.shop.resets_at), 30_000);
     assert.equal(queueInterval(midnight - 500), 600);
     assert.equal(queueInterval(midnight - 300_000), 30_000);
     assert.equal(queueInterval(midnight - 10_000, 5_000), 5_000);

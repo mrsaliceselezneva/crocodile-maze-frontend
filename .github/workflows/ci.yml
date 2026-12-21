@@ -1,0 +1,64 @@
+name: Frontend CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Verify and package frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check types, lint, test and build
+        run: npm run verify
+      - name: Package dist and record the commit
+        run: |
+          test -s dist/index.html
+          test -d dist/assets
+          if find dist \( -type l -o -name '.env*' -o -name '*.map' \) -print -quit | grep -q .; then
+            echo "Unexpected symlink, environment file or source map in dist" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/site" "$RUNNER_TEMP/release"
+          cp -R dist "$RUNNER_TEMP/site/frontend"
+          printf 'frontend %s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/site/VERSIONS"
+          cd "$RUNNER_TEMP/release"
+          tar -czf frontend.tar.gz -C "$RUNNER_TEMP/site" frontend VERSIONS
+          sha256sum frontend.tar.gz > frontend.tar.gz.sha256
+          sha256sum --check frontend.tar.gz.sha256
+          test "$(tar -xOzf frontend.tar.gz VERSIONS)" = "frontend $GITHUB_SHA"
+      - name: Upload frontend release
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maze-frontend-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/release/frontend.tar.gz
+            ${{ runner.temp }}/release/frontend.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

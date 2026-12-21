@@ -90,7 +90,9 @@
     width: min(100%, max(245px, 80dvh - 216px));
 }
 .game-turn:not(:has(.game-interact)) > .passage:first-child { margin-top: 58px; }
-.passage > .game-note { grid-column: 1 / -1; text-align: center; max-width: 310px; }
+.passage > .game-note { grid-area: 4 / 1 / 5 / -1; text-align: center; max-width: 310px; }
+.game-movement-lock { color: #ffce9d; text-align: center; }
+.game-movement-lock svg { vertical-align: -.1em; margin-right: 2px; }
 .passage .passage__card {
     grid-area: 2 / 2;
     width: 100%;

@@ -32,7 +32,8 @@ export default function useRun(userId: number, id: number, entering: boolean) {
 
     const query = useQuery<Run>({
         queryKey: key, retry: false, gcTime: 0,
-        refetchInterval: query => refreshInterval(query.state.data?.shop),
+        refetchInterval: ({ state }) => refreshInterval(state.data?.shop, Date.now(), state.data?.movement_locked_until),
+        refetchOnWindowFocus: ({ state }) => state.data?.movement_locked_until ? "always" : true,
         queryFn: async ({ signal }) => {
             if (!entering || client.getQueryData<Run>(key)?.started) return api.game(id, signal);
             const run = await api.start(id, signal);

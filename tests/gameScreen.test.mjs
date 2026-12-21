@@ -53,7 +53,8 @@ test("экран ученика различает проход, сундук, �
             id: 1, group_id: 7, group_name: "А", code: "MZ-0001", width: 4, height: 3, moves: 3, revision: 3,
             started: true, closed: false, locked: false, winner: null, finished_at: null,
             steps: 0, log: [], cell: "CHEST", can_open: false, hero, visited: [0], visited_exits: [1], directions: ["UP"],
-            position: 0, checkpoint: null, camp_pending: false, facing: "UP", ...state,
+            position: 0, checkpoint: null, camp_pending: false, respawn_pending: false,
+            movement_locked_until: null, facing: "UP", ...state,
         };
         const client = new QueryClient();
         client.setQueryData(["game", 1, "list"], { steps: run.steps, results: [run], ...queue });
@@ -208,11 +209,21 @@ test("экран ученика различает проход, сундук, �
     assert.match(ambush, /Бросок монстра.*Дальше/);
     assert.match(render({ ...battle, rolls: [{ ...foeRoll, bonus: -3 }] }), /d20 · 8 − 3 против 10/);
     assert.doesNotMatch(render({ ...battle, rolls: [{ ...foeRoll, bonus: -3, face: 1 }] }), /против 10/);
+    const movement_locked_until = "2027-01-20T00:00:00+04:00";
     for (const checkpoint of [0, null]) {
-        const defeat = render({ respawn_pending: true, checkpoint, event: null });
+        const fallen = { respawn_pending: true, movement_locked_until, directions: [], checkpoint };
+        const dying = render({ ...fallen, event: "DEATH", rolls: [foeRoll] });
+        assert.match(dying, /class="game-die"/);
+        assert.match(dying, /class="maze-button maze-button--accent"[^>]*disabled/);
+        const defeat = render({ ...fallen, event: null });
         assert.match(defeat, /Поражение/);
+        assert.match(defeat, /После поражения нельзя ходить до полуночи/);
+        assert.match(defeat, /<button\b(?![^>]*disabled)[^>]*class="maze-button maze-button--accent"/);
         assert.match(defeat, checkpoint === null ? /Вернуться на старт/ : /Вернуться к костру/);
         assert.doesNotMatch(defeat, /data-direction=|battle-player|game-journal/);
+        const nextDay = render({ ...fallen, movement_locked_until: null });
+        assert.doesNotMatch(nextDay, /После поражения нельзя ходить/);
+        assert.match(nextDay, checkpoint === null ? /Вернуться на старт/ : /Вернуться к костру/);
     }
     const victory = render({
         cell: "EMPTY", event: "VICTORY", log: ["Получено 7 мон."],
@@ -262,6 +273,26 @@ test("экран ученика различает проход, сундук, �
         assert.match(answered, /data-direction="UP"/);
     }
     assert.doesNotMatch(render({ ...camp, closed: true }), /Сохраниться у костра/);
+    const recovering = { ...camp, camp_pending: false, checkpoint: 4, steps: 4, movement_locked_until,
+        hero: { ...hero, tent_id: 17 } };
+    for (const event of ["RESPAWN", null]) {
+        const result = render({ ...recovering, event });
+        assertOverlay(result, "campfire");
+        assert.match(result, /<img\b[^>]*left-straight-right\.png/);
+        assert.match(result, /data-active="false"/);
+        const arrows = result.match(/<button\b[^>]*data-direction="[^"]+"[^>]*>/g) ?? [];
+        assert.equal(arrows.length, 3);
+        assert.ok(arrows.every(tag => tag.includes("disabled")));
+        assert.match(result, /После поражения нельзя ходить до полуночи/);
+        assert.doesNotMatch(result, /Вернуться к костру|Сохраниться у костра/);
+        assert.match(result, /Поставить палатку/);
+    }
+    const unlocked = render({ ...recovering, movement_locked_until: null, directions: ["UP", "RIGHT", "DOWN"] });
+    assert.doesNotMatch(unlocked, /После поражения нельзя ходить/);
+    assert.equal(unlocked.match(/<button\b(?![^>]*disabled)[^>]*data-direction=/g)?.length, 3);
+    const lockedStart = render({ cell: "START", movement_locked_until, directions: [] });
+    assert.match(lockedStart, /После поражения нельзя ходить до полуночи/);
+    assert.doesNotMatch(lockedStart, /Шаги закончились/);
     const respawn = render({ cell: "START", event: "RESPAWN", log: ["Ты вернулся на старт с полным здоровьем."] });
     assert.doesNotMatch(respawn, /Поражение|Вернуться на старт/);
     assert.match(respawn, /Ты вернулся на старт/);

@@ -109,12 +109,14 @@ export function queueInterval(now = Date.now(), limit = 30_000) {
     return Math.min(limit, day - elapsed + 100);
 }
 
-// Подгружаем новый ассортимент к полуночи сервера, даже если окно магазина открыто.
-export function refreshInterval(shop?: Shop | null, now = Date.now()) {
-    if (!shop) return queueInterval(now);
-    const untilReset = Date.parse(shop.resets_at) - now;
-    // У торговца другие ученики могут забрать последний товар.
-    return untilReset > 0 ? Math.min(5_000, untilReset + 100) : 5_000;
+// По окончании запрета запрашиваем состояние. Разрешить переходы может только сервер.
+export function refreshInterval(shop?: Shop | null, now = Date.now(), movementLockedUntil?: string | null) {
+    let interval = shop ? 5_000 : queueInterval(now);
+    for (const deadline of [shop?.resets_at, movementLockedUntil]) {
+        const remaining = deadline ? Date.parse(deadline) - now : 0;
+        if (remaining > 0) interval = Math.min(interval, remaining + 100);
+    }
+    return interval;
 }
 
 export type CardAction = { action: "DODGE" | "FLEE" }
@@ -136,6 +138,7 @@ export type Run = Assignment & {
     camping: boolean;
     rest_at: string | null;
     respawn_pending: boolean;
+    movement_locked_until: string | null;
     facing: Direction;
     directions: Direction[];
     cell: keyof typeof mazes.types;
@@ -220,7 +223,7 @@ export function canPlay(run: Run, command: Command): boolean {
             && ids.every(id => Number.isSafeInteger(id) && id > 0);
     }
     if ("direction" in command) {
-        return !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
+        return !run.movement_locked_until && !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
     }
     const remaining = run.battle?.remaining ?? 2;
     if (command.action === "USE") return remaining >= 1
