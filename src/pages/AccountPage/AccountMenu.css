@@ -67,6 +67,29 @@
     background: url("@/assets/account/divider.svg") top / 100% 1px no-repeat;
 }
 
+.account-menu__body:has(.codeforces-status) {
+    padding-top: 0;
+    background: none;
+}
+
+.codeforces-status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding-bottom: 10px;
+    margin-bottom: 6px;
+    font-size: 14px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+    background: url("@/assets/account/divider.svg") bottom / 100% 1px no-repeat;
+}
+
+.codeforces-earned { color: var(--color-accent-text); font-weight: 650; }
+.codeforces-earned span { display: inline-block; }
+.codeforces-error { color: #ffaaa1; }
+
 @media (prefers-reduced-motion: no-preference) {
     .account-menu:not([hidden]) {
         animation: profile-open 280ms ease-out;

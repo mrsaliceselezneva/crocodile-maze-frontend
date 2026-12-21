@@ -28,7 +28,7 @@ export default function LoginPage({ register = false, onLogin }: Props) {
     const { state } = useLocation();
     const navigate = useNavigate();
     const formId = register ? "register" : "login";
-    const { title, action, switchPrompt } = auth[formId];
+    const { title, action, switchPrompt, password } = auth[formId];
     const switchText = register ? auth.login.action : auth.register.action;
 
     useEffect(() => {
@@ -142,7 +142,7 @@ export default function LoginPage({ register = false, onLogin }: Props) {
                             </div>
                         )}
                         {field("username", fields.username, "username")}
-                        {field("password", fields.password, register ? "new-password" : "current-password")}
+                        {field("password", password, register ? "new-password" : "current-password")}
                         {error && <p className="form-error" role="alert">{error}</p>}
                         <button className="auth-button login-card__submit" type="submit" disabled={loading} aria-busy={loading}>
                             {loading && <span className="auth-spinner" aria-hidden="true" />}

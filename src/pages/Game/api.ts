@@ -19,6 +19,7 @@ export type Rewards = {
     streak: number;
     record_days: number;
     yesterday: number;
+    earned: number | null;
     settled_day: string | null;
     last_sync: string | null;
     pending: boolean;

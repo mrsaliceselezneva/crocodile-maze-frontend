@@ -17,6 +17,17 @@
     },
     "profile": {
         "codeforces": "Codeforces",
+        "solutions": {
+            "waiting": "Ожидаем первую проверку",
+            "pending": "Идёт проверка решений…",
+            "failed": "Не удалось проверить решения",
+            "unavailable": "Не удалось обновить данные",
+            "inactive": "Хендл не указан",
+            "none": "Нет зачтённых решений",
+            "credited": "Зачтено {count}",
+            "steps": { "one": "шаг", "few": "шага", "many": "шагов" },
+            "points": { "one": "балл", "few": "балла", "many": "баллов" }
+        },
         "followCursor": "Следить за мышкой",
         "idleAnimation": "Двигаться самостоятельно",
         "logout": "Выйти",

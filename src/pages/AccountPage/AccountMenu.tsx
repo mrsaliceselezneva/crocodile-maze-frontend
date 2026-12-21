@@ -5,10 +5,11 @@ import { useAvatarMotion } from "@/components/DiceAvatar/useAvatarMotion";
 import { account, errors } from "@/i18n";
 import { useAvatarSettings } from "@/stores/avatarSettings";
 import CodeforcesHandle from "./CodeforcesHandle";
+import CodeforcesStatus from "./CodeforcesStatus";
 import "./AccountMenu.css";
 
 type Props = {
-    user: Pick<User, "id" | "username" | "avatar" | "avatar_settings">;
+    user: Pick<User, "id" | "username" | "role" | "avatar" | "avatar_settings">;
     checking: boolean;
     onLogout: () => Promise<void>;
     onPin: () => void;
@@ -113,6 +114,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                     <strong><CodeforcesHandle username={user.username} /></strong>
                 </div>
                 <div className="account-menu__body">
+                    {visible && user.role === "STUDENT" && <CodeforcesStatus userId={user.id} username={user.username} />}
                     <div className="account-menu__motion">
                         {(["followCursor", "idleAnimation"] as const).map(field => (
                             <label key={field}>
