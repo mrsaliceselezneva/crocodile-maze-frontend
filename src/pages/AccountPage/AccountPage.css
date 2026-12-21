@@ -246,7 +246,7 @@ html:has(.account__shade) {
 
     .account--overlay .account__header:has(.student-wallet) {
         display: grid;
-        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        grid-template-columns: auto auto minmax(0, 1fr);
         gap: 8px;
     }
 
@@ -264,16 +264,9 @@ html:has(.account__shade) {
 @media (max-width: 384px) {
     body:has(.account--overlay .student-wallet) { min-width: 0; }
 
-    .account--overlay .account__header:has(.student-wallet) h1 {
-        grid-area: 1 / 3 / 2 / 4;
-        font-size: 5vw;
-    }
-
-    .account__header .student-wallet {
-        grid-area: 2 / 2 / 3 / -1;
-        margin-left: 12px;
-        justify-content: space-evenly;
-    }
+    .account__header:has(.student-wallet) .account-logo { width: 52px; }
+    .account__header:has(.student-wallet) .account-logo img { width: 40px; }
+    .account__header .account-profile:has(.student-wallet) { gap: 5px; }
 }
 
 @media (max-width: 390px) {

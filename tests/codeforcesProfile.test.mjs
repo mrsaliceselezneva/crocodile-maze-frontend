@@ -53,7 +53,8 @@ test("профиль различает отсутствие проверки, �
     const { client, key, show, render } = profile(t);
     assert.match(show({ settled_day: null }), /Ожидаем первую проверку/);
     assert.doesNotMatch(show({ settled_day: null }), /Зачтено|\+4/);
-    const zero = show({ yesterday: 0, earned: 0 });
+    const zero = show({ yesterday: 0, earned: 0, last_sync: "2026-12-20T20:32:00Z" });
+    assert.match(zero, /Проверка <time[^>]*>21\.12\.2026, 00:32/);
     assert.match(zero, /20\.12<\/time> · Нет зачтённых решений/);
     assert.doesNotMatch(zero, /\+0|Ожидаем/);
     assert.match(show({ pending: true }), /Идёт проверка решений/);

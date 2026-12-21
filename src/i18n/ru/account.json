@@ -18,6 +18,7 @@
     "profile": {
         "codeforces": "Codeforces",
         "solutions": {
+            "checked": "Проверка",
             "waiting": "Ожидаем первую проверку",
             "pending": "Идёт проверка решений…",
             "failed": "Не удалось проверить решения",

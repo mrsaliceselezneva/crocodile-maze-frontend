@@ -2,9 +2,12 @@
     --avatar-width: 65px;
     --inset: 10px;
     position: relative;
-    display: grid;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: clamp(8px, 2vw, 24px);
     margin-left: auto;
-    flex: none;
+    min-width: 0;
 }
 
 .account--overlay .account-profile {
@@ -21,6 +24,7 @@
     right: calc(-1 * var(--inset));
     width: min(332px, 100vw - 2 * var(--gutter));
     max-height: calc(100dvh - var(--page-y) - 4px);
+    z-index: 1;
     overflow: clip;
     padding-inline: 20px;
     border-radius: 22px;
@@ -34,6 +38,17 @@
     display: flex;
     flex-direction: column;
 }
+
+.account-profile > .account__avatar { z-index: 2; }
+
+.account-profile:has(.student-wallet) .account-menu {
+    width: min(358px, 100vw - 2 * var(--gutter));
+    padding-inline: clamp(12px, 4vw, 18px);
+    background: linear-gradient(155deg, #30343a, #22262c 57%, #1b1f25);
+    box-shadow: inset 0 0 0 1px #636b70, inset 0 0 0 3px #ffffff08, 0 12px 32px #0009;
+}
+
+.account-profile > .student-wallet[aria-expanded="true"] { visibility: hidden; }
 
 @media (max-width: 480px) {
     .account-menu {
@@ -76,14 +91,12 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
-    padding-bottom: 10px;
-    margin-bottom: 6px;
+    padding-bottom: 8px;
     font-size: 14px;
     line-height: 1.4;
     font-variant-numeric: tabular-nums;
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
-    background: url("@/assets/account/divider.svg") bottom / 100% 1px no-repeat;
 }
 
 .codeforces-earned { color: var(--color-accent-text); font-weight: 650; }
@@ -95,12 +108,29 @@
         animation: profile-open 280ms ease-out;
     }
 
+    .account-profile:has(.student-wallet) .account-menu:not([hidden]) {
+        animation-name: balance-open;
+    }
+
+    @keyframes balance-open {
+        from { opacity: .8; clip-path: inset(0 0 calc(100% - var(--row-height)) 0 round 22px); }
+        to { opacity: 1; clip-path: inset(0 round 22px); }
+    }
+
     .account-menu__identity {
         animation: profile-handle 170ms ease-out;
     }
 
     .account-menu__body {
         animation: profile-details 170ms 110ms ease-out backwards;
+    }
+
+    .account-menu .reward-summary {
+        animation: wallet-drop 250ms ease-out;
+    }
+
+    @keyframes wallet-drop {
+        from { transform: translateY(-42px) scale(.86); }
     }
 
     @keyframes profile-open {
@@ -163,4 +193,12 @@
         url("@/assets/account/icons/exit1.svg") left center no-repeat,
         url("@/assets/account/icons/exit2.svg") right center no-repeat,
         url("@/assets/account/icons/exit3.svg") right center no-repeat;
+}
+
+@media (max-height: 620px) {
+    .account-menu__body:has(.student-growth) { padding-bottom: 12px; }
+    .account-menu__body:has(.student-growth) .account-menu__motion { margin-bottom: 6px; }
+    .account-menu__body:has(.student-growth) .account-menu__motion label { min-height: 36px; }
+    .account-menu__body:has(.student-growth) .account-menu__logout { min-height: 42px; }
+    .codeforces-status { font-size: 13px; }
 }

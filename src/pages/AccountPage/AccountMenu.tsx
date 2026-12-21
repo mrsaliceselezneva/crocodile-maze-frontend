@@ -4,6 +4,9 @@ import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { useAvatarMotion } from "@/components/DiceAvatar/useAvatarMotion";
 import { account, errors } from "@/i18n";
 import { useAvatarSettings } from "@/stores/avatarSettings";
+import Rewards from "../Game/Rewards";
+import { useRewards } from "../Game/useRewards";
+import StudentGrowth from "../Game/StudentGrowth";
 import CodeforcesHandle from "./CodeforcesHandle";
 import CodeforcesStatus from "./CodeforcesStatus";
 import "./AccountMenu.css";
@@ -14,9 +17,12 @@ type Props = {
     onLogout: () => Promise<void>;
     onPin: () => void;
     covered: boolean;
+    assignmentId?: number;
 };
 
-export default function AccountMenu({ user, checking, onLogout, onPin, covered }: Props) {
+export default function AccountMenu({ user, checking, onLogout, onPin, covered, assignmentId }: Props) {
+    const student = user.role === "STUDENT";
+    const balance = useRewards(user.id, student);
     const [mode, setMode] = useState<"closed" | "preview" | "pinned">("closed");
     const [leaving, setLeaving] = useState(false);
     const [error, setError] = useState("");
@@ -67,6 +73,14 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
         setMode("pinned");
     }
 
+    const toggle = visible && mode === "pinned" ? close : pin;
+
+    function openBalance() {
+        // При раскрытии кнопку баланса заменяет ссылка на профиль.
+        if (profile.current?.contains(document.activeElement)) avatar.current?.focus({ preventScroll: true });
+        pin();
+    }
+
     async function signOut() {
         pin();
         setError("");
@@ -84,9 +98,13 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
         <div
             ref={profile}
             className="account-profile"
-            onPointerEnter={() => window.clearTimeout(timer.current)}
+            onPointerEnter={event => {
+                window.clearTimeout(timer.current);
+                if (event.pointerType === "mouse" && !covered && mode === "closed") setMode("preview");
+            }}
             onPointerLeave={leave}
         >
+            {student && <Rewards info={balance} trigger={{ expanded: visible, disabled: covered, toggle: openBalance }} />}
             <button
                 ref={avatar}
                 type="button"
@@ -95,10 +113,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                 aria-haspopup="dialog"
                 aria-expanded={visible}
                 aria-controls="account-menu"
-                onPointerEnter={event => {
-                    if (event.pointerType === "mouse" && !covered && mode === "closed") setMode("preview");
-                }}
-                onClick={visible && mode === "pinned" ? close : pin}
+                onClick={toggle}
             >
                 <DiceAvatar avatar={user.avatar} motionRef={motionRef} />
             </button>
@@ -114,7 +129,11 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered }
                     <strong><CodeforcesHandle username={user.username} /></strong>
                 </div>
                 <div className="account-menu__body">
-                    {visible && user.role === "STUDENT" && <CodeforcesStatus userId={user.id} username={user.username} />}
+                    {visible && student && <>
+                        <CodeforcesStatus userId={user.id} username={user.username} />
+                        <Rewards info={balance} />
+                        <StudentGrowth key={assignmentId} userId={user.id} assignmentId={assignmentId} />
+                    </>}
                     <div className="account-menu__motion">
                         {(["followCursor", "idleAnimation"] as const).map(field => (
                             <label key={field}>

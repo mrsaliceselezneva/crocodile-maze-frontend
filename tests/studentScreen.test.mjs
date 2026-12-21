@@ -56,11 +56,15 @@ test("шапка, компактный баланс с улучшениями и
     t.after(() => vite.close());
     const client = new QueryClient();
     t.after(() => client.clear());
-    const { default: Rewards, RewardsDialog } = await vite.ssrLoadModule("/src/pages/Game/Rewards.tsx");
+    const { useRewards } = await vite.ssrLoadModule("/src/pages/Game/useRewards.ts");
+    const { default: Rewards } = await vite.ssrLoadModule("/src/pages/Game/Rewards.tsx");
     const { default: Inventory } = await vite.ssrLoadModule("/src/pages/Inventory/InventoryPage.tsx");
-    const { GrowthChoices } = await vite.ssrLoadModule("/src/pages/Game/StudentGrowth.tsx");
+    const { default: StudentGrowth, GrowthChoices } = await vite.ssrLoadModule("/src/pages/Game/StudentGrowth.tsx");
     const render = element => renderToStaticMarkup(h(QueryClientProvider, { client }, element));
-    const base = { points: 10, health: 8, health_limit: 10, max_health: 10, strength: 1, dexterity: 1, intellect: 1, in_battle: false };
+    const base = {
+        points: 10, health: 3, health_limit: 5, max_health: 5, strength: 1, dexterity: 1, intellect: 1, in_battle: false,
+        costs: { strength: 5, dexterity: 5, intellect: 5, max_health: 6 },
+    };
     const growth = (stats, busy = false) => render(h(GrowthChoices, { stats: { ...base, ...stats }, busy }));
     assert.equal(growth().match(/<button\b(?![^>]*disabled)/g).length, 4);
     const lockedGrowth = growth({ in_battle: true });
@@ -68,28 +72,39 @@ test("шапка, компактный баланс с улучшениями и
     assert.doesNotMatch(lockedGrowth, />Заверши бой/);
     assert.equal(lockedGrowth.match(/aria-description="Заверши бой/g).length, 4);
     assert.equal(growth({}, true).match(/ disabled/g).length, 4);
-    assert.equal(growth({ points: 9 }).match(/ disabled/g).length, 4);
-    assert.equal(growth({ max_health: 20, intellect: 6 }).match(/ disabled/g).length, 2);
+    assert.equal(growth({ points: 4 }).match(/ disabled/g).length, 4);
+    assert.equal(growth({ points: 5 }).match(/ disabled/g).length, 1);
+    const advanced = growth({ max_health: 21, intellect: 10, strength: 5, points: 6,
+        costs: { max_health: 9, strength: 6, dexterity: 5, intellect: 7 } });
+    assert.equal(advanced.match(/ disabled/g).length, 2);
+    assert.match(advanced, /Улучшить 10 → 11 · 7 баллов/);
+    assert.match(advanced, /Улучшить 5 → 6 · 6 баллов/);
+    assert.match(advanced, /Улучшить 21 → 22 · 9 баллов/);
+    assert.match(growth({ costs: { ...base.costs, strength: 21 } }), /Улучшить 1 → 2 · 21 балл"/);
     client.setQueryData(rewardsKey(8), info);
-    assert.match(render(h(Rewards, { userId: 8 })), /Шаги 35 · Множитель ×1,3 · Золото 9/);
-    assert.doesNotMatch(render(h(Rewards, { userId: 9 })), /Шаги 35|Золото 9/);
-    assert.ok(growth({ health: 0 }).includes(">0/10<"));
+    function Wallet({ userId }) {
+        return h(Rewards, { info: useRewards(userId, true), trigger: { expanded: false, disabled: false } });
+    }
+    const header = render(h(Wallet, { userId: 8 }));
+    assert.match(header, /Шаги 35 · Множитель ×1,3 · Золото 9/);
+    assert.match(header, /aria-controls="account-menu"/);
+    assert.doesNotMatch(render(h(Wallet, { userId: 9 })), /Шаги 35|Золото 9/);
+    assert.ok(growth({ health: 0 }).includes(">0/5<"));
     assert.ok(growth({ health: 11, health_limit: 13 }).includes(">11/13<"));
     assert.match(growth({ health: null }), /Макс. здоровье/);
     client.setQueryData(["student-stats", 8, 6], base);
     client.setQueryData(["student-stats", 8, 7], { ...base, health: 4 });
-    const summary = render(h(RewardsDialog, { userId: 8, assignmentId: 6, info, onClose() {} }));
-    assert.ok(summary.includes(">8/10<"));
-    assert.ok(!summary.includes(">4/10<"));
-    assert.equal(summary.match(/Закрыть/g).length, 1);
-    assert.equal(summary.match(/<button\b/g).length, 5);
-    assert.match(summary, /Шаги<\/dt><dd>35/);
-    assert.match(summary, /Множитель<\/dt><dd>×1,3/);
-    assert.match(summary, /Золото<\/dt><dd>9/);
+    const summary = render(h("div", null, h(Rewards, { info }), h(StudentGrowth, { userId: 8, assignmentId: 6 })));
+    assert.ok(summary.includes(">3/5<"));
+    assert.ok(!summary.includes(">4/5<"));
+    assert.doesNotMatch(summary, /dialog|Закрыть/);
+    assert.equal(summary.match(/<button\b/g).length, 4);
+    assert.match(summary, /Шаги 35 · Множитель ×1,3 · Золото 9/);
     assert.match(summary, /Баллы развития <strong>10/);
-    assert.match(summary, /Улучшить 1 → 2 · 10 баллов/);
-    assert.match(summary, /Улучшить 10 → 12 · 10 баллов/);
-    assert.doesNotMatch(summary, /Codeforces|Дней подряд|Решено|Лучшая серия|player|задач|Одно улучшение|<small/);
+    assert.match(summary, /Улучшить 1 → 2 · 5 баллов/);
+    assert.match(summary, /Здоровье · Улучшить 5 → 6 · 6 баллов/);
+    assert.doesNotMatch(summary, /\+2/);
+    assert.ok(summary.indexOf("3/5") < summary.indexOf("Сила"));
 
     const bow = {
         category: "WEAPON", name: "Лук", illustration: "bow", size: "LARGE", damage: 2,

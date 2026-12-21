@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import GameTime from "@/components/Controls/GameTime";
 import { account, common } from "@/i18n";
 import { rewardsKey, type Rewards } from "../Game/api";
 
@@ -33,6 +34,7 @@ export default function CodeforcesStatus({ userId, username }: { userId: number;
         info?.pending ? text.pending : !day ? text.waiting : null);
 
     return <div className="codeforces-status" role="status" aria-atomic="true">
+        {info?.last_sync && <p>{text.checked} <GameTime at={info.last_sync} /></p>}
         {info && day && <>
             <p><time dateTime={day}>{day.slice(8, 10)}.{day.slice(5, 7)}</time> · {info.yesterday
                 ? text.credited.replace("{count}", info.yesterday.toLocaleString("ru-RU")) : text.none}</p>

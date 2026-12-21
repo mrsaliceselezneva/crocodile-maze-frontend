@@ -46,6 +46,7 @@ export type Option = {
 };
 export type Upgrade = Stat | "max_health";
 export type StudentStats = CombatStats & {
+    costs: Record<Upgrade, number>;
     max_health: number;
     health: number | null;
     health_limit: number;

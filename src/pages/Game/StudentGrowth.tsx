@@ -1,13 +1,21 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { statKeys } from "@/components/combatStats";
-import { common, items } from "@/i18n";
+import Icon from "@/components/Controls/Icon";
+import { account, common, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
 import type { StudentStats, Upgrade } from "./model";
 
 const labels = { ...items.stats, max_health: text.health };
-const parameters: Upgrade[] = [...statKeys, "max_health"];
+const parameters: Upgrade[] = ["max_health", ...statKeys];
+const icons = { max_health: "heart", strength: "sword", dexterity: "bolt", intellect: "brain" } as const;
+const plural = new Intl.PluralRules("ru");
+
+function price(points: number) {
+    const form = plural.select(points);
+    return points + " " + account.profile.solutions.points[form === "one" || form === "few" ? form : "many"];
+}
 
 export function GrowthChoices({ stats, busy, onUpgrade }: {
     stats: StudentStats; busy: boolean; onUpgrade: (stat: Upgrade) => void;
@@ -18,19 +26,18 @@ export function GrowthChoices({ stats, busy, onUpgrade }: {
         <div className="growth-points" role="status">{text.unspent} <strong>{stats.points}</strong></div>
         {parameters.map(stat => {
             const value = stats[stat];
-            const maximum = value >= (stat === "max_health" ? 20 : 6);
-            const step = stat === "max_health" ? 2 : 1;
             const hp = stat === "max_health";
-            return <div key={stat} className="growth-choice">
-                <span>{hp && stats.health == null ? text.healthMax : labels[stat]}</span>
-                <strong>{hp ? health : value}</strong>
-                <button className="maze-button" type="button" disabled={busy || stats.in_battle || maximum || stats.points < 10}
-                    aria-label={labels[stat] + " · " + (maximum ? text.upgradeMax :
-                        `${text.upgrade} ${value} → ${value + step} · ${text.upgradeCost}`)}
-                    title={stats.in_battle ? text.upgradeLock : undefined}
+            const cost = stats.costs[stat];
+            const label = hp && stats.health == null ? text.healthMax : labels[stat];
+            const action = `${labels[stat]} · ${text.upgrade} ${value} → ${value + 1} · ${price(cost)}`;
+            return <div key={stat} className={`growth-choice growth-choice--${stat}`}>
+                <span className="growth-choice__label">{label}</span>
+                <strong><Icon name={icons[stat]} />{hp ? health : value}</strong>
+                <button className="maze-button" type="button" disabled={busy || stats.in_battle || stats.points < cost}
+                    aria-label={action} title={stats.in_battle ? text.upgradeLock : action}
                     aria-description={stats.in_battle ? text.upgradeLock : undefined}
                     onClick={event => { if (event.detail <= 1) onUpgrade(stat); }}>
-                    {maximum ? text.upgradeMax : <>+{step}<span>{text.upgradeCost}</span></>}
+                    +1<span>{hp ? price(cost) : cost + " " + text.pointShort}</span>
                 </button>
             </div>;
         })}

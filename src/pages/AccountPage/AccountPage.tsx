@@ -7,7 +7,6 @@ import { account, common, mazes } from "@/i18n";
 import crocodile from "@/assets/auth/crocodile.png";
 import entrance from "@/assets/maze/entrance.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
-import Rewards from "../Game/Rewards";
 import { invitationsQuery } from "../Game/invitationQuery";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
@@ -128,9 +127,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     />
                 )}
                 {manageMazes ? <div ref={setMazeHeader} className="maze-heading" /> : <h1>{page.title}</h1>}
-                {user.role === "STUDENT" && <Rewards key={`balance-${user.id}`} userId={user.id} covered={overlayOpen}
-                    assignmentId={Number.isSafeInteger(run) && run > 0 ? run : undefined} />}
                 <AccountMenu
+                    assignmentId={Number.isSafeInteger(run) && run > 0 ? run : undefined}
                     key={user.id}
                     user={user}
                     checking={checking}
