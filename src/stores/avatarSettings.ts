@@ -7,17 +7,18 @@ import type { AvatarMotion } from "@/components/DiceAvatar/motion";
 
 const defaults: AvatarMotion = { followCursor: true, idleAnimation: true };
 
-type SavedMotion = AvatarMotion & { synced?: boolean };
+type SavedSettings = AvatarMotion & { synced?: boolean; newYear?: boolean };
 
-function loadSettings(key: string): SavedMotion {
+function loadSettings(key: string): SavedSettings {
     try {
         const raw = window.localStorage.getItem(key);
         if (!raw) return defaults;
-        const saved: Partial<SavedMotion> | null = JSON.parse(raw);
+        const saved: Partial<SavedSettings> | null = JSON.parse(raw);
         return {
             followCursor: typeof saved?.followCursor === "boolean" ? saved.followCursor : defaults.followCursor,
             idleAnimation: typeof saved?.idleAnimation === "boolean" ? saved.idleAnimation : defaults.idleAnimation,
             ...(saved?.synced === true && { synced: true }),
+            ...(typeof saved?.newYear === "boolean" && { newYear: saved.newYear }),
         };
     } catch {
         return defaults;
@@ -29,7 +30,7 @@ export function createAvatarSettingsStore(userId: number) {
     const listeners = new Set<() => void>();
     let settings = loadSettings(key);
 
-    function save(next: SavedMotion) {
+    function save(next: SavedSettings) {
         settings = next;
         try {
             window.localStorage.setItem(key, JSON.stringify(settings));
@@ -45,20 +46,22 @@ export function createAvatarSettingsStore(userId: number) {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
-        set(field: keyof AvatarMotion, enabled: boolean) {
+        set(field: keyof AvatarMotion | "newYear", enabled: boolean) {
             if (settings[field] === enabled) return;
             save({ ...settings, [field]: enabled });
         },
         synced(server: AvatarSettings) {
             if (settings.synced && settings.followCursor === server.follow_cursor
                 && settings.idleAnimation === server.idle_animation) return;
-            save({ followCursor: server.follow_cursor, idleAnimation: server.idle_animation, synced: true });
+            save({ ...settings, followCursor: server.follow_cursor, idleAnimation: server.idle_animation, synced: true });
         },
     };
 }
 
-export function avatarPreferences(local: SavedMotion, server?: AvatarSettings): AvatarMotion {
-    if (!server || (!local.synced && server.follow_cursor && server.idle_animation)) return local;
+export function avatarPreferences(local: SavedSettings, server?: AvatarSettings): AvatarMotion {
+    if (!server || (!local.synced && server.follow_cursor && server.idle_animation)) {
+        return { followCursor: local.followCursor, idleAnimation: local.idleAnimation };
+    }
     return { followCursor: server.follow_cursor, idleAnimation: server.idle_animation };
 }
 
@@ -107,6 +110,8 @@ export function useAvatarSettings({ id: userId, avatar_settings: server }: Pick<
     return {
         motion: save.isPending ? save.variables.next : motion,
         setMotion,
+        newYear: local.newYear ?? false,
+        toggleNewYear: () => store.set("newYear", !store.getSnapshot().newYear),
         saving: save.isPending,
         error: save.error,
     };

@@ -102,4 +102,23 @@ test("если localStorage недоступен, флажки остаются 
     assert.deepEqual(store.getSnapshot(), defaults);
     store.set("idleAnimation", false);
     assert.deepEqual(store.getSnapshot(), { followCursor: true, idleAnimation: false });
+    store.set("newYear", true);
+    assert.equal(store.getSnapshot().newYear, true);
+});
+
+test("«Новый год» хранится отдельно для каждого ученика и переживает синхронизацию аватара", () => {
+    const data = mockStorage();
+    data.set("crocodile-maze:avatar-motion:12", '{"followCursor":false,"newYear":"false"}');
+    const store = createAvatarSettingsStore(12);
+    assert.equal(store.getSnapshot().newYear ?? false, false);
+    store.set("newYear", true);
+    assert.deepEqual(avatarPreferences(store.getSnapshot()), { followCursor: false, idleAnimation: true });
+    store.synced({ follow_cursor: true, idle_animation: false });
+    const reloaded = createAvatarSettingsStore(12);
+    assert.equal(reloaded.getSnapshot().newYear, true);
+    assert.equal(createAvatarSettingsStore(34).getSnapshot().newYear ?? false, false);
+    reloaded.set("newYear", false);
+    assert.deepEqual(createAvatarSettingsStore(12).getSnapshot(), {
+        followCursor: true, idleAnimation: false, synced: true, newYear: false,
+    });
 });

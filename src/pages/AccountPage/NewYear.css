@@ -1,0 +1,91 @@
+.account-menu__new-year {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    outline-offset: -2px;
+}
+
+.account-menu__new-year::before {
+    content: "";
+    width: 20px;
+    height: 22px;
+    background: #add9e9;
+    mask: url("@/assets/account/snowflake.svg") center / contain no-repeat;
+}
+
+.account-menu__new-year::after {
+    content: "";
+    width: 38px;
+    height: 22px;
+    margin-left: auto;
+    border: 1px solid #ffffff3d;
+    border-radius: 20px;
+    background: radial-gradient(circle at 11px 50%, #eeece6 7px, transparent 8px) #454d52;
+}
+
+.account-menu__new-year:is(:hover, [aria-pressed="true"]) { color: #b7ecff; }
+
+.account-menu__new-year[aria-pressed="true"]::after {
+    background: radial-gradient(circle at calc(100% - 11px) 50%, #132c36 7px, transparent 8px) #a1e4ff;
+}
+
+.new-year {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+}
+
+.new-year::before {
+    content: "";
+    display: block;
+    height: max(18px, var(--page-y) * 1.5);
+    background: url("@/assets/account/garland.svg") center top / auto 100% repeat-x;
+}
+
+.new-year i { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .new-year::before { animation: garland-glow 3.5s ease-in-out infinite alternate; }
+
+    .new-year i {
+        display: block;
+        position: absolute;
+        top: -16px;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #ebfaff;
+        box-shadow: 0 0 5px #c5eaff99;
+        animation: snow-fall linear infinite, snow-drift ease-in-out infinite alternate;
+    }
+
+    .new-year i:nth-child(7n+1) {
+        background: url("@/assets/account/snowflake.svg") center / contain no-repeat;
+        box-shadow: none;
+    }
+
+    .new-year i:nth-child(even) { --sway: -25px; }
+
+    @media (max-width: 760px), (max-height: 540px) {
+        .new-year i:nth-child(n+25) { display: none; }
+    }
+}
+
+@keyframes garland-glow {
+    from { opacity: .77; }
+    to { opacity: 1; }
+}
+
+@keyframes snow-fall {
+    to { transform: translateY(calc(100vh + 24px)) rotate(160deg); }
+}
+
+@keyframes snow-drift {
+    to { translate: var(--sway, 32px); }
+}

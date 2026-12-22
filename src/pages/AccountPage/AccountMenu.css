@@ -154,7 +154,7 @@
     margin-bottom: 14px;
 }
 
-.account-menu__motion label {
+.account-menu__motion :is(label, button) {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -195,10 +195,10 @@
         url("@/assets/account/icons/exit3.svg") right center no-repeat;
 }
 
-@media (max-height: 620px) {
+@media (max-height: 680px) {
     .account-menu__body:has(.student-growth) { padding-bottom: 12px; }
     .account-menu__body:has(.student-growth) .account-menu__motion { margin-bottom: 6px; }
-    .account-menu__body:has(.student-growth) .account-menu__motion label { min-height: 36px; }
+    .account-menu__body:has(.student-growth) .account-menu__motion :is(label, button) { min-height: 36px; }
     .account-menu__body:has(.student-growth) .account-menu__logout { min-height: 42px; }
     .codeforces-status { font-size: 13px; }
 }

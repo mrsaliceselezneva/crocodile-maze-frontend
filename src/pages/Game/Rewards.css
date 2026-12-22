@@ -128,3 +128,10 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
 @media (max-width: 355px) {
     button.student-wallet { padding-inline: 4px; gap: 2px 4px; font-size: 12px; }
 }
+
+@media (max-height: 620px) {
+    .student-wallet.reward-summary { min-height: 36px; }
+    .student-growth { margin: 4px 0 0; gap: 4px; padding-bottom: 6px; }
+    .growth-points { padding-block: 3px; }
+    .growth-choice--max_health, .growth-choice--max_mana { padding-block: 0 4px; }
+}

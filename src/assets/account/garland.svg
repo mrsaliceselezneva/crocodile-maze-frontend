@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 44" width="360" height="44">
+  <defs>
+    <radialGradient id="glass" cx=".35" cy=".28" r=".75">
+      <stop stop-color="#fff"/>
+      <stop offset=".45" stop-color="#fffce1" stop-opacity=".45"/>
+      <stop offset=".8" stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="#381611" stop-opacity=".32"/>
+    </radialGradient>
+    <radialGradient id="aura">
+      <stop stop-color="white" stop-opacity=".7"/>
+      <stop offset=".26" stop-color="white" stop-opacity=".35"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="fuzz"><circle r="19" fill="url(#aura)"/></mask>
+    <g id="socket">
+      <circle r="19" fill="currentColor" mask="url(#fuzz)"/>
+      <path d="M-2.7-7h5.4v4h-5.4z" fill="#6a6344" stroke="#1b271e" stroke-width=".8"/>
+      <path d="M-2-5h4" stroke="#d7bb79"/>
+    </g>
+    <g id="lamp">
+      <use xlink:href="#socket"/>
+      <ellipse rx="4.3" ry="5.6" cy="1.5" fill="currentColor"/>
+      <ellipse rx="4.3" ry="5.6" cy="1.5" fill="url(#glass)"/>
+    </g>
+    <g id="star">
+      <use xlink:href="#socket"/>
+      <path d="M0-5 2-1 7 0 3.5 3.2 4.5 8 0 5.7-4.5 8-3.5 3.2-7 0-2-1Z" fill="#ffcf63" stroke="#ffedaa" stroke-linejoin="round"/>
+      <path d="M0-4 0 2-4 7 0 2 6 0" fill="#fff5c3"/>
+    </g>
+  </defs>
+  <path d="M-2-1Q180 31 362-1" stroke="#233d32" stroke-width="3" fill="none"/>
+  <path d="M-2-2Q180 30 362-2" stroke="#728264" stroke-width=".9" fill="none"/>
+  <use xlink:href="#lamp" color="#ff7566" transform="translate(20 9) rotate(15)"/>
+  <use xlink:href="#lamp" color="#ffbf4f" transform="translate(60 14.5) rotate(-8)"/>
+  <use xlink:href="#lamp" color="#54e2b9" transform="translate(100 18.5) rotate(11)"/>
+  <use xlink:href="#lamp" color="#96b9ff" transform="translate(140 21) rotate(7)"/>
+  <use xlink:href="#star" color="#ffc34c" transform="translate(180 21.5)"/>
+  <use xlink:href="#lamp" color="#ff7566" transform="translate(220 21) rotate(-9)"/>
+  <use xlink:href="#lamp" color="#7bdd95" transform="translate(260 18.5) rotate(8)"/>
+  <use xlink:href="#lamp" color="#ffbf4f" transform="translate(300 14.5) rotate(-12)"/>
+  <use xlink:href="#lamp" color="#7cd5ff" transform="translate(340 9) rotate(-15)"/>
+</svg>

@@ -9,6 +9,7 @@ import { useRewards } from "../Game/useRewards";
 import StudentGrowth from "../Game/StudentGrowth";
 import CodeforcesHandle from "./CodeforcesHandle";
 import CodeforcesStatus from "./CodeforcesStatus";
+import NewYear from "./NewYear";
 import "./AccountMenu.css";
 
 type Props = {
@@ -29,7 +30,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered, 
     const profile = useRef<HTMLDivElement>(null);
     const avatar = useRef<HTMLButtonElement>(null);
     const timer = useRef<number | undefined>(undefined);
-    const { motion, setMotion, saving, error: settingsError } = useAvatarSettings(user);
+    const { motion, setMotion, saving, error: settingsError, newYear, toggleNewYear } = useAvatarSettings(user);
     const motionRef = useAvatarMotion(motion);
     const visible = mode !== "closed" && !covered;
 
@@ -104,6 +105,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered, 
             }}
             onPointerLeave={leave}
         >
+            {newYear && <NewYear />}
             {student && <Rewards info={balance} trigger={{ expanded: visible, disabled: covered, toggle: openBalance }} />}
             <button
                 ref={avatar}
@@ -146,6 +148,10 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered, 
                                 {account.profile[field]}
                             </label>
                         ))}
+                        <button type="button" className="account-menu__new-year" aria-pressed={newYear}
+                            disabled={leaving} onClick={toggleNewYear}>
+                            {account.profile.newYear}
+                        </button>
                     </div>
                     {settingsError && <p role="alert" className="form-error">{settingsError.message}</p>}
                     {error && <p role="alert" className="form-error">{error}</p>}
