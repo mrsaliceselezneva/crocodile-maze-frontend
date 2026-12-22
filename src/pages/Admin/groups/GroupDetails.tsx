@@ -115,12 +115,12 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                                                 <Icon name="finish" />{map.finished} {text.of} {group.student_count}
                                             </button>
                                         </td>
-                                        <td>{map.winners.length ? <>
-                                            <div className="group-winners">
+                                        <td>{map.won_at ? <>
+                                            {map.winners.length ? <div className="group-winners">
                                                 <Icon name="crown" />
                                                 {map.winners.map(name => <CodeforcesHandle key={name} username={name} />)}
-                                            </div>
-                                            {map.won_at && <small><GameTime at={map.won_at} /></small>}
+                                            </div> : text.unavailableWinner}
+                                            <small><GameTime at={map.won_at} /></small>
                                         </> : "—"}</td>
                                         <td>
                                             <button className="maze-button maze-button--icon maze-button--quiet"

@@ -26,9 +26,11 @@ type Open = (id?: number) => void;
 
 function Result({ maze }: { maze: Assignment }) {
     const names = winnerHandles(maze);
-    if (!names.length) return null;
+    if (!names.length && !maze.won_at) return null;
     return <p className="game-note game-finish">
-        <strong><Icon name="crown" /> {names.length === 1 ? text.winner : text.winners}</strong> · {names.join(", ")}
+        {names.length ? <>
+            <strong><Icon name="crown" /> {names.length === 1 ? text.winner : text.winners}</strong> · {names.join(", ")}
+        </> : text.deletedWinner}
         {!maze.closed && maze.closes_at && <><br />{text.deadline} <GameTime at={maze.closes_at} /></>}
     </p>;
 }
@@ -150,7 +152,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {!run.camping && journal}
             </>}
         </div>
-        {(ended || winnerHandles(run).length > 0) && <aside>
+        {(ended || run.won_at || winnerHandles(run).length > 0) && <aside>
             {ended && <section className="game-panel game-result" role="status">
                 <h2><Icon name="finish" /> {run.finished_at ? text.completed : text.late}</h2>
                 <Result maze={run} />

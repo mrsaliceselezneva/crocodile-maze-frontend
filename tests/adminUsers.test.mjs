@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
 import { admissionRoles } from "../src/api/auth.ts";
+import { sessionQuery } from "../src/auth/session.ts";
 import { readUserFilter } from "../src/pages/Admin/listFilters.ts";
 import {
-    actionConsequence, initialFilter, profileBody, readAdminUser, roleChanges, rowActions, userParams,
+    actionConsequence, deleteUser, initialFilter, profileBody, readAdminUser, roleChanges, rowActions, userParams,
 } from "../src/pages/Admin/users/users.ts";
 import { adminUsers } from "../src/i18n/index.ts";
 
@@ -57,7 +62,7 @@ test("неизвестный аватар заменяется заглушко�
     }
 });
 
-test("нельзя менять роль администратора или свою собственную", () => {
+test("нельзя удалить себя и администратора или изменить их роль", () => {
     assert.deepEqual(rowActions(admin, admin.id), ["password"]);
     assert.deepEqual(rowActions(admin, 10), ["password"]);
     assert.deepEqual(rowActions({ ...admin, role: "TEACHER" }, admin.id), ["password"]);
@@ -65,14 +70,69 @@ test("нельзя менять роль администратора или с�
 
 test("гостя можно сделать учителем независимо от статуса заявки", () => {
     const guest = { ...admin, id: admin.id + 1, role: "GUEST" };
-    assert.deepEqual(rowActions({ ...guest, registration_status: "PENDING" }, admin.id), ["approve", "makeTeacher", "password"]);
-    assert.deepEqual(rowActions({ ...guest, registration_status: "REJECTED" }, admin.id), ["accept", "makeTeacher", "password"]);
-    assert.deepEqual(rowActions(guest, admin.id), ["makeTeacher", "password"]);
+    assert.deepEqual(rowActions({ ...guest, registration_status: "PENDING" }, admin.id), ["approve", "makeTeacher", "password", "delete"]);
+    assert.deepEqual(rowActions({ ...guest, registration_status: "REJECTED" }, admin.id), ["accept", "makeTeacher", "password", "delete"]);
+    assert.deepEqual(rowActions(guest, admin.id), ["makeTeacher", "password", "delete"]);
 });
 
 test("ученик и учитель могут поменять роль или вернуться в гости", () => {
-    assert.deepEqual(rowActions({ ...admin, role: "STUDENT" }, 10), ["makeTeacher", "returnToGuest", "password"]);
-    assert.deepEqual(rowActions({ ...admin, role: "TEACHER" }, 10), ["makeStudent", "returnToGuest", "password"]);
+    assert.deepEqual(rowActions({ ...admin, role: "STUDENT" }, 10), ["makeTeacher", "returnToGuest", "password", "delete"]);
+    assert.deepEqual(rowActions({ ...admin, role: "TEACHER" }, 10), ["makeStudent", "returnToGuest", "password", "delete"]);
+});
+
+test("удаление требует точного хендла и проверяет состояние аккаунта из диалога", async t => {
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    client.setQueryData(sessionQuery.queryKey, { user: admin, access: "valid" });
+    const fetch = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 204 }));
+    const target = { ...admin, id: 12, role: "TEACHER", username: "@Fox" };
+    const remove = (row, input = row.username) => deleteUser(client, admin.id, row, input);
+    for (const row of [{ ...target, id: admin.id }, { ...target, role: "ADMIN" }]) {
+        await assert.rejects(remove(row), { message: adminUsers.deleteProtected });
+    }
+    for (const input of ["", "Fox", "@fox", " @Fox", "@Fox "]) {
+        await assert.rejects(remove(target, input), { message: adminUsers.deleteMismatch });
+    }
+    assert.equal(fetch.mock.callCount(), 0);
+    for (const [role, registration_status] of [["TEACHER"], ["STUDENT", null], ["GUEST", "PENDING"], ["GUEST", "REJECTED"]]) {
+        await remove({ ...target, role, registration_status });
+        const [url, options] = fetch.mock.calls.at(-1).arguments;
+        assert.equal(url, "/api/admin/users/12/delete/");
+        assert.equal(options.method, "POST");
+        assert.deepEqual(JSON.parse(options.body), { username: "@Fox", role, registration_status: registration_status ?? null });
+    }
+    fetch.mock.mockImplementation(async () => Response.json({ detail: "Заявка уже принята" }, { status: 409 }));
+    await assert.rejects(remove({ ...target, role: "GUEST", registration_status: "PENDING" }), /Заявка уже принята/);
+    assert.equal(fetch.mock.callCount(), 5);
+});
+
+test("удаление из заявок и отказов отличается от отказа и требует отдельного подтверждения", async t => {
+    const vite = await createServer({
+        server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+        cacheDir: "node_modules/.vite-admin-users-test", optimizeDeps: { noDiscovery: true, include: [] },
+    });
+    t.after(() => vite.close());
+    const { default: Requests } = await vite.ssrLoadModule("/src/pages/AccountPage/RegistrationRequests.tsx");
+    const { default: UserDialog } = await vite.ssrLoadModule("/src/pages/Admin/users/UserDialog.tsx");
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    const row = { ...admin, id: 9, username: "@Owl", role: "GUEST", registration_status: "PENDING" };
+    const render = element => renderToStaticMarkup(h(QueryClientProvider, { client }, element));
+    const requests = status => render(h(Requests, {
+        adminId: admin.id, decision: {}, requests: {
+            rows: [{ ...row, registration_status: status }], filter: { status }, query: {},
+        },
+    }));
+    const pending = requests("PENDING"), rejected = requests("REJECTED");
+    assert.match(pending, /aria-label="Отказать @Owl"/);
+    assert.doesNotMatch(rejected, /aria-label="Отказать/);
+    for (const html of [pending, rejected]) assert.match(html, /aria-label="Удалить пользователя @Owl"/);
+    const dialog = render(h(UserDialog, { adminId: admin.id, dialog: { action: "delete", row } }));
+    assert.match(dialog, /хендл «@Owl»/);
+    assert.match(dialog, /Группы и лабиринты сохранятся/);
+    assert.match(dialog, /name="confirmation"[^>]*value=""/);
+    assert.match(dialog, /<button[^>]*disabled[^>]*>Удалить навсегда<\/button>/);
+    assert.doesNotMatch(dialog, /type="password"|type="radio"|→/);
 });
 
 test("подтверждение назначения учителем учитывает состояние заявки", () => {

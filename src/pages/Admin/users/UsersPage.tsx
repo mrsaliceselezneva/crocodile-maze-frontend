@@ -87,7 +87,10 @@ export default function UsersPage({ user, requests }: Props) {
                     </p>
                 )}
                 {(query.isPending || searching) && <p className="requests__empty" role="status">{common.loading}</p>}
-                {!searching && !users && <RegistrationRequests requests={requests} decision={decision} />}
+                {!searching && !users && (
+                    <RegistrationRequests requests={requests} decision={decision} adminId={user.id}
+                        onDelete={row => open({ action: "delete", row })} />
+                )}
                 {!searching && users && data && (data.count === 0 ? (
                     <p className="requests__empty" role="status">{filtered ? text.noMatches : text.noUsers}</p>
                 ) : (

@@ -22,6 +22,13 @@ test("общий финиш переносит победителей в оче�
     assert.deepEqual(winnerHandles(updated.results[0]), run.winners);
     assert.equal(updated.results[0].finished_at, won_at);
     assert.equal(sameWinners(blank, run), false);
+    const deleted = { ...run, winners: [] };
+    assert.equal(sameWinners(blank, deleted), false);
+    assert.equal(sameWinners(run, deleted), false);
+    const [closedByDeleted] = queueAfterRun(updated, deleted).results;
+    assert.deepEqual(winnerHandles(closedByDeleted), []);
+    assert.equal(closedByDeleted.won_at, won_at);
+    assert.equal(closedByDeleted.closes_at, run.closes_at);
     assert.equal(sameWinners(run, structuredClone(run)), true);
     assert.equal(sameWinners(run, { ...run, winners: ["owl", "fox", "bear"] }), false);
     assert.deepEqual(winnerHandles(blank), []);

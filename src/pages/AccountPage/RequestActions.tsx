@@ -9,11 +9,12 @@ import type { RequestAction, useRegistrationDecision } from "./useRegistrationRe
 type Props = {
     row: RegistrationRequest;
     decision: ReturnType<typeof useRegistrationDecision>;
+    onDelete?: () => void;
 };
 
 const text = account.requests;
 
-export default function RequestActions({ row, decision }: Props) {
+export default function RequestActions({ row, decision, onDelete }: Props) {
     const { id, username } = row;
     const [action, setAction] = useState<RequestAction>();
     const [role, setRole] = useState<AdmissionRole>(admissionRoles[0]);
@@ -33,6 +34,13 @@ export default function RequestActions({ row, decision }: Props) {
                 <button type="button" className="maze-button maze-button--quiet maze-button--icon requests__reject"
                     title={text.reject} aria-label={`${text.reject} ${username}`}
                     disabled={decision.isPending} onClick={() => setAction("reject")}>
+                    <Icon name="rejected" />
+                </button>
+            )}
+            {onDelete && (
+                <button type="button" className="maze-button maze-button--quiet maze-button--icon users-delete"
+                    title={adminUsers.action.delete} aria-label={`${adminUsers.action.delete} ${username}`}
+                    disabled={decision.isPending} onClick={onDelete}>
                     <Icon name="trash" />
                 </button>
             )}

@@ -99,6 +99,15 @@ test("экран ученика различает проход, сундук, �
         assert.match(html, /Лабиринт открыт до <time dateTime="2026-12-23T20:00:00Z">24\.12\.2026, 00:00<\/time>/);
     }
     assert.doesNotMatch(waiting, /Следующий лабиринт/);
+    for (const url of ["/game", "/game?run=1"]) {
+        const last = render({ ...shared, winners: ["lynx"] }, {}, url);
+        assert.match(last, /Победитель<\/strong> · lynx/);
+        assert.doesNotMatch(last, /Аккаунт победителя удалён/);
+        const anonymous = render({ ...shared, winners: [] }, {}, url);
+        assert.match(anonymous, /Аккаунт победителя удалён/);
+        assert.match(anonymous, /Лабиринт открыт до <time [^>]+>24\.12\.2026, 00:00<\/time>/);
+        assert.doesNotMatch(render({ ...shared, winners: [], closed: true }, {}, url), /Лабиринт открыт до/);
+    }
     const closed = { ...winner, closed: true };
     const finished = render(closed, { results: [closed, next] });
     assert.match(finished, /Следующий лабиринт/);

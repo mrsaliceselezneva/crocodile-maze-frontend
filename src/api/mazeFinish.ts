@@ -12,6 +12,8 @@ export function winnerHandles(maze: MazeFinish): string[] {
 }
 
 export function sameWinners(previous: MazeFinish, current: MazeFinish) {
+    // Аккаунт победителя могут удалить до первого обновления очереди после финиша.
+    if (previous.won_at !== current.won_at) return false;
     const before = winnerHandles(previous);
     const after = winnerHandles(current);
     return before.length === after.length && before.every((name, index) => name === after[index]);

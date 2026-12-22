@@ -11,6 +11,9 @@
 }
 
 .board-side .maze-popup .board-symbol { margin-right: 7px; }
+.board-creator { overflow-wrap: anywhere; }
+.board-creator dt { flex: none; }
+.board-creator dd { text-align: right; }
 
 .board-inspection {
     display: grid;

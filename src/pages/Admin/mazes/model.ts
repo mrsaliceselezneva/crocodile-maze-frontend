@@ -1,5 +1,6 @@
 import { mazes as text } from "../../../i18n/index.ts";
 import type { Monster } from "../monsters/model.ts";
+import { isPerson, type Person } from "../person.ts";
 
 export type MazeStatus = keyof typeof text.status;
 const editableActions = ["view", "edit", "copy", "remove"] as const;
@@ -35,6 +36,7 @@ type MonsterCount = { monster_id: number; name: string; count: number };
 export type MazeSummary = {
     id: number;
     code: string;
+    creator?: Person | null;
     can_edit: boolean;
     revision: number;
     width: number;
@@ -76,6 +78,7 @@ function validCounts(rows: MonsterCount[]) {
 
 export function readSummary(maze: MazeSummary) {
     if (!maze || !integer(maze.id, 1) || !integer(maze.revision, 1) || typeof maze.code !== "string" || !maze.code
+        || (maze.creator != null && !isPerson(maze.creator))
         || typeof maze.can_edit !== "boolean" || !integer(maze.width, 2, 200) || !integer(maze.height, 2, 200)
         || !Object.prototype.hasOwnProperty.call(text.status, maze.status)
         || ![maze.camps, maze.chests, maze.merchants].every(n => integer(n, 0))

@@ -43,7 +43,8 @@
 .groups-page table small { display: block; color: #b9c3b5; margin-top: 2px; font-size: 13px; }
 .groups-page tbody td:last-child .maze-button--quiet:hover { color: #ffa08a; background: #482d26; }
 
-.group-list tr > :first-child { width: 45%; }
+.group-list tr > :first-child { width: 34%; }
+.group-list tr > :nth-child(2) { width: 26%; }
 .group-list tbody tr { cursor: pointer; }
 .group-list tbody th { font-size: 18px; }
 .group-list td > span svg, .group-result svg, .group-balance svg {
@@ -163,7 +164,7 @@
 }
 .group-squads:has(:disabled) { opacity: .68; cursor: default; }
 .group-squads + .group-hint { margin: 0 0 0 27px; }
-.group-choice > span:not(.dice-avatar) { color: #c4c9bf; }
+.group-choice > span:not(.dice-avatar) { color: #c4c9bf; overflow-wrap: anywhere; }
 .group-choice small { margin-left: auto; white-space: nowrap; }
 .group-picker__selected {
     display: flex;
@@ -194,8 +195,8 @@
 }
 
 @container groups (max-width: 680px) {
-    .groups-page table:not(.group-list), .groups-page table:not(.group-list) tbody { display: block; }
-    .groups-page table:not(.group-list) thead {
+    .groups-page table, .groups-page tbody { display: block; }
+    .groups-page thead {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -203,21 +204,26 @@
         clip-path: inset(50%);
     }
 
-    .groups-page table:not(.group-list) tbody tr {
+    .groups-page tbody tr {
         display: grid;
         align-items: center;
         gap: 4px 10px;
         padding: 12px;
     }
-    .groups-page table:not(.group-list) tbody tr + tr { border-top: 1px solid #39423d; }
-    .groups-page table:not(.group-list) tbody tr > :is(th, td) { padding: 0; height: auto; width: auto; border: 0; }
+    .groups-page tbody tr + tr { border-top: 1px solid #39423d; }
+    .groups-page .admin-panel tbody tr > :is(th, td) { padding: 0; height: auto; width: auto; border: 0; }
+    .groups-page .group-list tbody tr { grid-template-columns: auto 1fr 40px; column-gap: 24px; }
+    .group-list tbody th { grid-column: 1 / 3; }
+    .group-list td.creator-cell { grid-column: 1 / 3; font-size: 13px; color: #b9c3b5; }
+    .group-list td.creator-cell > span { display: inline; }
+    .group-list td:last-child { grid-area: 1 / 3 / 4; }
     .group-maps tbody tr { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) 40px; }
     .group-maps td:first-child { grid-row: 1 / 3; }
     .group-maps th { grid-area: 1 / 2 / 2 / 4; }
     .group-maps td:nth-child(3) { grid-area: 2 / 3; color: #c4c9bf; font-size: 14px; }
     .group-maps td:nth-child(4) { grid-area: 2 / 2; }
     .group-maps td:nth-child(5) { grid-area: 3 / 1 / 4 / -1; }
-    .group-maps td:nth-child(5):not(:has(.group-winners)) { display: none; }
+    .group-maps td:nth-child(5):not(:has(time)) { display: none; }
     .group-maps td:last-child { grid-area: 1 / 4 / 3; }
     .group-students tbody tr { grid-template-columns: minmax(0, 1fr) auto 40px; }
     .group-students th { grid-area: 1 / 1 / 2 / 3; }
@@ -236,13 +242,6 @@
     .group-tools > .maze-select { width: 154px; }
     .group-tools .maze-search { flex-basis: 120px; max-width: none; }
     .group-tools .maze-button--primary { padding-inline: 9px; font-size: 13px; gap: 6px; }
-    .group-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .group-list, .group-list tbody { display: block; }
-    .group-list tbody tr { display: grid; align-items: center; grid-template-columns: auto 1fr 40px; gap: 8px 24px; padding: 12px; }
-    .group-list tbody tr + tr { border-top: 1px solid #39423d; }
-    .groups-page .group-list tbody tr > :is(th, td) { padding: 0; width: auto; border: 0; height: auto; }
-    .group-list tbody th { grid-column: 1 / 3; }
-    .group-list td:last-child { grid-area: 1 / 3 / 3; }
     .group-maps td, .group-maps .group-result { font-size: 13px; }
     .group-maps th a { font-size: 14px; }
     .group-maps td:nth-child(4) .group-result { white-space: normal; gap: 4px; padding-inline: 5px; }
@@ -259,6 +258,7 @@
     .group-choice > :is(strong, small, span:not(.dice-avatar)) { grid-column: 3; margin-left: 0; }
 }
 
+.group-people { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; }
 .group-teacher, .group-invites li, .group-invites li > span {
     display: flex;
     align-items: center;

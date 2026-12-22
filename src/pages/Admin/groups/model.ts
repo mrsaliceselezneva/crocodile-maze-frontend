@@ -1,8 +1,8 @@
 import type { Avatar } from "../../../api/avatar.ts";
 import { winnerHandles, type MazeFinish } from "../../../api/mazeFinish.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
+import { isPerson, type Person } from "../person.ts";
 
-export type Person = Pick<Student, "id" | "username" | "first_name" | "last_name">;
 export type Invitation = { id: number; student: Person };
 export type GroupRow = {
     id: number;
@@ -11,12 +11,9 @@ export type GroupRow = {
     student_count: number;
     maze_count: number;
     teacher: Person | null;
+    creator?: Person | null;
 };
-export type Student = {
-    id: number;
-    username: string;
-    first_name: string;
-    last_name: string;
+export type Student = Person & {
     avatar?: Avatar | null;
     steps: number;
     coins: number;
@@ -49,15 +46,11 @@ function timestamp(value: string | null) {
     return value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
 }
 
-function person(value: Person) {
-    return value && integer(value.id, 1) && typeof value.username === "string" && value.username.trim()
-        && typeof value.first_name === "string" && typeof value.last_name === "string";
-}
-
 export function readGroupRow(row: GroupRow) {
     if (!row || !integer(row.id, 1) || typeof row.name !== "string" || !row.name.trim()
         || typeof row.allow_squads !== "boolean"
-        || (row.teacher !== null && !person(row.teacher)) || !integer(row.student_count) || !integer(row.maze_count)) throw new Error(text.invalid);
+        || (row.creator != null && !isPerson(row.creator)) || (row.teacher !== null && !isPerson(row.teacher))
+        || !integer(row.student_count) || !integer(row.maze_count)) throw new Error(text.invalid);
     return row;
 }
 
@@ -69,10 +62,10 @@ export function readGroup(group: Group, expectedId?: number) {
         throw new Error(text.invalid);
     }
     if (!Array.isArray(group.invitations) || group.invitations.some(invite =>
-        !invite || !integer(invite.id, 1) || !person(invite.student))) throw new Error(text.invalid);
+        !invite || !integer(invite.id, 1) || !isPerson(invite.student))) throw new Error(text.invalid);
     const students = new Set<number>();
     for (const student of group.students) {
-        if (!person(student) || students.has(student.id) || student.steps > maxSteps
+        if (!isPerson(student) || students.has(student.id) || student.steps > maxSteps
             || resources.some(resource => !integer(student[resource]))) {
             throw new Error(text.invalid);
         }

@@ -27,3 +27,6 @@
     min-width: 0;
     overflow: hidden;
 }
+
+.admin-content .creator-cell { overflow-wrap: anywhere; }
+.admin-content .creator-cell > span { display: none; }

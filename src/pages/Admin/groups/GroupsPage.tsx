@@ -6,10 +6,12 @@ import Icon from "@/components/Controls/Icon";
 import Pagination from "@/components/Controls/Pagination";
 import Search from "@/components/Controls/Search";
 import { useToast } from "@/components/Controls/useToast";
-import { account, common } from "@/i18n";
+import { account, admin, common } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { pageCount, readPageSize } from "@/pagination";
 import { queueInterval } from "../../Game/model";
+import CreatorCell from "../CreatorCell";
+import { creatorName } from "../person";
 import { useSearchDelay } from "../useSearchDelay";
 import GroupDetails from "./GroupDetails";
 import GroupDialogs, { type GroupDialog } from "./GroupDialogs";
@@ -38,14 +40,17 @@ function GroupsTable({ rows, open }: { rows: GroupRow[]; open: (id: number) => v
         <div className="admin-panel">
             <table className="group-list">
                 <thead><tr>
-                    <th>{text.name}</th><th>{text.students}</th><th>{text.mazes}</th>
+                    <th>{text.name}</th><th>{admin.creator}</th><th>{text.students}</th><th>{text.mazes}</th>
                     <th aria-label={text.open} />
                 </tr></thead>
                 <tbody>
                     {rows.map(row => (
                         <tr key={row.id} onClick={() => open(row.id)}>
-                            <th scope="row">{row.name}<small>{row.teacher ? fullName(row.teacher) : text.noTeacher}
-                                {row.allow_squads && <> · {text.squadsAllowed}</>}</small></th>
+                            <th scope="row">{row.name}
+                                <small>{row.teacher ? text.teacher + " · " + fullName(row.teacher) : text.noTeacher}
+                                    {row.allow_squads && <> · {text.squadsAllowed}</>}</small>
+                            </th>
+                            <CreatorCell creator={row.creator} />
                             <td><span title={text.students}><Icon name="users" />{row.student_count}</span></td>
                             <td><span title={text.mazes}><Icon name="finish" />{row.maze_count}</span></td>
                             <td><button className="maze-button maze-button--icon" type="button"
@@ -190,15 +195,20 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
                     {query.isPending && <p className="admin-loading" role="status">{common.loading}</p>}
                     {query.error && <LoadError error={query.error} retry={() => void query.refetch()} />}
                     {query.data && !query.error && <>
-                        {!teacher && <div className="group-teacher">
-                            <span>{text.teacher}</span>
-                            <button className="maze-button" type="button" disabled={busy} aria-haspopup="dialog"
-                                title={query.data.teacher ? text.changeTeacher : text.assignTeacher}
-                                onClick={() => edit({ action: "rename", row: query.data, chooseTeacher: true })}>
-                                <Icon name={query.data.teacher ? "edit" : "addUser"} />
-                                {query.data.teacher ? fullName(query.data.teacher) : text.assignTeacher}
-                            </button>
-                        </div>}
+                        <div className="group-people">
+                            {!teacher && <div className="group-teacher">
+                                <span>{text.teacher}</span>
+                                <button className="maze-button" type="button" disabled={busy} aria-haspopup="dialog"
+                                    title={query.data.teacher ? text.changeTeacher : text.assignTeacher}
+                                    onClick={() => edit({ action: "rename", row: query.data, chooseTeacher: true })}>
+                                    <Icon name={query.data.teacher ? "edit" : "addUser"} />
+                                    {query.data.teacher ? fullName(query.data.teacher) : text.assignTeacher}
+                                </button>
+                            </div>}
+                            <div className="group-teacher">
+                                <span>{admin.creator}</span>{creatorName(query.data.creator)}
+                            </div>
+                        </div>
                         <GroupDetails group={query.data} teacher={teacher} busy={busy} edit={edit}
                             grant={(command, done) => change.mutate(command, { onSuccess: done })} />
                     </>}

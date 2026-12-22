@@ -13,6 +13,7 @@ const actionIcons: Record<RowAction, IconName> = {
     makeStudent: "student",
     returnToGuest: "role",
     password: "password",
+    delete: "trash",
 };
 
 type Props = Pick<UserFilter, "order" | "descending"> & {
@@ -57,11 +58,13 @@ function RowActions({ row, adminId, onOpen }: Pick<Props, "adminId" | "onOpen"> 
                         items[(index + delta + items.length) % items.length]?.focus();
                     }}>
                     {rowActions(row, adminId).map(action => (
-                        <button key={action} type="button" role="menuitem" onClick={() => {
-                            setOpen(false);
-                            trigger.current?.focus();
-                            onOpen({ action, row });
-                        }}>
+                        <button key={action} type="button" role="menuitem"
+                            className={action === "delete" ? "users-delete" : undefined}
+                            onClick={() => {
+                                setOpen(false);
+                                trigger.current?.focus();
+                                onOpen({ action, row });
+                            }}>
                             <Icon name={actionIcons[action]} />
                             {text.action[action]}
                         </button>

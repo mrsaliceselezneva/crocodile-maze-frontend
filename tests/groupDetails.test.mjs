@@ -34,6 +34,64 @@ test("разрешение на отряды есть у учителя и ад�
     }
 });
 
+test("в списках и карточках виден создатель, в группе отдельно указан назначенный учитель", async t => {
+    const { default: GroupsPage } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupsPage.tsx");
+    const { default: MazeList } = await vite.ssrLoadModule("/src/pages/Admin/mazes/MazeList.tsx");
+    const { Parameters } = await vite.ssrLoadModule("/src/pages/Admin/mazes/BoardPanel.tsx");
+    const { ToastContext } = await vite.ssrLoadModule("/src/components/Controls/useToast.ts");
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    const creator = { id: 5, username: "@creator", first_name: "Лев", last_name: "Тестов" };
+    const teacher = { id: 3, username: "guide", first_name: "Анна", last_name: "Миронова" };
+    const group = { id: 1, name: "7А", teacher, creator, allow_squads: true, invitations: [], student_count: 0, maze_count: 0,
+        students: [], assignments: [] };
+    const maze = { id: 4, code: "MZ-0004", creator, width: 7, height: 7, generation: "MANUAL", min_path: null,
+        can_edit: true, status: "DRAFT", objects: [], monsters: [], chests: 0, mimics: [], merchants: 0, camps: 0 };
+    const render = (node, url) => renderToStaticMarkup(h(QueryClientProvider, { client },
+        h(ToastContext.Provider, { value: () => {} }, h(MemoryRouter, { initialEntries: [url] }, node))));
+    const filter = { page: 1, size: defaultPageSize };
+    client.setQueryData(["admin-groups", 3, { ...filter, search: "" }], { count: 1, results: [group] });
+    client.setQueryData(["admin-mazes", 3, { ...filter, status: "" }], { count: 1, results: [maze] });
+    client.setQueryData(["admin-group", 3, 1], group);
+    const list = render(h(GroupsPage, { userId: 3, teacher: true }), "/groups");
+    assert.match(list, /Учитель · Анна Миронова/);
+    assert.ok(list.includes(groups.squadsAllowed));
+    for (const html of [list, render(h(MazeList, { userId: 3 }), "/game")]) {
+        assert.match(html, /Создатель<\/th>/);
+        assert.match(html, /@creator<\/td>/);
+        assert.doesNotMatch(html, /@@creator/);
+    }
+    for (const html of [
+        render(h(GroupsPage, { userId: 3, teacher: true }), "/groups?group=1"),
+        render(h(Parameters, { maze }), "/game"),
+    ]) assert.match(html, /Лев Тестов @creator/);
+    client.setQueryData(["admin-group", 3, 1], { ...group, creator: null });
+    const old = render(h(GroupsPage, { userId: 3, teacher: false }), "/groups?group=1");
+    assert.match(old, /Создатель<\/span>Неизвестен/);
+    assert.match(old, /Анна Миронова/);
+    client.setQueryData(["admin-group", 3, 1], { ...group, teacher: null });
+    const noTeacher = render(h(GroupsPage, { userId: 3, teacher: false }), "/groups?group=1");
+    assert.ok(noTeacher.includes(groups.assignTeacher));
+    assert.ok(noTeacher.includes(groups.squadsAllowed));
+    assert.match(noTeacher, /Лев Тестов @creator/);
+    assert.doesNotMatch(noTeacher, /Анна Миронова/);
+    assert.match(render(h(Parameters, { maze: { ...maze, creator: undefined } }), "/game"), /Неизвестен/);
+});
+
+test("скрытый или удалённый победитель остаётся с датой финиша без ссылки на профиль", async () => {
+    const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
+    const assignment = { id: 7, maze_id: 4, code: "MZ-0004", width: 5, height: 7, progress: [],
+        closed: false, winner: null, closes_at: null, won_at: null };
+    const group = { id: 3, invitations: [], student_count: 0, students: [], maze_count: 2, assignments: [
+        assignment, { ...assignment, id: 8, maze_id: 5, code: "MZ-0005",
+            winners: [], won_at: "2026-12-30T09:34:00Z", closes_at: "2027-01-01T00:00:00+04:00" },
+    ] };
+    const html = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group, busy: false })));
+    assert.match(html, /Игрок недоступен<small><time [^>]+>30\.12\.2026, 13:34<\/time>/);
+    assert.match(html, /<td>—<\/td>/);
+    assert.doesNotMatch(html, /codeforces\.com/);
+});
+
 test("новые назначения идут первыми до пагинации, а номера и текущая карта ученика сохраняют порядок прохождения", async () => {
     const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
     const maze_count = defaultPageSize + 2;
@@ -87,6 +145,14 @@ test("для учителя и администратора одна общая 
         assert.equal(table.match(/31\.12\.2026, 23:58/g)?.length, 1);
         assert.match(table, /4 из 4/);
         assert.equal(html.match(/<strong>1 из 1<\/strong>/g)?.length, 4);
+        const remaining = { ...group, students: students.slice(1), student_count: 3,
+            assignments: [{ ...map, winners: map.winners.slice(1), progress: map.progress.slice(1) }] };
+        const after = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group: remaining, teacher, busy: false })));
+        const winners = after.match(/<table class="group-maps">.*?<\/table>/)[0];
+        assert.deepEqual([...winners.matchAll(/profile\/(\w+)"/g)].map(match => match[1]), ["owl", "lynx"]);
+        assert.match(winners, /31\.12\.2026, 23:58/);
+        assert.match(winners, /02\.01\.2027, 00:00/);
+        assert.match(winners, /3 из 3/);
     }
 });
 

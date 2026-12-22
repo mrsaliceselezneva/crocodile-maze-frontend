@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
-import { account, common, mazes as text, monsters as monsterText } from "@/i18n";
+import { account, admin, common, mazes as text, monsters as monsterText } from "@/i18n";
+import { creatorName } from "../person";
 import MazeMonsterCard from "./MazeMonsterCard";
 import NoMimics from "./NoMimics";
 import {
@@ -161,6 +162,7 @@ export function Parameters({ maze }: { maze: SavedMaze }) {
         <>
             <h2>{text.parameters}</h2>
             <dl className="board-legend">
+                <div className="board-creator"><dt>{admin.creator}</dt><dd>{creatorName(maze.creator)}</dd></div>
                 <div className="board-full-size"><dt>{text.fieldSize}</dt><dd>{maze.width} × {maze.height}</dd></div>
                 <div><dt>{text.generation}</dt><dd>{text.modes[maze.generation]}</dd></div>
                 {maze.min_path !== null && <div><dt>{text.minPath}</dt><dd>{maze.min_path}</dd></div>}
