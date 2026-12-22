@@ -79,6 +79,11 @@ test("шапка, компактный баланс с улучшениями и
     const advanced = growth({ max_health: 21, intellect: 10, strength: 5, points: 6,
         costs: { max_health: 9, strength: 6, dexterity: 5, intellect: 7 } });
     assert.equal(advanced.match(/ disabled/g).length, 2);
+    const perks = growth({ strength: 9, dexterity: 20, intellect: 19 });
+    assert.match(perks, /Ячейки рюкзака <b>\+0<\/b>/);
+    assert.match(perks, /Шаги в день <b>\+2<\/b>/);
+    assert.match(perks, /Клетки в памяти <b>\+1<\/b>/);
+    assert.match(perks, /Каждые 10 единиц дают/);
     assert.match(advanced, /Улучшить 10 → 11 · 7 баллов/);
     assert.match(advanced, /Улучшить 5 → 6 · 6 баллов/);
     assert.match(advanced, /Улучшить 21 → 22 · 9 баллов/);

@@ -10,8 +10,7 @@ import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import { common } from "@/i18n";
 import text from "@/i18n/ru/loot.json";
 import MoveDialog from "../Inventory/MoveDialog";
-import { blockers, book, cells, equipment, fits, hands, itemStat, pockets, slotLabel,
-    type Entry, type Slot } from "../Inventory/slots";
+import { bagCandidates, blockers, fits, fixedSlots, itemStat, slotLabel, type Entry } from "../Inventory/slots";
 import { useInventory, useInventoryPicture } from "../Inventory/useInventory";
 import "../Inventory/InventoryPage.css";
 import { gameApi } from "./api";
@@ -20,16 +19,16 @@ import type { Controls } from "./useRun";
 import "./Loot.css";
 
 type Props = Controls & { loot: Reward; reward?: string; userId: number; assignment: number; error: Error | null };
-const priority: Slot[] = [...cells, ...pockets, ...hands, ...equipment, ...book];
 
 // Показываем только обмены, которые действительно освобождают место.
 // Для большой вещи нужна целая пара, а не две произвольные ячейки.
-function placements(item: GameItem, entries: Entry[], marked: Entry[]) {
-    const options = priority.filter(slot => fits(item, slot)).map(slot => ({
+function placements(item: GameItem, entries: Entry[], marked: Entry[], capacity: number) {
+    const priority = [...bagCandidates(entries, capacity), ...fixedSlots];
+    const options = priority.filter(slot => fits(item, slot, capacity)).map(slot => ({
         slot, blockers: blockers(entries, item, slot),
     }));
     const free = options.find(option => !option.blockers.length);
-    return free ? [free] : options.filter(option => marked.every(entry => option.blockers.includes(entry)));
+    return { priority, options: free ? [free] : options.filter(option => marked.every(entry => option.blockers.includes(entry))) };
 }
 
 function location(entry: Entry) {
@@ -69,17 +68,17 @@ function Row({ userId, entry, busy, chosen, inspect, toggle }: RowProps) {
 export default function Loot({ loot, reward, userId, assignment, act, busy, error }: Props) {
     const client = useQueryClient();
     const inventory = useInventory(userId);
-    const { entries, query, selected } = inventory;
+    const { entries, capacity, query, selected } = inventory;
     const image = useItemPicture(["loot-image", userId, assignment, loot.id], loot.has_image,
         signal => gameApi(client, userId).offerImage(assignment, loot.id, signal));
     const item = displayItem({ ...loot, image: image.url });
     const spell = item.category === "SPELL";
     const related = entries.filter(entry => (entry.item.category === "SPELL") === spell);
     const [confirm, setConfirm] = useState<"exchange" | "leave">();
-    const [selection, select] = useState<{ entries: Entry[]; marked: Entry[] }>();
+    const [selection, select] = useState<{ entries: Entry[]; marked: Entry[]; capacity: number }>();
     // После перестановки или смены инвентаря в другой вкладке выбор делается заново.
-    const marked = selection?.entries === entries ? selection.marked : [];
-    const options = placements(item, entries, marked);
+    const marked = selection?.entries === entries && selection.capacity === capacity ? selection.marked : [];
+    const { priority, options } = placements(item, entries, marked, capacity);
     const target = options.find(option => option.blockers.length === marked.length);
     const ready = !!target && !marked.length;
     const saving = busy || inventory.busy;
@@ -94,7 +93,7 @@ export default function Loot({ loot, reward, userId, assignment, act, busy, erro
 
     function toggle(entry: Entry) {
         const next = marked.includes(entry) ? marked.filter(other => other !== entry) : [...marked, entry];
-        select({ entries, marked: next });
+        select({ entries, marked: next, capacity });
         setConfirm(undefined);
     }
 
@@ -145,7 +144,7 @@ export default function Loot({ loot, reward, userId, assignment, act, busy, erro
                 </>}
             </section>
         </Dialog>
-        {selected && <MoveDialog userId={userId} entry={selected} entries={entries} busy={saving}
+        {selected && <MoveDialog userId={userId} entry={selected} entries={entries} capacity={capacity} busy={saving}
             error={inventory.error} inBattle={inventory.inBattle} close={() => inventory.inspect()} move={inventory.move} />}
         {(leaving || exchanging) && <Confirm className="loot-confirm" disabled={leaving ? saving : locked}
             title={(leaving ? text.leaveTitle : text.exchangeTitle).replace("{name}", () => loot.name)}

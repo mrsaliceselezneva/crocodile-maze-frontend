@@ -253,8 +253,6 @@ html:has(.account__shade) {
         gap: 8px;
     }
 
-    /* Стрелка раскрытия остаётся у левого края, в стороне от заголовка. */
-    .account__header:has(.student-wallet) .account__nav { order: -1; }
     .account__header:has(.student-wallet) .account-logo { width: clamp(60px, 17vw, 78px); }
 
     .account--overlay .account__header:has(.student-wallet) h1 {

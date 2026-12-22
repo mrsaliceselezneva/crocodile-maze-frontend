@@ -114,7 +114,6 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     return (
         <div className={overlay ? "account account--overlay" : "account"}>
             <header className="account__header">
-                <AccountLogo student={user.role === "STUDENT"} onOpen={closeOverlay} />
                 {links.length > 0 && (
                     <SectionDeck
                         links={links}
@@ -127,6 +126,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         pendingSection={user.role === "STUDENT" ? "maze" : "users"}
                     />
                 )}
+                <AccountLogo student={user.role === "STUDENT"} onOpen={closeOverlay} />
                 {manageMazes ? <div ref={setMazeHeader} className="maze-heading" /> : <h1>{page.title}</h1>}
                 <AccountMenu
                     assignmentId={Number.isSafeInteger(run) && run > 0 ? run : undefined}

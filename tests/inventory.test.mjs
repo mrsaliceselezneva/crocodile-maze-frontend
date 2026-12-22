@@ -5,7 +5,8 @@ import { sessionQuery } from "../src/auth/session.ts";
 import { inventoryRequest } from "../src/api/inventory.ts";
 import { inventory } from "../src/i18n/index.ts";
 import {
-    book, exchangedItems, firstFreeCell, fits, itemStat, occupiedSlots, occupants, secondHalf, slotLabel, slots,
+    bagCandidates, book, canMove, exchangedItems, firstFreeCell, fits, fixedSlots, itemStat, occupiedSlots, occupants,
+    secondHalf, slotLabel,
 } from "../src/pages/Inventory/slots.ts";
 
 const sword = {
@@ -35,7 +36,7 @@ test("книга хранит только свитки, большой зани
         allowed_stats: ["intellect"], action_type: "QUICK" };
     const large = { ...spell, size: "LARGE" };
     assert.deepEqual(book, ["spell_1", "spell_2", "spell_3", "spell_4"]);
-    for (const slot of slots) {
+    for (const slot of [...fixedSlots, "bag_1", "bag_2", "bag_3", "bag_4"]) {
         assert.equal(fits(spell, slot), book.includes(slot));
         assert.equal(fits(large, slot), book.slice(0, -1).includes(slot));
     }
@@ -85,8 +86,56 @@ test("три ячейки рюкзака вмещают большую и мал
     assert.deepEqual(exchangedItems(small, large, "bag_1"), small.slice(0, 2));
     assert.deepEqual(exchangedItems(small, large, "bag_2"), small.slice(1));
     assert.equal(slotLabel(secondHalf("bag_1")), "Ячейка 2");
-    assert.equal(slotLabel("bag_1", true), inventory.firstPair);
-    assert.equal(slotLabel("bag_2", true), inventory.lastPair);
+    assert.equal(slotLabel("bag_1", true), "Ячейки 1–2");
+    assert.equal(slotLabel("bag_2", true), "Ячейки 2–3");
+});
+
+test("добавленные силой ячейки используются до карманов, большие предметы занимают любую свободную пару", async t => {
+    const tent = { ...staff, category: "TENT", damage: null };
+    const packed = [entry(1, "bag_1", staff), entry(2, "bag_3", potion)];
+    assert.equal(firstFreeCell(packed, potion, 4), "bag_4");
+    assert.equal(firstFreeCell(packed, tent, 4), undefined);
+    assert.equal(firstFreeCell(packed, tent, 5), "bag_4");
+    assert.equal(fits(tent, "bag_4", 5), true);
+    assert.equal(fits(tent, "bag_5", 5), false);
+    assert.equal(fits(tent, "bag_6", 5), false);
+    assert.deepEqual(occupiedSlots(entry(3, "bag_10", tent)), ["bag_10", "bag_11"]);
+    assert.equal(slotLabel("bag_10", true), "Ячейки 10–11");
+    const after = { bag_slots: 5, items: [...packed, { ...entry(3, "bag_4", staff), destinations: ["bag_3"] }] };
+    const { client, calls } = api(t, Response.json(after));
+    assert.deepEqual(await inventoryRequest(client, 8, { id: 3, slot: "bag_4" }), after);
+    assert.deepEqual(JSON.parse(calls[0].body), { id: 3, slot: "bag_4" });
+    client.clear();
+});
+
+test("проверка размера рюкзака, допустимых перемещений и пересечений за третьей ячейкой", async t => {
+    const invalid = [
+        ...[2, 4.5, "5", null, 2 ** 31].map(bag_slots => ({ bag_slots, items: [] })),
+        ...["bag_0", "bag_04", "bag_4.5", "bag_6", null].map(slot => ({ bag_slots: 5, items: [entry(1, slot)] })),
+        { bag_slots: 5, items: [entry(1, "bag_4", staff), entry(2, "bag_5")] },
+        { bag_slots: 5, items: [entry(1, "bag_5", staff)] },
+        { bag_slots: 5, items: [{ ...entry(1, "bag_4"), destinations: ["bag_6"] }] },
+        { bag_slots: 5, items: [{ ...entry(1, "bag_4", staff), destinations: ["bag_5"] }] },
+        ...[null, [1, 2], [[-1, 3]], [[5, 4]], [[1, 7]], [[3, 5]], [[2.5, 4]]].map(bag_ranges =>
+            ({ bag_slots: 5, items: [{ ...entry(1, "bag_1", staff), bag_ranges }] })),
+    ];
+    const { client } = api(t, ...invalid.map(data => Response.json(data)));
+    for (const _ of invalid) await assert.rejects(inventoryRequest(client, 8), { message: inventory.invalid });
+    client.clear();
+});
+
+test("в большом рюкзаке диапазон задаёт допустимые начала пар, без обхода пустых ячеек", async t => {
+    const capacity = 214748367;
+    const item = { ...entry(1, "bag_1", staff), destinations: ["bag_3"], bag_ranges: [[101, 108], [112, capacity - 1]] };
+    const items = [item, entry(2, "bag_110", staff)];
+    const data = { bag_slots: capacity, items };
+    const { client } = api(t, Response.json(data));
+    assert.deepEqual(await inventoryRequest(client, 8), data);
+    for (const slot of ["bag_3", "bag_101", "bag_108", "bag_112", "bag_214748366"]) assert.ok(canMove(item, slot));
+    for (const slot of ["bag_100", "bag_109", "bag_111", "bag_214748367", "spell_1"]) assert.ok(!canMove(item, slot));
+    assert.deepEqual(bagCandidates(items, capacity), ["bag_1", "bag_2", "bag_3", "bag_109", "bag_110", "bag_111", "bag_112"]);
+    assert.equal(firstFreeCell(items, staff, capacity), "bag_3");
+    client.clear();
 });
 
 test("большому зелью нужны две свободные ячейки рюкзака, маленькое помещается и в карман", () => {

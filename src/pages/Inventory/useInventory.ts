@@ -4,7 +4,7 @@ import { inventoryImage, inventoryRequest, type InventoryCommand } from "@/api/i
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import { inventory as text } from "@/i18n";
 import { refreshStudentStats } from "../Game/api";
-import { slotLabel, type Entry, type Slot } from "./slots";
+import { baseBagSlots, canMove, slotLabel, type Entry, type Slot } from "./slots";
 
 export function useInventoryPicture(userId: number, entry: Entry) {
     const client = useQueryClient();
@@ -27,6 +27,7 @@ export function useInventory(userId: number) {
         networkMode: "always",
     });
     const entries = query.data?.items ?? [];
+    const capacity = query.data?.bag_slots ?? baseBagSlots;
     const inBattle = query.data?.in_battle === true;
     const selected = entries.find(entry => entry.id === selectedId);
     const mutation = useMutation({
@@ -72,12 +73,13 @@ export function useInventory(userId: number) {
     }
 
     function move(entry: Entry, slot: Slot) {
-        if (entry.destinations.includes(slot)) submit({ id: entry.id, slot });
+        if (canMove(entry, slot)) submit({ id: entry.id, slot });
     }
 
     function discard(entry: Entry) {
         if (entry === selected) submit({ id: entry.id, discard: true });
     }
 
-    return { entries, inBattle, selected, inspect, move, discard, query, announcement, busy: mutation.isPending, error: mutation.error };
+    return { entries, capacity, inBattle, selected, inspect, move, discard, query, announcement,
+        busy: mutation.isPending, error: mutation.error };
 }

@@ -10,7 +10,8 @@ import { candidates, changeGroup, grantHistory, groupRequest } from "../src/page
 const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3, coins: 7, points: 2 };
 const map = { id: 7, maze_id: 23, code: "MZ-0023", width: 5, height: 7, path_length: 14,
     winner: null, won_at: null, closes_at: null, closed: false, progress: [] };
-const group = { teacher: null, invitations: [], id: 12, name: "7А", student_count: 1, maze_count: 1, students: [student], assignments: [map] };
+const group = { teacher: null, invitations: [], id: 12, name: "7А", allow_squads: false,
+    student_count: 1, maze_count: 1, students: [student], assignments: [map] };
 
 function api(t, ...responses) {
     const client = new QueryClient();
@@ -30,6 +31,27 @@ test("создание и переименование группы сохран
     assert.deepEqual(groupRequest({ action: "rename", groupId: 12, name: " 8Б" }),
         { path: "groups/12", method: "PATCH", body: { name: "8Б" } });
     for (const name of ["    ", "a".repeat(151)]) assert.throws(() => groupRequest({ action: "create", name }));
+});
+
+test("учитель меняет только разрешение на отряды, не перезаписывая название группы и учителя", async t => {
+    const enabled = { ...group, allow_squads: true };
+    const { client, calls } = api(t, enabled, group);
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role: "TEACHER" }, access: "token" });
+    const created = await changeGroup(client, 1, { action: "create", name: "7А", allowSquads: true });
+    assert.equal(created.allow_squads, true);
+    assert.deepEqual(JSON.parse(calls[0].body), { name: "7А", allow_squads: true });
+    const disabled = await changeGroup(client, 1, { action: "rename", groupId: group.id, allowSquads: false });
+    assert.equal(disabled.allow_squads, false);
+    assert.equal(calls[1].method, "PATCH");
+    assert.equal(calls[1].url, "/api/admin/groups/12/");
+    assert.deepEqual(JSON.parse(calls[1].body), { allow_squads: false });
+    assert.deepEqual(groupRequest({ action: "rename", groupId: 12, teacherId: 22, allowSquads: true }).body,
+        { teacher_id: 22, allow_squads: true });
+    assert.throws(() => groupRequest({ action: "rename", groupId: 12 }));
+    for (const value of ["false", 1, null]) {
+        assert.throws(() => readGroup({ ...group, allow_squads: value }));
+        assert.throws(() => groupRequest({ action: "rename", groupId: 12, allowSquads: value }));
+    }
 });
 
 test("очередь сохраняет порядок выбора с разных страниц, повторный выбор переносит карту в конец", () => {
@@ -137,10 +159,10 @@ test("учителя и ученики не запрашивают выдачу 
     assert.deepEqual(calls, []);
 });
 
-test("даже победитель ждёт полуночи на той же карте, что и остальные ученики", () => {
+test("даже победитель ждёт закрытия общей карты до конца следующего дня", () => {
     const progress = { student_id: 8, moves: 19, finished_at: "2026-12-20T14:00:00Z" };
     const course = courseFor([
-        { ...map, progress: [progress], winner: "owl", won_at: progress.finished_at, closes_at: "2026-12-20T21:00:00Z" },
+        { ...map, progress: [progress], winner: "owl", won_at: progress.finished_at, closes_at: "2026-12-21T20:00:00Z" },
         { ...map, id: 8, maze_id: 4, code: "MZ-0004", progress: [{ student_id: 8, moves: 2, finished_at: null }] },
     ]);
     assert.deepEqual(course.map(row => [row.number, row.maze_id, row.finished]), [[1, 23, 1], [2, 4, 0]]);
@@ -155,8 +177,8 @@ test("даже победитель ждёт полуночи на той же �
 
 test("после закрытия открывается следующая карта без зачёта чужого финиша", () => {
     const closed = {
-        ...map, closed: true, winner: "leader", won_at: "2026-12-31T23:55:00+03:00",
-        closes_at: "2027-01-01T00:00:00+03:00", progress: [{ student_id: 8, moves: 6, finished_at: null }],
+        ...map, closed: true, winner: "leader", won_at: "2026-12-31T23:55:00+04:00",
+        closes_at: "2027-01-02T00:00:00+04:00", progress: [{ student_id: 8, moves: 6, finished_at: null }],
     };
     readGroup({ ...group, assignments: [closed] });
     const course = courseFor([
@@ -175,6 +197,8 @@ test("после закрытия открывается следующая ка
 
 test("контроль ответа охватывает чужую группу, дубли назначений, недопустимый баланс и прогресс", () => {
     assert.equal(readGroup(group, group.id), group);
+    assert.deepEqual(courseFor([{ ...map, winner: "owl" }])[0].winners, ["owl"]);
+    assert.deepEqual(readGroup({ ...group, assignments: [{ ...map, winners: [] }] }).assignments[0].winners, []);
     assert.throws(() => readGroup(group, group.id + 1));
     for (const fields of [
         { student_count: 2 }, { maze_count: 2, assignments: [map, map] },
@@ -183,6 +207,11 @@ test("контроль ответа охватывает чужую группу
         { students: [{ ...student, points: Number.MAX_SAFE_INTEGER + 1 }] }, { students: [{ ...student, coins: null }] },
         { assignments: [{ ...map, progress: [{ student_id: 9, moves: 1, finished_at: null }] }] },
         { assignments: [{ ...map, won_at: "bad" }] },
+        { assignments: [{ ...map, winners: null }] },
+        { assignments: [{ ...map, winners: "owl" }] },
+        { assignments: [{ ...map, winners: ["owl", 7] }] },
+        { assignments: [{ ...map, winners: ["owl", " "] }] },
+        { assignments: [{ ...map, winners: ["owl", "owl"] }] },
         { assignments: [{ ...map, closes_at: "bad" }] },
         { assignments: [{ ...map, closed: true }] },
         { assignments: [{ ...map, closed: "false" }] },

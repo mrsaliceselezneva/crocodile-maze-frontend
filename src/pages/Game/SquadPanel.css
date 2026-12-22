@@ -1,0 +1,130 @@
+.squad-panel, .squad-prompt, .squad-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+.squad-roster, .squad-prompt {
+    background: linear-gradient(115deg, #29332b, #1d2723);
+    border: 1px solid #57664c;
+    border-radius: 14px;
+}
+.squad-roster summary, .squad-roster strong, .squad-summary, .squad-member,
+.squad-body li, .squad-heading, .squad-heading strong, .squad-actions, .squad-order, .squad-order li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.squad-roster summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding: 8px 12px;
+    list-style: none;
+    border-radius: inherit;
+    font-weight: 600;
+}
+.squad-roster summary::-webkit-details-marker { display: none; }
+.squad-roster summary > strong, .squad-heading strong, .squad-prompt > strong {
+    color: var(--color-accent-text);
+}
+.squad-roster summary > strong, .squad-roster summary > svg { flex: none; }
+.squad-roster summary svg, .squad-heading svg { font-size: 18px; flex: none; }
+.squad-roster summary:is(:hover, :focus-visible) { background: #d3ef9b0a; }
+.squad-roster[open] summary > svg { transform: rotate(180deg); }
+.squad-limit { display: block; font-size: 13px; white-space: nowrap; }
+.squad-stopped { font-size: 14px; text-align: center; }
+.squad-summary { margin-left: auto; font-size: 13px; color: #d5dfcf; }
+.squad-cell, .squad-cell > div, .squad-person .maze-dialog__body {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.squad-cell {
+    min-width: 0;
+    width: 100%;
+    justify-content: center;
+    color: #d5dfcf;
+    font-size: 13px;
+}
+.squad-cell > span { flex: none; }
+.squad-cell > div {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    max-height: 100px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+.squad-avatar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 15px;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+}
+.squad-avatar:is(:hover, :focus-visible) { outline: 2px solid var(--color-accent-text); }
+.squad-avatar .dice-avatar { width: 42px; height: 40px; border-radius: 14px; }
+.squad-person { --dialog-width: 352px; }
+.squad-person .maze-dialog__body p { margin: 0; }
+.squad-person .maze-dialog__footer .maze-button { width: 100%; }
+.squad-member { gap: 3px; max-width: 126px; font-variant-numeric: tabular-nums; }
+.squad-member b { display: flex; gap: 3px; align-items: center; white-space: nowrap; flex: none; }
+.squad-member span, .squad-order li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.squad-member svg { font-size: 15px; color: #b6d790; }
+.squad-member[data-empty="true"] svg, .squad-stopped { color: #ffc795; }
+.squad-body { padding: 0 12px 12px; }
+.squad-body p, .squad-prompt p, .squad-heading > span { color: #c8d3c4; font-size: 13px; }
+.squad-body ul { list-style: none; margin: 0; padding: 0; }
+.squad-body li {
+    justify-content: space-between;
+    padding-block: 6px;
+    border-top: 1px solid var(--edge);
+}
+.squad-body li > :last-child { flex: none; }
+.squad-leave { color: #ffb59d; }
+.squad-prompt { padding: 12px; border-color: #9eab70; }
+.squad-heading { justify-content: space-between; flex-wrap: wrap; margin-bottom: 4px; }
+.squad-heading strong { font-size: 17px; }
+.squad-heading [data-direction="LEFT"] svg { transform: rotate(180deg); }
+.squad-heading [data-direction="UP"] svg { transform: rotate(-90deg); }
+.squad-heading [data-direction="DOWN"] svg { transform: rotate(90deg); }
+.squad-actions { flex-wrap: wrap; }
+.squad-actions .maze-button { flex: 1 1 auto; white-space: normal; padding-inline: 8px; }
+.passage .passage__arrow:disabled[data-proposed="true"] { opacity: 1; filter: brightness(1.7); }
+.squad-order {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+}
+.squad-order li {
+    gap: 4px;
+    background: #212a24;
+    border: 1px solid var(--edge);
+    color: var(--faint);
+    border-radius: 10px;
+    padding: 4px 10px;
+}
+.squad-order [aria-current] { color: #ffe09c; border-color: #aa8f5e; background: #3a3225; }
+.squad-order svg { font-size: 16px; flex: none; }
+.battle-links .squad-wait { font-size: 13px; color: var(--faint); text-align: center; }
+@media (max-width: 480px) {
+    .squad-cell { gap: 4px; }
+    .squad-cell > span { max-width: 80px; }
+    .squad-roster summary, .squad-order li { padding-inline: 7px; }
+    .squad-summary, .squad-roster summary, .squad-roster summary strong, .squad-order { gap: 5px; }
+    .squad-summary, .squad-order { font-size: 12px; }
+    .squad-summary[data-together="true"] { flex: 1; justify-content: flex-end; gap: 10px; }
+    .squad-member { flex-direction: column; gap: 1px; min-width: 36px; }
+    .squad-member span { width: 100%; text-align: center; }
+    .squad-roster summary > strong { font-size: 13px; }
+    .squad-prompt { padding: 10px; }
+    .squad-actions .maze-button { flex: 1 1 108px; gap: 4px; }
+}

@@ -44,7 +44,8 @@ function GroupsTable({ rows, open }: { rows: GroupRow[]; open: (id: number) => v
                 <tbody>
                     {rows.map(row => (
                         <tr key={row.id} onClick={() => open(row.id)}>
-                            <th scope="row">{row.name}<small>{row.teacher ? fullName(row.teacher) : text.noTeacher}</small></th>
+                            <th scope="row">{row.name}<small>{row.teacher ? fullName(row.teacher) : text.noTeacher}
+                                {row.allow_squads && <> · {text.squadsAllowed}</>}</small></th>
                             <td><span title={text.students}><Icon name="users" />{row.student_count}</span></td>
                             <td><span title={text.mazes}><Icon name="finish" />{row.maze_count}</span></td>
                             <td><button className="maze-button maze-button--icon" type="button"
@@ -170,7 +171,11 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
                             <Icon name="back" />{text.back}
                         </button>
                         {query.data && <>
-                            <h2>{query.data.name}</h2>
+                            <h2>{query.data.name}
+                                <small data-squads={query.data.allow_squads}>
+                                    {query.data.allow_squads ? text.squadsAllowed : text.squadsDisabled}
+                                </small>
+                            </h2>
                             <button type="button" className="maze-button maze-button--icon maze-button--quiet"
                                 disabled={busy} title={text.rename} aria-label={text.rename}
                                 onClick={() => edit({ action: "rename", row: query.data })}><Icon name="edit" /></button>

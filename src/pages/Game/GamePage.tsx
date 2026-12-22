@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
+import { winnerHandles } from "@/api/mazeFinish";
 import Dialog from "@/components/Controls/Dialog";
+import GameTime from "@/components/Controls/GameTime";
 import Icon from "@/components/Controls/Icon";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import entrance from "@/assets/maze/entrance.png";
@@ -17,14 +19,18 @@ import useRun from "./useRun";
 import Passage, { MovementLock } from "./Passage";
 import Loot from "./Loot";
 import Camp from "./Camp";
+import SquadPanel, { Cellmates, SquadOrder } from "./SquadPanel";
 import "./GamePage.css";
 
 type Open = (id?: number) => void;
 
 function Result({ maze }: { maze: Assignment }) {
-    if (!maze.winner) return null;
-    return <p className="game-note">{text.winner} · {maze.winner}
-        {!maze.closed && <> · {text.deadline}</>}</p>;
+    const names = winnerHandles(maze);
+    if (!names.length) return null;
+    return <p className="game-note game-finish">
+        <strong><Icon name="crown" /> {names.length === 1 ? text.winner : text.winners}</strong> · {names.join(", ")}
+        {!maze.closed && maze.closes_at && <><br />{text.deadline} <GameTime at={maze.closes_at} /></>}
+    </p>;
 }
 
 function Groups({ queue, open }: { queue: Queue; open: Open }) {
@@ -101,7 +107,12 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     }
     const next = nextMaze(run, queue.results);
     const fighting = !!run.encounter && !ended;
-    const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} {...controls} />;
+    const squad = !ended && !run.camping && !run.movement_locked_until ? run.squad : null;
+    const cellmates = !ended && run.started && !!run.squad?.cellmates?.length
+        && <Cellmates key={run.position} run={run} userId={userId} manage={play} busy={busy} />;
+    const party = squad?.members.length ? squad : null;
+    const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} squad={party}
+        skip={() => play({ squad: "SKIP" })} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
 
     return <div className="game-play" data-battle={fighting}>
@@ -115,15 +126,21 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
             {error && <p className="game-panel" role="alert">{error.message}</p>}
             {fighting && run.encounter && run.battle ? <>
                 <Enemy enemy={run.encounter} battle={run.battle} userId={userId} assignment={id} position={run.position} />
+                {party && <SquadOrder squad={party} userId={userId} />}
                 {player}
                 {event === "FLEE" && <p role="status" className="game-note">{text.failedFlee}</p>}
+                {cellmates}
             </> : <>
-                {!ended && run.can_open && <button className="maze-button maze-button--accent game-interact"
+                {squad && <SquadPanel squad={squad} userId={userId} facing={run.facing}
+                    merchant={run.cell === "MERCHANT"} manage={play} busy={busy} />}
+                {cellmates}
+                {!ended && run.can_open && !squad?.proposal && <button className="maze-button maze-button--accent game-interact"
                     type="button" disabled={busy} onClick={() => play({ action: "OPEN" })}>
                     <Icon name="treasure" /> {text.open}
                 </button>}
-                {!ended && run.shop && run.cell === "MERCHANT" && <Merchant shop={run.shop} userId={userId} assignment={id}
-                    coins={run.hero.coins} log={run.log} error={error} {...controls} />}
+                {!ended && run.shop && run.cell === "MERCHANT" && !squad?.proposal?.confirmed.includes(userId) &&
+                    <Merchant shop={run.shop} userId={userId} assignment={id} votePending={!!squad?.proposal}
+                        coins={run.hero.coins} log={run.log} error={error} {...controls} />}
                 <Passage run={run} busy={busy} onMove={direction => play({ direction })} />
                 {!ended && run.camping && <div className="game-panel game-rest" role="status">
                     <strong>{run.rest_at ? text.resting : text.rested}</strong>
@@ -133,7 +150,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {!run.camping && journal}
             </>}
         </div>
-        {(ended || run.winner) && <aside>
+        {(ended || winnerHandles(run).length > 0) && <aside>
             {ended && <section className="game-panel game-result" role="status">
                 <h2><Icon name="finish" /> {run.finished_at ? text.completed : text.late}</h2>
                 <Result maze={run} />

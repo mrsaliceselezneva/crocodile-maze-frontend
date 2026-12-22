@@ -91,7 +91,7 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                         <table className="group-maps">
                             <thead><tr>
                                 <th>{text.number}</th><th>{mazes.code}</th><th>{mazes.size}</th>
-                                <th>{text.finishCount}</th><th>{text.winner}</th><th aria-label={text.removeMaze} />
+                                <th>{text.finishCount}</th><th>{text.winners}</th><th aria-label={text.removeMaze} />
                             </tr></thead>
                             <tbody>
                                 {maps.rows.map(map => (
@@ -115,8 +115,11 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                                                 <Icon name="finish" />{map.finished} {text.of} {group.student_count}
                                             </button>
                                         </td>
-                                        <td>{map.winner ? <>
-                                            <CodeforcesHandle username={map.winner} />
+                                        <td>{map.winners.length ? <>
+                                            <div className="group-winners">
+                                                <Icon name="crown" />
+                                                {map.winners.map(name => <CodeforcesHandle key={name} username={name} />)}
+                                            </div>
                                             {map.won_at && <small><GameTime at={map.won_at} /></small>}
                                         </> : "—"}</td>
                                         <td>

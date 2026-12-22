@@ -9,8 +9,9 @@ import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import MonsterArt from "@/components/MonsterCard/MonsterArt";
 import { items, monsters } from "@/i18n";
 import text from "@/i18n/ru/game.json";
+import squadText from "@/i18n/ru/squads.json";
 import { gameApi } from "./api";
-import { effectText, groupPotions, potionBlocked, potionEffect, type Battle, type Encounter, type Hero } from "./model";
+import { effectText, groupPotions, potionBlocked, potionEffect, type Battle, type Encounter, type Hero, type Squad } from "./model";
 import type { Controls } from "./useRun";
 import "./Adventure.css";
 
@@ -89,11 +90,11 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
     </div>;
 }
 
-export function Player({ hero, battle, userId, ...controls }: Controls & {
-    hero: Hero; battle: Battle | null; userId: number;
+export function Player({ hero, battle, userId, squad, skip, ...controls }: Controls & {
+    hero: Hero; battle: Battle | null; userId: number; squad: Squad | null; skip: () => void;
 }) {
     if (!battle) {
-        const tent = hero.tent_id;
+        const tent = squad ? null : hero.tent_id;
         const potions = groupPotions(hero.potions).filter(p => !potionBlocked(hero, p));
         if (!tent && !potions.length) return null;
         return <div className="game-player game-potions">
@@ -119,13 +120,17 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
             </button>)}
         </div>;
     }
+    const waiting = !!squad && squad.turn_id !== userId;
+    const actor = squad?.members.find(member => member.id === squad.turn_id);
     return <section className="battle-player">
         <div className="battle-turn" role="status">
             <div className="battle-round">
-                <span>{text.round} {battle.round} · {text.you}</span>
-                <strong aria-label={text.points + " " + battle.remaining + " / 2"}>
+                <span>{text.round} {battle.round} · {waiting
+                    ? actor ? squadText.turn + " @" + actor.username : squadText.waiting
+                    : text.you}</span>
+                {!waiting && <strong aria-label={text.points + " " + battle.remaining + " / 2"}>
                     <Speed speed={battle.remaining} /> {battle.remaining} / 2
-                </strong>
+                </strong>}
             </div>
             <span className="battle-arrow" aria-hidden="true" />
             <div className="battle-hero">
@@ -133,12 +138,16 @@ export function Player({ hero, battle, userId, ...controls }: Controls & {
                 <StatusEffects effects={battle.hero_effects} />
             </div>
         </div>
-        <BattleCards userId={userId} hero={hero} battle={battle} {...controls} />
+        <BattleCards userId={userId} hero={hero} battle={battle} act={controls.act} busy={controls.busy || waiting} />
         <div className="battle-links">
-            <button className="maze-button maze-button--quiet" type="button"
-                onClick={event => { if (event.detail <= 1) controls.act({ action: "END_TURN" }); }} disabled={controls.busy}>
-                {battle.remaining === 2 ? text.skipTurn : text.endTurn}
-            </button>
+            {waiting ? squad.can_skip
+                ? <button className="maze-button" type="button" disabled={controls.busy}
+                    onClick={event => { if (event.detail <= 1) skip(); }}>{squadText.skip}</button>
+                : <p className="squad-wait">{squadText.skipHint}</p>
+                : <button className="maze-button maze-button--quiet" type="button" disabled={controls.busy}
+                    onClick={event => { if (event.detail <= 1) controls.act({ action: "END_TURN" }); }}>
+                    {battle.remaining === 2 ? text.skipTurn : text.endTurn}
+                </button>}
         </div>
     </section>;
 }

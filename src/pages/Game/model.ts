@@ -1,4 +1,6 @@
 import type { mazes } from "../../i18n/index.ts";
+import type { Avatar } from "../../api/avatar.ts";
+import type { MazeFinish } from "../../api/mazeFinish.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
 import type { GameMonster } from "../../components/MonsterCard/monster.ts";
 import { spellOnly, type GameItem, type MagicEffect } from "../../components/ItemCard/item.ts";
@@ -13,10 +15,15 @@ export function mapDirection(relative: Direction, facing: Direction = "UP"): Dir
     return directions[(directions.indexOf(relative) + directions.indexOf(facing)) % 4];
 }
 
+// Одну сторону клетки участники могут видеть под разными углами.
+export function relativeDirection(absolute: Direction, facing: Direction = "UP"): Direction {
+    return directions[(directions.indexOf(absolute) - directions.indexOf(facing) + 4) % 4];
+}
+
 export const keys: Record<string, Direction> = {
     ArrowLeft: "LEFT", ArrowUp: "UP", ArrowDown: "DOWN", ArrowRight: "RIGHT",
 };
-export type Assignment = {
+export type Assignment = MazeFinish & {
     id: number;
     group_id: number;
     group_name: string;
@@ -26,10 +33,6 @@ export type Assignment = {
     started: boolean;
     moves: number;
     finished_at: string | null;
-    winner: string | null;
-    won_at: string | null;
-    closes_at: string | null;
-    closed: boolean;
     locked: boolean;
 };
 
@@ -102,6 +105,23 @@ export type Offer = Omit<GameItem, "image"> & { id: number; price: number; slot:
 export type Loot = Offer;
 export type Shop = { buy: (Offer & { offer_index: number; remaining: number })[]; resets_at: string };
 
+type Companion = { id: number; username: string };
+export type Cellmate = Companion & { avatar: Avatar | null };
+export type Squad = {
+    steps?: number | null;
+    members: (Companion & { steps: number })[];
+    cellmates?: Cellmate[];
+    nearby: Companion[];
+    invited_by: Companion | null;
+    invited: Companion[];
+    proposal: { direction: Direction | "OPEN"; proposer_id: number; confirmed: number[]; until?: string } | null;
+    turn_id: number | null;
+    can_skip: boolean;
+    order: number[];
+};
+export type SquadCommand = { squad: "INVITE" | "REVOKE"; student_id: number }
+    | { squad: "ACCEPT" | "DECLINE" | "LEAVE" | "CONFIRM" | "CANCEL" | "SKIP" };
+
 // Первый финиш может случиться за секунду до смены дня, когда closes_at ещё не получен.
 export function queueInterval(now = Date.now(), limit = 30_000) {
     const day = 86_400_000;
@@ -127,9 +147,10 @@ export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "S
     | { action: "BUY"; item_id: number; offer_index: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] };
-export type Command = { direction: Direction } | Action;
+export type Command = { direction: Direction } | Action | SquadCommand;
 
 export type Run = Assignment & {
+    squad?: Squad | null;
     steps: number;
     revision: number;
     position: number;
@@ -144,6 +165,7 @@ export type Run = Assignment & {
     cell: keyof typeof mazes.types;
     visited: number[];
     visited_exits: number[];
+    memory: { index: number; path: number }[];
     hero: Hero;
     can_open: boolean;
     encounter: Encounter | null;
@@ -154,7 +176,65 @@ export type Run = Assignment & {
     rolls: Roll[];
 };
 
+export function runInterval(run?: Run, now = Date.now()) {
+    const interval = refreshInterval(run?.shop, now, run?.movement_locked_until);
+    const squad = run?.squad;
+    if (!squad || run.closed || run.finished_at || run.camping || run.movement_locked_until
+        || (run.battle && !squad.members.length)) return interval;
+    // В одиночку ждём приглашений. Когда кто-то уже ждёт ответа, опрашиваем чаще.
+    const active = squad.members.length || squad.invited_by || squad.invited.length;
+    return Math.min(interval, active ? 1_500 : 5_000);
+}
+
+export function inviteCandidates(squad: Squad, userId?: number) {
+    const { members, invited, nearby } = squad;
+    if (squad.proposal || squad.invited_by || (members.length || 1) + invited.length >= 3) return [];
+    return nearby.filter(person => person.id !== userId && !invited.some(invite => invite.id === person.id)
+        && !members.some(member => member.id === person.id));
+}
+
+export function squadSteps(squad?: Squad | null) {
+    if (!squad?.members.length) return null;
+    return Math.min(squad.steps ?? Infinity, ...squad.members.map(member => member.steps));
+}
+
+export function squadBlocksMove(squad?: Squad | null) {
+    return !!squad?.proposal || squadSteps(squad) === 0;
+}
+
+function canManageSquad(run: Run, command: SquadCommand, userId?: number) {
+    const squad = run.squad;
+    if (!squad || !run.started || run.camping || run.movement_locked_until) return false;
+    if (run.battle || run.encounter) {
+        return command.squad === "SKIP" && squad.can_skip && !!userId && !!squad.turn_id
+            && squad.turn_id !== userId && squad.order.includes(userId);
+    }
+    switch (command.squad) {
+        case "INVITE": return inviteCandidates(squad, userId).some(student => student.id === command.student_id);
+        case "REVOKE": return squad.invited.some(student => student.id === command.student_id);
+        case "ACCEPT":
+        case "DECLINE": return !!squad.invited_by;
+        case "LEAVE": return squad.members.length > 0;
+        case "CONFIRM": return !!squad.proposal && !!userId && !squad.proposal.confirmed.includes(userId)
+            && (squad.proposal.direction === "OPEN" || squadSteps(squad) !== 0);
+        case "CANCEL": return !!squad.proposal;
+        case "SKIP": return false;
+    }
+}
+
 export type Queue = { loot_assignment_id?: number; camp_assignment_id?: number; steps: number; results: Assignment[] };
+
+export function queueAfterRun(queue: Queue, run: Run): Queue {
+    const { id, started, moves, steps, finished_at, winner, winners, closed, won_at, closes_at } = run;
+    return {
+        ...queue,
+        loot_assignment_id: run.hero.loot ? id : queue.loot_assignment_id !== id ? queue.loot_assignment_id : undefined,
+        camp_assignment_id: run.camp_pending ? id : queue.camp_assignment_id !== id ? queue.camp_assignment_id : undefined,
+        steps,
+        results: queue.results.map(row => row.id === id
+            ? { ...row, started, moves, finished_at, winner, winners, closed, won_at, closes_at } : row),
+    };
+}
 
 export function needsStart(queue: Queue, id: number) {
     if (queue.camp_assignment_id || queue.loot_assignment_id) return false;
@@ -206,7 +286,7 @@ export function effectText(value: number, effect: string) {
 }
 
 // Баланс шагов ограничивает только перемещение. Состав действий определяет сервер.
-export function canPlay(run: Run, command: Command): boolean {
+export function canPlay(run: Run, command: Command, userId?: number): boolean {
     if (run.finished_at || run.closed || run.locked) return false;
     const respawning = "action" in command && command.action === "RESPAWN";
     if (run.respawn_pending || respawning) return !!run.respawn_pending && respawning;
@@ -222,8 +302,11 @@ export function canPlay(run: Run, command: Command): boolean {
         return Array.isArray(ids) && ids.length <= 2 && new Set(ids).size === ids.length
             && ids.every(id => Number.isSafeInteger(id) && id > 0);
     }
+    if ("squad" in command) return canManageSquad(run, command, userId);
+    if (run.battle && run.squad?.members.length && run.squad.turn_id !== userId) return false;
     if ("direction" in command) {
-        return !run.movement_locked_until && !run.encounter && run.steps > 0 && run.directions.includes(command.direction);
+        return !run.movement_locked_until && !run.encounter && !squadBlocksMove(run.squad)
+            && run.steps > 0 && run.directions.includes(command.direction);
     }
     const remaining = run.battle?.remaining ?? 2;
     if (command.action === "USE") return remaining >= 1
@@ -243,13 +326,13 @@ export function canPlay(run: Run, command: Command): boolean {
         item => item.item_id === command.item_id && item.hand_id === command.hand_id);
     if (run.encounter) return false;
     switch (command.action) {
-        case "PITCH": return !!run.started && !run.camping && !run.battle && !!run.hero.tent_id
+        case "PITCH": return !!run.started && !run.camping && !run.battle && !run.squad?.members.length && !!run.hero.tent_id
             && run.hero.tent_id === command.item_id;
-        case "OPEN": return !run.camping && run.cell === "CHEST" && run.can_open;
+        case "OPEN": return !run.camping && !run.squad?.proposal && run.cell === "CHEST" && run.can_open;
         case "TAKE":
         case "LEAVE": return false;
-        case "BUY": return run.cell === "MERCHANT" && !!run.shop?.buy.some(
-            item => item.offer_index === command.offer_index && item.id === command.item_id
+        case "BUY": return run.cell === "MERCHANT" && !(userId && run.squad?.proposal?.confirmed.includes(userId))
+            && !!run.shop?.buy.some(item => item.offer_index === command.offer_index && item.id === command.item_id
                 && item.remaining > 0 && item.price <= run.hero.coins);
         default: return false;
     }

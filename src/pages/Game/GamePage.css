@@ -78,6 +78,10 @@
 .game-play aside, .game-turn { width: 100%; min-width: 0; }
 .game-result { border-color: #9eb881; background: #2b382d; }
 .game-result h2 svg { flex: none; color: #ff8c77; }
+.game-finish { color: #ecebdf; }
+.game-finish strong { color: #f7d697; white-space: nowrap; }
+.game-finish strong svg { vertical-align: -.1em; }
+.game-finish time { white-space: nowrap; }
 .passage {
     --edge-space: clamp(44px, 5vw, 60px);
     grid-template-columns: var(--edge-space) minmax(0, 412px) var(--edge-space);
@@ -195,6 +199,8 @@
     .game-group li { gap: 8px; padding: 14px 12px; grid-template-columns: 32px minmax(0, 1fr) auto; }
     .game-group li > :last-child { grid-column: 3; grid-row: 1 / span 2; max-width: 128px; }
     .game-group li > :nth-child(3) { grid-column: 2; }
+    .game-group li > div:has(.game-finish) { display: contents; }
+    .game-group .game-finish { grid-area: 3 / 1 / 4 / -1; }
     .game-order { width: 30px; height: 30px; font-size: 16px; }
     .game-group h3 .game-note { display: block; margin: 0; }
     .game-group .maze-button { white-space: normal; }

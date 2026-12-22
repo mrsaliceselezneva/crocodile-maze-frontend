@@ -4,7 +4,8 @@ import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import ItemCard from "@/components/ItemCard/ItemCard";
 import { inventory as text } from "@/i18n";
-import { book, cells, equipment, firstFreeCell, hands, isCell, exchangedItems, pockets,
+import BagCells from "./BagCells";
+import { book, canMove, cellNumber, equipment, firstFreeCell, hands, isCell, exchangedItems, pockets,
     slotLabel, type Entry, type Slot } from "./slots";
 import { useInventoryPicture } from "./useInventory";
 
@@ -12,6 +13,7 @@ type Props = {
     userId: number;
     entry: Entry;
     entries: Entry[];
+    capacity: number;
     busy: boolean;
     inBattle: boolean;
     error: Error | null;
@@ -20,27 +22,29 @@ type Props = {
     onDiscard?: (entry: Entry) => void;
 };
 
-export default function MoveDialog({ userId, entry, entries, busy, inBattle, error, close, move, onDiscard }: Props) {
+export default function MoveDialog({ userId, entry, entries, capacity, busy, inBattle, error, close, move, onDiscard }: Props) {
     const item = useInventoryPicture(userId, entry);
     const [confirming, setConfirming] = useState<Entry>();
     const discard = !inBattle && onDiscard;
     const lastWeapon = item.category === "WEAPON"
         && !entries.some(other => other.id !== entry.id && other.item.category === "WEAPON");
     const available = inBattle ? [] : entry.destinations;
-    const free = !isCell(entry.slot) && firstFreeCell(entries, item);
+    const free = !isCell(entry.slot) && firstFreeCell(entries, item, capacity);
     const large = item.size === "LARGE";
     const choices = [...hands, ...pockets, ...equipment, ...book].filter(slot =>
         available.includes(slot) && !(large && (
             (slot === "left_hand" && available.includes("right_hand")) ||
             (slot === "armor_2" && available.includes("armor_1"))
         )));
-    const showBag = available.some(isCell);
-    const quickMove = free && available.includes(free) && (isCell(free) || !pockets.some(slot => slot === entry.slot));
+    const first = available.find(isCell);
+    const initial = first ? cellNumber(first) : entry.bag_ranges?.[0]?.[0];
+    const showBag = !inBattle && initial !== undefined;
+    const quickMove = !inBattle && free && canMove(entry, free) && (isCell(free) || !pockets.some(slot => slot === entry.slot));
 
     function choice(slot: Slot) {
         const others = exchangedItems(entries, entry, slot);
         return (
-            <button key={slot} type="button" className="maze-button" disabled={busy || !available.includes(slot)}
+            <button key={slot} type="button" className="maze-button" disabled={busy || !canMove(entry, slot)}
                 onClick={() => move(entry, slot)} data-destination={slot}>
                 {slotLabel(slot, large)}
                 {others.length > 0 && <small>{text.exchange} · {others.map(other => other.item.name).join(", ")}</small>}
@@ -68,7 +72,9 @@ export default function MoveDialog({ userId, entry, entries, busy, inBattle, err
             {choices.length > 0 && <div className="move-options">{choices.map(choice)}</div>}
             {showBag && <>
                 <p className="move-dialog__heading">{text.bag}</p>
-                <div className="move-options">{(large ? cells.slice(0, -1) : cells).map(choice)}</div>
+                <div className="move-options">
+                    <BagCells count={large ? capacity - 1 : capacity} initial={initial}>{choice}</BagCells>
+                </div>
             </>}
             {!showBag && !choices.length && <p className="move-dialog__heading">{inBattle ? text.battleRule : text.full}</p>}
         </Dialog>

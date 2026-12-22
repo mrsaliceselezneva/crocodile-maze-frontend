@@ -4,7 +4,7 @@ import { statKeys } from "@/components/combatStats";
 import Icon from "@/components/Controls/Icon";
 import { account, common, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
-import { gameApi, studentStatsKey } from "./api";
+import { gameApi, rewardsKey, studentStatsKey } from "./api";
 import type { StudentStats, Upgrade } from "./model";
 
 const labels = { ...items.stats, max_health: text.health, max_mana: items.effects.mana };
@@ -43,8 +43,12 @@ export function GrowthChoices({ stats, busy, onUpgrade }: {
                     onClick={event => { if (event.detail <= 1) onUpgrade(stat); }}>
                     +1<span>{hp || mp ? price(cost) : cost + " " + text.pointShort}</span>
                 </button>
+                {!hp && !mp && <span className="growth-choice__perk">
+                    {text.perks[stat]} <b>+{Math.floor(value / 10)}</b>
+                </span>}
             </div>;
         })}
+        <p className="growth-hint">{text.perks.everyTen}</p>
     </section>;
 }
 
@@ -61,10 +65,13 @@ export default function StudentGrowth({ userId, assignmentId }: { userId: number
         mutationFn: ({ stat, revision }: { stat: Upgrade; revision: number }) => api.upgrade(stat, revision, assignmentId),
         retry: false, networkMode: "always",
         onMutate: () => client.cancelQueries({ queryKey }),
-        onSuccess: async stats => {
+        onSuccess: async (stats, { stat }) => {
             await client.cancelQueries({ queryKey });
             client.setQueryData(queryKey, stats);
-            await client.invalidateQueries({ queryKey: ["game", userId] });
+            const keys = [["game", userId]];
+            if (stat === "strength" && stats.strength % 10 === 0) keys.push(["inventory", userId]);
+            if (stat === "dexterity" && stats.dexterity % 10 === 0) keys.push(rewardsKey(userId));
+            await Promise.all(keys.map(queryKey => client.invalidateQueries({ queryKey })));
         },
         onError: () => client.invalidateQueries({ queryKey }),
         onSettled: () => { sending.current = false; },

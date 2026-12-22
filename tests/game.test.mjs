@@ -2,10 +2,34 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
+import { sameWinners, winnerHandles } from "../src/api/mazeFinish.ts";
 import {
-    byGroup, canPlay, groupPotions, mapDirection, needsStart, nextMaze, passageIndex, queueInterval, refreshInterval, swipe,
+    byGroup, canPlay, groupPotions, mapDirection, needsStart, nextMaze, passageIndex, queueAfterRun, queueInterval, refreshInterval, swipe,
 } from "../src/pages/Game/model.ts";
 import { gameApi, refreshStudentStats, rewardsKey, studentStatsKey } from "../src/pages/Game/api.ts";
+
+test("общий финиш переносит победителей в очередь целиком, не меняя другие назначения", () => {
+    const blank = { id: 2, winner: null, winners: [], finished_at: null, closed: false };
+    const other = { id: 3, winner: "solo" };
+    const before = { steps: 4, results: [blank, other] };
+    const won_at = "2026-12-22T19:58:00Z";
+    const run = { ...blank, hero: { loot: null }, steps: 3, moves: 8, started: true, winners: ["owl", "fox", "lynx"],
+        won_at, finished_at: won_at, closes_at: "2026-12-23T20:00:00Z" };
+    const updated = queueAfterRun(before, run);
+    assert.equal(updated.steps, 3);
+    assert.equal(updated.results[1], other);
+    assert.equal(updated.results[0].winner, null);
+    assert.deepEqual(winnerHandles(updated.results[0]), run.winners);
+    assert.equal(updated.results[0].finished_at, won_at);
+    assert.equal(sameWinners(blank, run), false);
+    assert.equal(sameWinners(run, structuredClone(run)), true);
+    assert.equal(sameWinners(run, { ...run, winners: ["owl", "fox", "bear"] }), false);
+    assert.deepEqual(winnerHandles(blank), []);
+    assert.deepEqual(winnerHandles(other), ["solo"]);
+    assert.equal(sameWinners(other, { ...other, winners: ["solo"] }), true);
+    const old = queueAfterRun(updated, { ...run, winners: undefined, winner: "owl" });
+    assert.deepEqual(winnerHandles(old.results[0]), ["owl"]);
+});
 
 test("после победы обновляем баллы для профиля и всех карт только этого ученика", async () => {
     const client = new QueryClient();

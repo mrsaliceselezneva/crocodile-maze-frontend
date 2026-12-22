@@ -5,14 +5,25 @@ export const hands = ["right_hand", "left_hand"] as const;
 export const pockets = ["pocket_1", "pocket_2"] as const;
 export const equipment = ["armor_1", "armor_2", "armor_3"] as const;
 export const armorSlots = { HELMET: "armor_3", BODY: "armor_1", BOOTS: "armor_2" } as const;
-export const cells = ["bag_1", "bag_2", "bag_3"] as const;
+export const baseBagSlots = 3;
 export const book = ["spell_1", "spell_2", "spell_3", "spell_4"] as const;
-export const slots = [...hands, ...pockets, ...equipment, ...cells, ...book];
+export const fixedSlots = [...pockets, ...hands, ...equipment, ...book];
 
-export type Slot = typeof slots[number];
-export type Cell = typeof cells[number];
+export type Cell = `bag_${number}`;
+export type Slot = typeof fixedSlots[number] | Cell;
 export type Page = typeof book[number];
-export type Entry = { id: number; slot: Slot; item: GameItem; destinations: Slot[] };
+export type Entry = { id: number; slot: Slot; item: GameItem; destinations: Slot[]; bag_ranges?: [number, number][] };
+
+export function cellNumber(cell: Cell) {
+    return Number(cell.slice(4));
+}
+
+export function canMove(entry: Entry, slot: Slot) {
+    if (entry.destinations.includes(slot)) return true;
+    if (!isCell(slot) || !entry.bag_ranges) return false;
+    const index = cellNumber(slot);
+    return entry.bag_ranges.some(([start, end]) => start <= index && index <= end);
+}
 
 export function slotLabel(slot: Slot, large = false) {
     if (isPage(slot)) {
@@ -21,7 +32,10 @@ export function slotLabel(slot: Slot, large = false) {
     }
     if (large) {
         if (atHand(slot)) return text.bothHands;
-        if (isCell(slot)) return slot === "bag_2" ? text.lastPair : text.firstPair;
+        if (isCell(slot)) {
+            const start = cellNumber(slot);
+            return text.pair.replace("{start}", String(start)).replace("{end}", String(start + 1));
+        }
         if (isArmor(slot)) return slot === armorSlots.HELMET ? text.armorHelmet : text.bothArmor;
     }
     return isCell(slot) ? text.cell.replace("{number}", slot.slice(4)) : text.slots[slot];
@@ -31,8 +45,7 @@ export function secondHalf(slot: Slot): Slot | undefined {
     if (slot === "right_hand") return "left_hand";
     if (slot === "armor_1") return "armor_2";
     if (slot === "armor_3") return "armor_1";
-    if (slot === "bag_1") return "bag_2";
-    if (slot === "bag_2") return "bag_3";
+    if (isCell(slot)) return `bag_${cellNumber(slot) + 1}`;
     if (isPage(slot)) return book[book.indexOf(slot) + 1];
 }
 
@@ -41,7 +54,7 @@ export function isPage(slot: Slot): slot is Page {
 }
 
 export function isCell(slot: Slot): slot is Cell {
-    return slot === "bag_1" || slot === "bag_2" || slot === "bag_3";
+    return typeof slot === "string" && /^bag_[1-9]\d*$/.test(slot);
 }
 
 function atHand(slot: Slot) {
@@ -63,11 +76,11 @@ export function occupiedSlots({ slot, item }: Pick<Entry, "item" | "slot">): rea
     return [slot];
 }
 
-export function fits(item: GameItem, slot: Slot) {
+export function fits(item: GameItem, slot: Slot, capacity = baseBagSlots) {
     if (item.category === "SPELL") return isPage(slot) && (item.size === "SMALL" || slot !== "spell_4");
     if (isPage(slot)) return false;
-    if (item.category === "TENT") return item.size === "LARGE" && (slot === "bag_1" || slot === "bag_2");
-    if (isCell(slot)) return item.size === "SMALL" || slot !== "bag_3";
+    if (item.category === "TENT" && (item.size !== "LARGE" || !isCell(slot))) return false;
+    if (isCell(slot)) return cellNumber(slot) + (item.size === "LARGE" ? 1 : 0) <= capacity;
     if (atHand(slot)) return item.category === "WEAPON" || item.category === "SHIELD";
     if (isArmor(slot)) {
         if (item.category !== "ARMOR") return false;
@@ -81,9 +94,26 @@ export function occupants(entries: Entry[], slot: Slot) {
     return entries.filter(entry => occupiedSlots(entry).includes(slot));
 }
 
-export function firstFreeCell(entries: Entry[], item: GameItem) {
-    return [...cells, ...pockets].find(slot => fits(item, slot) &&
-        occupiedSlots({ slot, item }).every(cell => !occupants(entries, cell).length));
+// Первое свободное место начинается с 1 или сразу после вещи. Для обмена нужны
+// занятые ячейки и их левые соседи (начало пары). Пустые промежутки не перебираем.
+export function bagCandidates(entries: Entry[], capacity: number): Cell[] {
+    const indices = new Set([1]);
+    for (const { slot, item } of entries) {
+        if (!isCell(slot)) continue;
+        const index = cellNumber(slot);
+        const last = index + (item.size === "LARGE" ? 1 : 0);
+        if (index > 1) indices.add(index - 1);
+        indices.add(index);
+        indices.add(last);
+        if (last < capacity) indices.add(last + 1);
+    }
+    return [...indices].sort((a, b) => a - b).map(index => `bag_${index}` as const);
+}
+
+export function firstFreeCell(entries: Entry[], item: GameItem, capacity = baseBagSlots) {
+    const used = new Set(entries.flatMap(occupiedSlots));
+    return [...bagCandidates(entries, capacity), ...pockets].find(slot => fits(item, slot, capacity) &&
+        occupiedSlots({ slot, item }).every(cell => !used.has(cell)));
 }
 
 export function blockers(entries: Entry[], item: GameItem, slot: Slot) {

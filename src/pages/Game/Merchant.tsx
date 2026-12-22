@@ -7,6 +7,7 @@ import { displayItem, gameCategories } from "@/components/ItemCard/item";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
+import squadText from "@/i18n/ru/squads.json";
 import { gameApi } from "./api";
 import type { Shop } from "./model";
 import type { Controls } from "./useRun";
@@ -45,7 +46,7 @@ export function MarketGrid({ shop, ...controls }: Omit<Props, "error" | "log">) 
     </div>;
 }
 
-export default function Merchant({ shop, error, log, ...controls }: Props) {
+export default function Merchant({ shop, error, log, votePending, ...controls }: Props & { votePending: boolean }) {
     const [open, setOpen] = useState(false);
     return <>
         <button type="button" className="maze-button maze-button--accent game-interact" disabled={controls.busy}
@@ -59,6 +60,7 @@ export default function Merchant({ shop, error, log, ...controls }: Props) {
                     onClick={() => setOpen(false)}>{text.backToGame}</button>
             </>}>
             <div className="game-market__tools">
+                {votePending && <p role="status">{squadText.merchantWait}</p>}
                 <p>{text.shopRefresh}</p>
                 {error ? <p className="maze-error" role="alert">{error.message}</p>
                     : log.length > 0 && <p role="status">{log[log.length - 1]}</p>}

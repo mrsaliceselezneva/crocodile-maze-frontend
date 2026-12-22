@@ -4,9 +4,11 @@ import ItemArtwork from "@/components/ItemCard/ItemArtwork";
 import { actionHint, itemAction, magicLabel, sizeHint } from "@/components/ItemCard/item";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
 import { common, inventory as text, items } from "@/i18n";
+import BagCells from "./BagCells";
 import MoveDialog from "./MoveDialog";
 import {
-    armorSlots, book, cells, hands, itemStat, occupants, occupiedSlots, pockets, secondHalf, slotLabel, type Entry, type Slot,
+    armorSlots, book, canMove, hands, isCell, itemStat, occupants, occupiedSlots, pockets, secondHalf, slotLabel,
+    type Entry, type Slot,
 } from "./slots";
 import { useInventory, useInventoryPicture } from "./useInventory";
 import "./InventoryPage.css";
@@ -22,13 +24,13 @@ function Marks({ item }: Pick<Entry, "item">) {
     );
 }
 
-function Section({ title, note, children, triple, pages }: {
-    title: string; note?: ReactNode; children: ReactNode; triple?: boolean; pages?: boolean;
+function Section({ title, note, children, triple, pages, capacity }: {
+    title: string; note?: ReactNode; children: ReactNode; triple?: boolean; pages?: boolean; capacity?: number;
 }) {
     return (
         <section>
             <header><h2>{title}</h2>{note}</header>
-            <div className="gear-row" data-triple={triple} data-book={pages}>{children}</div>
+            <div className="gear-row" data-triple={triple} data-book={pages} data-capacity={capacity}>{children}</div>
         </section>
     );
 }
@@ -65,7 +67,7 @@ function Piece({ entry, label, userId, ...controls }: PieceProps) {
 
 export default function InventoryPage({ userId }: { userId: number }) {
     const assignment = useLocation().state?.assignment;
-    const { selected, inspect, move, discard, entries, inBattle, query, error, busy, announcement } = useInventory(userId);
+    const { selected, inspect, move, discard, entries, capacity, inBattle, query, error, busy, announcement } = useInventory(userId);
     const [drag, setDrag] = useState<Entry>();
     const [over, setOver] = useState<Slot>();
 
@@ -76,8 +78,8 @@ export default function InventoryPage({ userId }: { userId: number }) {
 
     function target(slot: Slot, wide = false) {
         const second = wide && secondHalf(slot);
-        const accepts = (cell: Slot) => !inBattle && drag?.destinations.includes(cell);
-        const previous = slot === "bag_3" ? "bag_2" : slot === "spell_4" ? "spell_3"
+        const accepts = (cell: Slot) => !inBattle && drag && canMove(drag, cell);
+        const previous = slot === `bag_${capacity}` ? `bag_${capacity - 1}` as const : slot === "spell_4" ? "spell_3"
             : slot === armorSlots.BOOTS ? armorSlots.BODY : undefined;
         const lastPair = previous && drag?.item.size === "LARGE" && accepts(previous);
         const eligible = lastPair || accepts(slot) || (second && accepts(second));
@@ -137,7 +139,7 @@ export default function InventoryPage({ userId }: { userId: number }) {
         );
     }
 
-    const used = cells.filter(slot => occupants(entries, slot).length > 0).length;
+    const used = entries.flatMap(occupiedSlots).filter(isCell).length;
     const written = book.filter(slot => occupants(entries, slot).length > 0).length;
     return (
         <div className="inventory" aria-busy={busy || query.isPending}>
@@ -166,11 +168,11 @@ export default function InventoryPage({ userId }: { userId: number }) {
                 <Section title={text.pockets} note={<small>{text.pocketRule}</small>}>
                     {pockets.map(gear)}
                 </Section>
-                <Section triple title={text.bag} note={<>
-                    {!inBattle && used === cells.length && <small>{text.bagHint}</small>}
-                    <b>{text.capacity.replace("{count}", String(used))}</b>
+                <Section triple capacity={capacity} title={text.bag} note={<>
+                    {!inBattle && used === capacity && <small>{text.bagHint}</small>}
+                    <b>{text.capacity.replace("{count}", String(used)).replace("{capacity}", String(capacity))}</b>
                 </>}>
-                    {cells.map(gear)}
+                    <BagCells count={capacity} entries={entries}>{gear}</BagCells>
                 </Section>
                 <Section triple title={text.equipment} note={<small>{text.armorHint}</small>}>
                     {Object.values(armorSlots).map(gear)}
@@ -183,7 +185,7 @@ export default function InventoryPage({ userId }: { userId: number }) {
                 </Section>
             </>}
             {selected && <MoveDialog key={selected.id + "-" + inBattle} userId={userId} entry={selected}
-                entries={entries} busy={busy} inBattle={inBattle} error={error} close={() => inspect()}
+                entries={entries} capacity={capacity} busy={busy} inBattle={inBattle} error={error} close={() => inspect()}
                 move={move} onDiscard={discard} />}
         </div>
     );

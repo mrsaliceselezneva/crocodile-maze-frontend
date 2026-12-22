@@ -64,6 +64,15 @@ test("экран ученика различает проход, сундук, �
         client.clear();
         return html;
     }
+    const mapped = render({
+        width: 3, facing: "RIGHT", position: 4, hero: { ...hero, intellect: 10 },
+        visited: [0, 3, 4], visited_exits: [1, 10, 14], memory: [{ index: 3, path: 8 }, { index: 4, path: 4 }],
+    });
+    assert.match(mapped, /Увеличить мини-карту. Клеток в памяти · 1 \/ 1/);
+    assert.match(mapped, /mini-map__path" d="M0 -40l20 0M40 -40l-20 0"/);
+    assert.match(mapped, /mini-map__branches" d="M0 -40l0 15M40 -40l0 15M40 -40l15 0"/);
+    assert.match(mapped, /translate\(40 -40\) rotate\(90\)/);
+    assert.equal(mapped.match(/mini-map__room/g).length, 1);
     const empty = render({}, { results: [] }, "/game");
     assert.match(empty, /Пока нет лабиринтов/);
     const newMap = render({ started: false, moves: 0, revision: 0, width: 24, height: 11 }, {}, "/game");
@@ -72,13 +81,28 @@ test("экран ученика различает проход, сундук, �
     const returned = render({ moves: 0, revision: 0 }, {}, "/game");
     assert.match(returned, /aria-label="Продолжить"/);
     assert.doesNotMatch(returned, /Шаги за старт/);
-    const winner = { id: 1, group_id: 7, started: true, finished_at: "today", winner: "owl", cell: "FINISH" };
+    const deadline = { winner: "owl", won_at: "2026-12-22T19:58:00Z", closes_at: "2026-12-23T20:00:00Z" };
+    const winner = { ...deadline, id: 1, group_id: 7, started: true, finished_at: deadline.won_at, cell: "FINISH" };
     const next = { id: 2, group_id: 7, started: false, moves: 0 };
     const waiting = render(winner, { results: [winner, { ...next, locked: true }] });
-    assert.match(waiting, /Лабиринт закроется в полночь/);
+    assert.match(waiting, /Победитель<\/strong> · owl/);
+    const shared = { ...deadline, winner: null, winners: ["fox", "owl", "lynx"] };
+    for (const html of [render(shared), render({ ...winner, ...shared }), render(shared, {}, "/game")]) {
+        assert.match(html, /Победители<\/strong> · fox, owl, lynx/);
+        assert.match(html, /Лабиринт открыт до/);
+        assert.doesNotMatch(html, /Следующий лабиринт/);
+    }
+    assert.doesNotMatch(render({ winners: [] }), /Победител/);
+    assert.match(render({ ...shared, closed: true }), /Победители<\/strong> · fox, owl, lynx/);
+    assert.doesNotMatch(render({ ...shared, closed: true }), /Лабиринт открыт до/);
+    for (const html of [waiting, render(deadline), render(deadline, {}, "/game")]) {
+        assert.match(html, /Лабиринт открыт до <time dateTime="2026-12-23T20:00:00Z">24\.12\.2026, 00:00<\/time>/);
+    }
     assert.doesNotMatch(waiting, /Следующий лабиринт/);
     const closed = { ...winner, closed: true };
-    assert.match(render(closed, { results: [closed, next] }), /Следующий лабиринт/);
+    const finished = render(closed, { results: [closed, next] });
+    assert.match(finished, /Следующий лабиринт/);
+    assert.doesNotMatch(finished, /Лабиринт открыт до/);
     assert.match(render({}, {}, "/game"), /aria-label="Продолжить"[^>]*><span class="game-resume">Продолжить<\/span>/);
     assert.match(empty, /<img\b(?=[^>]*entrance\.png)[^>]*torch-art[^>]*maze-deck__art/);
     for (const [directions, hasTorch] of [
@@ -111,6 +135,62 @@ test("экран ученика различает проход, сундук, �
     const wounded = render({ cell: "EMPTY", hero: { ...hero, health: 5 } });
     assert.doesNotMatch(wounded, /Твои показатели/);
     const combat = render({ ...battle, event: "OPEN", hero: { ...hero, health: 5 } });
+    const fox = { id: 2, username: "fox", steps: 3 };
+    const solo = { members: [], nearby: [fox], invited_by: null, invited: [], proposal: null,
+        order: [], can_skip: false, turn_id: null };
+    const squad = { ...solo, nearby: [], members: [{ id: 1, username: "owl", steps: 4 }, fox] };
+    assert.doesNotMatch(combat, /squad-order|squad-panel/);
+    assert.match(render({ squad: solo }), /Собрать отряд.*Позвать · fox/);
+    const avatar = { dice_type: "D8", color: "red", accessory: "flower", frame: "vine" };
+    const crowded = { ...solo, cellmates: [
+        { ...fox, avatar }, { id: 3, username: "@wolf", avatar: null }, { id: 1, username: "owl", avatar },
+    ] };
+    const occupants = render({ squad: crowded });
+    assert.match(occupants, /На этой клетке · 2.*aria-label="@fox" aria-haspopup="dialog".*data-frame="vine"/);
+    assert.match(occupants, /aria-label="@wolf" aria-haspopup="dialog".*data-frame="neutral"/);
+    assert.doesNotMatch(occupants, /Позвать · @wolf|aria-label="@owl" aria-haspopup/);
+    for (const patch of [battle, { movement_locked_until: deadline.closes_at }, { camping: true }]) {
+        const stopped = render({ squad: { ...crowded, nearby: [] }, ...patch });
+        assert.match(stopped, /На этой клетке · 2/);
+        assert.doesNotMatch(stopped, /Никого рядом|Позвать · fox/);
+    }
+    for (const patch of [{ squad: null }, { closed: true }, { finished_at: deadline.won_at }, { started: false },
+        { ...battle, squad: { ...squad, cellmates: [] } }]) {
+        assert.doesNotMatch(render({ squad: crowded, ...patch }), /squad-avatar|На этой клетке ·/);
+    }
+    assert.match(render({ squad: { ...solo, nearby: [], invited_by: fox } }), /@fox зовёт тебя.*Вступить.*Отклонить/);
+    const party = render({ squad, steps: 4, hero: { ...hero, tent_id: 3 } });
+    assert.match(party, /owl · Шаги 4.*fox · Шаги 3.*Выйти из отряда/);
+    assert.match(party, /squad-limit">3 шага</);
+    assert.match(party, /Если закрыть игру, ты останешься в отряде/);
+    for (const [steps, label] of [[1, "1 шаг"], [11, "11 шагов"], [22, "22 шага"]]) {
+        const members = squad.members.map(person => ({ ...person, steps }));
+        assert.ok(render({ squad: { ...squad, steps, members }, steps }).includes('squad-limit">' + label + '<'));
+    }
+    const stopped = { ...squad, steps: 0, members: [squad.members[0], { ...fox, steps: 0 }, { id: 3, username: "lynx", steps: 0 }] };
+    const waitingSteps = render({ squad: stopped, steps: 4, facing: "RIGHT", directions: [], can_open: true });
+    assert.match(waitingSteps, /squad-limit">0 шагов</);
+    assert.match(waitingSteps, /Отряд ждёт. У @fox и @lynx закончились шаги/);
+    assert.match(waitingSteps, /Выйти из отряда/);
+    assert.match(waitingSteps, /<button[^>]*game-interact(?![^>]*disabled)[^>]*>.*Открыть сундук/);
+    assert.match(waitingSteps, /class="passage__arrow" data-direction="LEFT"[^>]*disabled/);
+    assert.match(waitingSteps, /left\.png/);
+    assert.doesNotMatch(waitingSteps, /class="passage__arrow" data-direction="UP"/);
+    assert.doesNotMatch(party, /game-pitch/);
+    assert.doesNotMatch(render({ squad, respawn_pending: true }), /squad-panel/);
+    assert.doesNotMatch(render({ squad, closed: true }), /squad-panel/);
+    const vote = { ...squad, proposal: { direction: "UP", proposer_id: 2, confirmed: [2] } };
+    const voting = render({ squad: vote, steps: 4, can_open: true, facing: "RIGHT" });
+    assert.match(voting, /Влево.*Предложение от @fox.*Подтвердить.*Отменить/);
+    assert.match(voting, /class="passage__arrow" data-direction="LEFT" data-proposed="true"[^>]*disabled/);
+    assert.doesNotMatch(voting, /Открыть сундук/);
+    const othersTurn = { ...squad, order: [2, 1], turn_id: 2 };
+    const spectator = render({ ...battle, squad: othersTurn });
+    assert.match(spectator, /Порядок ходов в отряде.*aria-current="step".*fox.*Ты.*Раунд 3 · Ход @fox/);
+    assert.match(spectator, /data-action="DODGE" disabled/);
+    assert.doesNotMatch(spectator, /Твой ход|Завершить ход|Выйти из отряда|Пропустить ход напарника/);
+    assert.match(render({ ...battle, squad: { ...othersTurn, can_skip: true } }), /Пропустить ход напарника/);
+    assert.match(render({ ...battle, squad: { ...othersTurn, turn_id: 1 } }), /Твой ход.*data-action="DODGE"(?! disabled)/);
     assert.match(combat, /<svg class="item-art monster-motion"/);
     assert.doesNotMatch(combat, /passage__overlay/);
     for (const html of [wounded, combat]) {

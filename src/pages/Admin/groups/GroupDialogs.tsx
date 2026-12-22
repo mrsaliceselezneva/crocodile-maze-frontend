@@ -73,12 +73,15 @@ function TeacherSelect({ userId, selected, onSelect, busy }: {
 function NameDialog({ dialog, userId, teacher, busy, error, onClose, onSave }: Props) {
     const row = dialog.action === "rename" ? dialog.row : undefined;
     const [name, setName] = useState(row?.name ?? "");
+    const [allowSquads, setAllowSquads] = useState(row?.allow_squads ?? false);
     const [choosing, setChoosing] = useState(dialog.action === "rename" && !!dialog.chooseTeacher);
     const [selected, setSelected] = useState<Candidate | null>(row?.teacher
         ? { id: row.teacher.id, title: fullName(row.teacher), subtitle: row.teacher.username } : null);
     const teacherId = selected?.id ?? null;
-    const changed = !teacher && teacherId !== (row?.teacher?.id ?? null);
-    const disabled = busy || !name.trim() || (name.trim() === row?.name && !changed);
+    const teacherChanged = !teacher && teacherId !== (row?.teacher?.id ?? null);
+    const squadsChanged = allowSquads !== (row?.allow_squads ?? false);
+    const nameChanged = name.trim() !== row?.name;
+    const disabled = busy || !name.trim() || !(nameChanged || teacherChanged || squadsChanged);
     return (
         <Dialog className="group-form" title={row ? text.rename : text.create} busy={busy} onClose={onClose} footer={<>
             <button type="button" className="maze-button" disabled={busy} onClick={onClose}>{account.requests.cancel}</button>
@@ -88,13 +91,26 @@ function NameDialog({ dialog, userId, teacher, busy, error, onClose, onSave }: P
         </>}>
             <form id="group-name" onSubmit={event => {
                 event.preventDefault();
-                const fields = changed ? { name, teacherId } : { name };
-                if (!disabled) onSave(row ? { action: "rename", groupId: row.id, ...fields } : { action: "create", ...fields });
+                if (disabled) return;
+                const fields = {
+                    teacherId: teacherChanged ? teacherId : undefined,
+                    allowSquads: squadsChanged ? allowSquads : undefined,
+                };
+                onSave(row ? { action: "rename", groupId: row.id, name: nameChanged ? name : undefined, ...fields }
+                    : { action: "create", name, ...fields });
             }}>
                 <label className="maze-field">{text.name}
                     <input className="maze-input" maxLength={150} required value={name} disabled={busy}
                         autoComplete="off" onChange={event => setName(event.target.value)} />
                 </label>
+                <label className="group-squads">
+                    <input type="checkbox" checked={allowSquads} disabled={busy} aria-describedby="group-squads-hint"
+                        onChange={event => setAllowSquads(event.target.checked)} />
+                    {text.allowSquads}
+                </label>
+                <p className="group-hint" id="group-squads-hint" aria-live="polite">
+                    {row?.allow_squads && !allowSquads ? text.disableSquadsHint : text.squadsHint}
+                </p>
             </form>
             {!teacher && <>
                 <div className="group-teacher">
@@ -107,7 +123,7 @@ function NameDialog({ dialog, userId, teacher, busy, error, onClose, onSave }: P
                 </div>
                 {choosing && <TeacherSelect userId={userId} selected={teacherId} busy={busy}
                     onSelect={row => { setSelected(row); setChoosing(false); }} />}
-                {row?.teacher && changed && <p className="group-hint">{text.teacherHint}</p>}
+                {row?.teacher && teacherChanged && <p className="group-hint">{text.teacherHint}</p>}
             </>}
             {error && <p className="maze-error" role="alert">{error}</p>}
         </Dialog>

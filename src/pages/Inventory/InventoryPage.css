@@ -66,6 +66,18 @@
 .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-piece { gap: 8px; }
 .gear-row[data-triple] .gear-slot:not([data-wide]) .gear-description strong { font-size: 17px; }
 
+/* При переходе через край ряда две ячейки остаются одной карточкой. */
+.gear-row[data-capacity] { display: flex; flex-wrap: wrap; }
+.gear-row[data-capacity] .gear-slot { flex: 1 1 29%; }
+.gear-row[data-capacity] .gear-slot[data-wide] { flex: 2 1 62%; }
+.gear-row[data-capacity="4"]:not(:has([data-slot="bag_2"][data-wide])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gear-row[data-capacity] .gear-empty { overflow-wrap: anywhere; text-align: center; }
+.bag-pages { flex: 1 0 100%; grid-column: 1 / -1; gap: 6px; justify-content: center; }
+.bag-pages .maze-input { width: 10ch; padding-inline: 5px; text-align: center; }
+
 .gear-slot {
     position: relative;
     min-width: 0;
@@ -193,8 +205,8 @@
 }
 .discard-confirm p + p { margin-top: 8px; color: #c4c9bf; }
 .move-options { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
-.move-options .maze-button { display: grid; padding: 8px 5px; gap: 3px; white-space: normal; }
-.move-options .maze-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.move-options > .maze-button { display: grid; padding: 8px 5px; gap: 3px; white-space: normal; }
+.move-options > .maze-button:last-child:nth-of-type(odd) { grid-column: 1 / -1; }
 .move-options small { color: #c4c9bf; font-weight: 400; overflow-wrap: anywhere; }
 .move-dialog__heading { margin: 14px 0 6px; font-weight: 600; }
 

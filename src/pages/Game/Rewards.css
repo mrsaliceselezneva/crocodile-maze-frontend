@@ -64,6 +64,23 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
     min-width: 0;
 }
 .growth-choice__label { color: #c4c9bf; font-size: 13px; overflow-wrap: anywhere; }
+.growth-choice__perk, .growth-hint {
+    font-size: 12px;
+    color: #c4c9bf;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.growth-choice__perk {
+    display: grid;
+    align-content: space-between;
+    align-self: stretch;
+    padding-top: 3px;
+}
+.growth-choice__perk b { color: var(--color-accent-text); }
+.growth-choice:is(.growth-choice--strength, .growth-choice--dexterity, .growth-choice--intellect) {
+    grid-template-rows: auto auto auto 1fr;
+}
+.growth-hint { grid-column: 1 / -1; color: var(--color-text); }
 .growth-choice strong {
     display: flex;
     align-items: center;

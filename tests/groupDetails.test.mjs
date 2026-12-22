@@ -18,6 +18,22 @@ before(async () => {
 });
 after(() => vite?.close());
 
+test("разрешение на отряды есть у учителя и администратора, для новой группы оно выключено", async () => {
+    const { default: GroupDialogs } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDialogs.tsx");
+    for (const teacher of [true, false]) {
+        const dialogHtml = dialog => renderToStaticMarkup(h(GroupDialogs, { teacher, dialog, busy: false, error: "" }));
+        const create = dialogHtml({ action: "create" });
+        assert.match(create, /type="checkbox" aria-describedby="group-squads-hint"/);
+        assert.doesNotMatch(create, /checked=""/);
+        assert.ok(create.includes(groups.allowSquads));
+        assert.ok(create.includes(groups.squadsHint));
+        const edit = dialogHtml({ action: "rename", row: { name: "7А", teacher: null, allow_squads: true } });
+        assert.match(edit, /type="checkbox"[^>]*checked=""/);
+        assert.equal(edit.includes(groups.assignTeacher), !teacher);
+        assert.match(edit, /form="group-name" disabled=""/);
+    }
+});
+
 test("новые назначения идут первыми до пагинации, а номера и текущая карта ученика сохраняют порядок прохождения", async () => {
     const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
     const maze_count = defaultPageSize + 2;
@@ -28,7 +44,7 @@ test("новые назначения идут первыми до пагина�
         closed: false, winner: null, closes_at: null, won_at: null,
     }));
     Object.assign(assignments.at(-1), {
-        winner: "fox", won_at: "2026-12-31T19:58:00Z", closes_at: "2026-12-31T23:00:00+03:00",
+        winner: "fox", won_at: "2026-12-31T19:58:00Z", closes_at: "2027-01-01T20:00:00Z",
     });
     const group = { invitations: [], teacher: null, id: 3, student_count: 1, students: [student], maze_count, assignments };
     const original = structuredClone(group);
@@ -48,8 +64,30 @@ test("новые назначения идут первыми до пагина�
         assert.match(button, /<svg.*<\/svg>Добавить<\/button>$/);
     }
     assert.match(html, /31\.12\.2026, 23:58<\/time>/);
-    assert.match(html, /01\.01\.2027, 00:00<\/time>/);
+    assert.match(html, /До <time dateTime="2027-01-01T20:00:00Z">02\.01\.2027, 00:00<\/time>/);
     assert.doesNotMatch(html, /Москв|МСК|UTC/);
+});
+
+test("для учителя и администратора одна общая победа сохраняет все хендлы и личные финиши", async () => {
+    const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
+    const students = ["fox", "owl", "lynx", "bear"].map((username, id) => ({
+        id: id + 1, username, first_name: username, last_name: "", steps: 3, coins: 5, points: 2,
+    }));
+    const won_at = "2026-12-31T19:58:00Z";
+    const map = { id: 11, maze_id: 7, code: "MZ-0007", width: 5, height: 7, closed: false, winner: null,
+        winners: ["fox", "owl", "lynx"], won_at, closes_at: "2027-01-01T20:00:00Z",
+        progress: students.map(s => ({ student_id: s.id, moves: 15,
+            finished_at: s.username === "bear" ? "2026-12-31T19:59:00Z" : won_at })) };
+    const group = { invitations: [], id: 3, student_count: students.length, students, maze_count: 1, assignments: [map] };
+    for (const teacher of [true, false]) {
+        const html = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group, teacher, busy: false })));
+        const table = html.match(/<table class="group-maps">.*?<\/table>/)[0];
+        assert.match(table, /Победители/);
+        assert.deepEqual([...table.matchAll(/profile\/(\w+)"/g)].map(match => match[1]), map.winners);
+        assert.equal(table.match(/31\.12\.2026, 23:58/g)?.length, 1);
+        assert.match(table, /4 из 4/);
+        assert.equal(html.match(/<strong>1 из 1<\/strong>/g)?.length, 4);
+    }
 });
 
 test("летом время в ленте также опережает всемирное на четыре часа", async () => {
@@ -64,8 +102,11 @@ test("летом время в ленте также опережает всем
     assert.match(html, /<time dateTime="2026-07-19T20:04:00Z">20 июля 2026.*00:04<\/time>/i);
 });
 
-test("подсказки о новых шагах, торговце и сроках прохождения называют полночь без часового пояса", () => {
-    for (const hint of [game.noSteps, game.shopRefresh, game.deadline, groups.sequence]) {
+test("после первого финиша остаётся весь следующий день, ежедневные обновления идут в полночь", () => {
+    for (const hint of [groups.order, groups.sequence]) {
+        assert.match(hint, /после первого финиша.*до конца следующего дня/i);
+    }
+    for (const hint of [game.noSteps, game.shopRefresh, groups.sequence]) {
         assert.match(hint, /в полночь/i);
         assert.doesNotMatch(hint, /Москв|МСК|UTC/);
     }

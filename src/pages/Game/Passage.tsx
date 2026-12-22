@@ -16,7 +16,8 @@ import Icon from "@/components/Controls/Icon";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import { mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
-import { directions, keys, mapDirection, passageIndex, swipe, type Direction, type Run } from "./model";
+import MiniMap from "./MiniMap";
+import { directions, keys, mapDirection, passageIndex, squadBlocksMove, squadSteps, swipe, type Direction, type Run } from "./model";
 
 const artwork = [deadEnd, left, straight, leftUp, right, across, rightUp, crossroads];
 const overlays = { merchant, campfire, chest };
@@ -33,7 +34,7 @@ function overlayFor(run: Run) {
 
 function visibleExits(run: Run) {
     // Если движение временно запрещено, рисуем проходы по маске посещённой клетки.
-    if (run.camp_pending || run.movement_locked_until) {
+    if (run.camp_pending || run.movement_locked_until || (!run.directions.length && squadSteps(run.squad) === 0)) {
         const mask = run.visited_exits[run.visited.indexOf(run.position)] ?? 0;
         const bits = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8 };
         return directions.filter(dir => mask & bits[mapDirection(dir, run.facing)]);
@@ -64,7 +65,7 @@ export default function Passage({ run, busy, onMove }: {
     const [tilt, setTilt] = useState<Direction>();
     const card = useRef<HTMLDivElement>(null);
     const ended = !!run.finished_at || run.closed;
-    const enabled = !ended && !busy && !run.movement_locked_until && run.steps > 0;
+    const enabled = !ended && !busy && !run.movement_locked_until && !squadBlocksMove(run.squad) && run.steps > 0;
     const exits = visibleExits(run);
 
     function attempt(direction: Direction) {
@@ -125,8 +126,10 @@ export default function Passage({ run, busy, onMove }: {
                 <PassageArt run={run} exits={exits} />
                 {blocked && <span className="passage__warning" role="status">{text.blocked}</span>}
             </div>
+            {!ended && run.memory?.length > 0 && <MiniMap run={run} />}
             {!ended && exits.map(dir =>
                 <button type="button" className="passage__arrow" key={dir} data-direction={dir}
+                    data-proposed={run.squad?.proposal?.direction === mapDirection(dir, run.facing) || undefined}
                     aria-label={text.directions[dir]} disabled={!enabled}
                     onMouseEnter={() => setTilt(dir)} onMouseLeave={() => setTilt(undefined)}
                     onClick={() => attempt(dir)} />

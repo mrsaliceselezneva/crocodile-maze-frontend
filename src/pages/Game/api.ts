@@ -1,14 +1,27 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { authorizedRequest, validationMessages } from "../../api/auth.ts";
 import { userImage } from "../../api/userImage.ts";
-import { withUserAccess } from "../../auth/session.ts";
+import { sessionQuery, withUserAccess, type Session } from "../../auth/session.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
-import type { Action, Direction, Queue, Run, StudentStats, Upgrade } from "./model.ts";
+import type { Action, Direction, Queue, Run, SquadCommand, StudentStats, Upgrade } from "./model.ts";
 
 export class BusyCellError extends Error {}
 
 export const rewardsKey = (userId: number) => ["solutions", userId];
 export const studentStatsKey = (userId: number) => ["student-stats", userId];
+
+// При закрытии страницы используем только текущий токен. Повтор с новой ревизией мог бы отменить другой ход.
+export async function cancelPendingMove(client: QueryClient, userId: number, run: Run) {
+    const proposal = run.squad?.proposal;
+    if (!proposal || proposal.direction === "OPEN" || !proposal.confirmed.includes(userId)
+        || run.finished_at || run.closed) return;
+    const session = client.getQueryData<Session>(sessionQuery.queryKey);
+    if (!session?.access || session.user.id !== userId) return;
+    await authorizedRequest(`${run.id}/squad`, session.access, {
+        scope: "game", method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CANCEL", revision: run.revision }),
+    }).catch(() => undefined);
+}
 
 export async function refreshStudentStats(client: QueryClient, userId: number) {
     // У профиля и у отдельной карты разные запросы, но баллы развития общие.
@@ -49,7 +62,8 @@ export function gameApi(client: QueryClient, userId: number) {
             if (!response.ok || !data) {
                 const message = validationMessages(data?.detail)[0] || validationMessages(data?.item_id)[0]
                     || validationMessages(data?.offer_index)[0] || validationMessages(data?.discard_ids)[0]
-                    || validationMessages(data?.action)[0] || validationMessages(data?.revision)[0];
+                    || validationMessages(data?.student_id)[0] || validationMessages(data?.action)[0]
+                    || validationMessages(data?.revision)[0];
                 if (response.status === 409 && data?.code === "busy_cell") throw new BusyCellError(message);
                 throw new Error(message || text.error);
             }
@@ -64,6 +78,11 @@ export function gameApi(client: QueryClient, userId: number) {
         game: (id: number, signal: AbortSignal) => request<Run>(String(id), signal),
         move: (id: number, direction: Direction, revision: number) =>
             request<Run>(`${id}/move`, undefined, { direction, revision }),
+        squad: (id: number, command: SquadCommand, revision: number) =>
+            request<Run>(`${id}/squad`, undefined, {
+                revision, action: command.squad,
+                ...((command.squad === "INVITE" || command.squad === "REVOKE") && { student_id: command.student_id }),
+            }),
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,

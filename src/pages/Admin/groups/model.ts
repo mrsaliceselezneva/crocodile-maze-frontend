@@ -1,9 +1,17 @@
 import type { Avatar } from "../../../api/avatar.ts";
+import { winnerHandles, type MazeFinish } from "../../../api/mazeFinish.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
 
 export type Person = Pick<Student, "id" | "username" | "first_name" | "last_name">;
 export type Invitation = { id: number; student: Person };
-export type GroupRow = { id: number; name: string; student_count: number; maze_count: number; teacher: Person | null };
+export type GroupRow = {
+    id: number;
+    name: string;
+    allow_squads: boolean;
+    student_count: number;
+    maze_count: number;
+    teacher: Person | null;
+};
 export type Student = {
     id: number;
     username: string;
@@ -15,17 +23,13 @@ export type Student = {
     points: number;
 };
 type Progress = { student_id: number; moves: number; finished_at: string | null };
-export type Assignment = {
+export type Assignment = MazeFinish & {
     id: number;
     maze_id: number;
     code: string;
     width: number;
     height: number;
     path_length: number;
-    winner: string | null;
-    won_at: string | null;
-    closes_at: string | null;
-    closed: boolean;
     progress: Progress[];
 };
 export type Group = GroupRow & { students: Student[]; assignments: Assignment[]; invitations: Invitation[] };
@@ -52,6 +56,7 @@ function person(value: Person) {
 
 export function readGroupRow(row: GroupRow) {
     if (!row || !integer(row.id, 1) || typeof row.name !== "string" || !row.name.trim()
+        || typeof row.allow_squads !== "boolean"
         || (row.teacher !== null && !person(row.teacher)) || !integer(row.student_count) || !integer(row.maze_count)) throw new Error(text.invalid);
     return row;
 }
@@ -81,6 +86,9 @@ export function readGroup(group: Group, expectedId?: number) {
             || !timestamp(map.closes_at) || typeof map.closed !== "boolean" || (map.closed && !map.closes_at)
             || (map.won_at === null) !== (map.closes_at === null)
             || (map.winner !== null && typeof map.winner !== "string")) throw new Error(text.invalid);
+        if (map.winners !== undefined && (!Array.isArray(map.winners)
+            || map.winners.some(name => typeof name !== "string" || !name.trim())
+            || new Set(map.winners).size !== map.winners.length)) throw new Error(text.invalid);
         mazes.add(map.maze_id);
         const seen = new Set<number>();
         for (const run of map.progress) {
@@ -113,6 +121,7 @@ export function toggleChoice(current: Map<number, Candidate>, row: Candidate) {
 export function courseFor(assignments: Assignment[]) {
     return assignments.map((row, index) => ({
         ...row,
+        winners: winnerHandles(row),
         number: index + 1,
         finished: row.progress.filter(run => run.finished_at).length,
         runs: new Map(row.progress.map(run => [run.student_id, run])),
@@ -122,7 +131,7 @@ export function courseFor(assignments: Assignment[]) {
 export type Course = ReturnType<typeof courseFor>;
 
 export function studentResult(course: Course, studentId: number, selected?: Course[number]) {
-    // У всей группы общая текущая карта до полуночи, а в счётчик входят только личные финиши.
+    // У всей группы общая текущая карта до её закрытия, а в счётчик входят только личные финиши.
     const current = course.find(item => !item.closed);
     const map = selected ?? current;
     const run = map?.runs.get(studentId);

@@ -74,8 +74,8 @@ export async function candidates(
 }
 
 export type Change =
-    | { action: "create"; name: string; teacherId?: number | null }
-    | { action: "rename"; groupId: number; name: string; teacherId?: number | null }
+    | { action: "create"; name: string; teacherId?: number | null; allowSquads?: boolean }
+    | { action: "rename"; groupId: number; name?: string; teacherId?: number | null; allowSquads?: boolean }
     | { action: "deleteGroup"; groupId: number }
     | { action: "invite"; groupId: number; username: string }
     | { action: "revoke"; groupId: number; id: number }
@@ -88,9 +88,18 @@ export function groupRequest(change: Change) {
     switch (change.action) {
         case "create":
         case "rename": {
-            const name = change.name.trim();
-            if (!name || name.length > 150) throw new Error(text.invalidName);
-            const body = change.teacherId === undefined ? { name } : { name, teacher_id: change.teacherId };
+            const body: { name?: string; teacher_id?: number | null; allow_squads?: boolean } = {};
+            if (change.action === "create" || change.name !== undefined) {
+                const name = change.name?.trim();
+                if (!name || name.length > 150) throw new Error(text.invalidName);
+                body.name = name;
+            }
+            if (change.teacherId !== undefined) body.teacher_id = change.teacherId;
+            if (change.allowSquads !== undefined) {
+                if (typeof change.allowSquads !== "boolean") throw new Error(text.invalid);
+                body.allow_squads = change.allowSquads;
+            }
+            if (!Object.keys(body).length) throw new Error(text.invalid);
             return { path, method: change.action === "create" ? "POST" as const : "PATCH" as const, body };
         }
         case "deleteGroup":
