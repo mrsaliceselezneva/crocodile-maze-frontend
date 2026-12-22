@@ -43,8 +43,8 @@ function Diagram({ run }: { run: Run }) {
         </g>
         {memory.map(({ index }) => index !== position &&
             <circle className="mini-map__room" key={index} cx={x(index)} cy={y(index)} r="5" />)}
-        <g transform={`translate(${x(position)} ${y(position)}) rotate(${angle})`}>
-            <circle r="9" fill="#192a22" />
+        <g transform={`translate(${x(position)} ${y(position)}) rotate(${angle}) scale(0.75)`}>
+            <circle r="9" fill="var(--color-on-accent)" />
             <path d="M0 -9 7 6 0 3 -7 6Z" fill="#ffda88" stroke="#fff1c6" strokeWidth="1.2" strokeLinejoin="round" />
         </g>
     </svg>;
@@ -63,10 +63,7 @@ export default function MiniMap({ run }: { run: Run }) {
         {expanded && <Dialog title={text.title} onClose={close} className="mini-map-dialog"
             footer={<button className="maze-button" type="button" onClick={close}>{common.close}</button>}>
             <div className="mini-map__diagram"><Diagram run={run} /></div>
-            <div className="mini-map__legend"><span>{text.path}</span><span>{text.exits}</span></div>
-            <p>{text.position}</p>
-            <strong>{count}</strong>
-            <p>{text.hint}</p>
+            {capacity > 0 && <strong>{count}</strong>}
         </Dialog>}
     </>;
 }

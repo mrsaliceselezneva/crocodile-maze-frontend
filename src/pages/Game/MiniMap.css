@@ -1,22 +1,22 @@
 .mini-map, .mini-map-dialog {
-    --walked: #47d977;
-    --branch: #bceec2;
+    --walked: var(--color-accent);
+    --branch: #d3e6ba;
 }
 .mini-map, .mini-map__diagram {
     display: grid;
     place-items: center;
-    background: radial-gradient(ellipse at center, #203b2e, #0d1b16f5);
-    border: 1px solid #6c8b6f;
+    background: radial-gradient(ellipse at center, var(--color-accent-soft), var(--color-bg));
+    border: 1px solid #617052;
     border-radius: 14px;
 }
 .mini-map {
-    grid-area: 2 / 2;
-    align-self: start;
-    justify-self: end;
-    z-index: 1;
-    width: clamp(56px, 26%, 92px);
+    grid-area: 3 / 1 / 4 / -1;
+    place-self: end;
+    width: clamp(48px, 21%, 92px);
+    /* Оставляем по центру место для нижней стрелки шириной до 130px. */
+    max-width: calc(50% - 70px);
     aspect-ratio: 1;
-    margin: 4%;
+    margin: 12px 0 0;
     padding: 0;
     box-shadow: 0 2px 9px #080f0bc9;
     cursor: zoom-in;
@@ -25,17 +25,7 @@
 .mini-map svg, .mini-map__diagram svg { width: 100%; height: 100%; }
 .mini-map__branches { stroke: var(--branch); }
 .mini-map__path { stroke: var(--walked); }
-.mini-map__room { fill: var(--walked); stroke: #162e20; stroke-width: 1.5; }
+.mini-map__room { fill: var(--walked); stroke: var(--color-on-accent); stroke-width: 1.5; }
 .mini-map__diagram { height: min(58vw, 36dvh, 310px); }
 .mini-map-dialog .maze-dialog__body { display: grid; gap: 8px; }
-.mini-map-dialog strong { color: var(--color-accent-text); }
-.mini-map__legend { display: flex; flex-wrap: wrap; gap: 2px 16px; }
-.mini-map__legend span { display: flex; gap: 6px; align-items: center; }
-.mini-map__legend span::before {
-    content: "";
-    width: 22px;
-    height: 6px;
-    background: var(--walked);
-    border-radius: 5px;
-}
-.mini-map__legend span + span::before { height: 3px; background: var(--branch); }
+.mini-map-dialog strong { color: var(--color-accent-text); text-align: center; }

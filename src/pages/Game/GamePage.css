@@ -85,7 +85,7 @@
 .passage {
     --edge-space: clamp(44px, 5vw, 60px);
     grid-template-columns: var(--edge-space) minmax(0, 412px) var(--edge-space);
-    grid-template-rows: var(--edge-space) auto var(--edge-space);
+    grid-template-rows: var(--edge-space) auto minmax(var(--edge-space), auto);
     gap: 0;
     align-items: center;
     justify-content: center;
