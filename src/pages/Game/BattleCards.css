@@ -323,8 +323,17 @@
 }
 .battle-intent .battle-card__text { font-size: 12px; gap: 2px; }
 .battle-intent .battle-card__text strong { font-size: 12.5px; }
-.battle-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
-.battle-dodge { color: var(--color-accent-text); border-color: #617767; }
+.battle-links { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+.battle-dodge { flex: none; color: var(--color-accent-text); border-color: #617767; }
+.battle-skip {
+    color: #f1d5ac;
+    background: #2b2620;
+    border-color: #867457;
+    padding-block: 4px;
+    white-space: normal;
+    text-wrap: balance;
+    line-height: 1.15;
+}
 @container arena (max-width: 360px) {
     .battle-links .maze-button { padding-inline: 8px; font-size: 13px; }
 }

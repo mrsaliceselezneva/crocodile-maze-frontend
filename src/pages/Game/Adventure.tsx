@@ -150,9 +150,9 @@ export function Player({ hero, battle, userId, squad, skip, ...controls }: Contr
                 ? <button className="maze-button" type="button" disabled={controls.busy}
                     onClick={event => { if (event.detail <= 1) skip(); }}>{squadText.skip}</button>
                 : <p className="squad-wait">{squadText.skipHint}</p>
-                : <button className="maze-button maze-button--quiet" type="button" disabled={controls.busy}
+                : <button className="maze-button battle-skip" type="button" data-action="END_TURN" disabled={controls.busy}
                     onClick={event => { if (event.detail <= 1) controls.act({ action: "END_TURN" }); }}>
-                    {battle.remaining === 2 ? text.skipTurn : text.endTurn}
+                    {battle.remaining === 2 ? text.skipTurn : text.skipRemaining}
                 </button>}
         </div>
     </section>;

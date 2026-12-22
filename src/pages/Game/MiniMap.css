@@ -16,11 +16,15 @@
     /* Оставляем по центру место для нижней стрелки шириной до 130px. */
     max-width: calc(50% - 70px);
     aspect-ratio: 1;
-    margin: 12px 0 0;
+    margin: 0 0 12px;
+    transform: translateY(-10%);
+    transition: transform .18s ease;
     padding: 0;
     box-shadow: 0 2px 9px #080f0bc9;
     cursor: zoom-in;
 }
+/* При наклоне оставляем место для правого нижнего угла карточки. */
+.passage__card:is([data-tilt="RIGHT"], [data-tilt="DOWN"]) + .mini-map { transform: translateY(12px); }
 .mini-map:is(:hover, :focus-visible) { border-color: var(--branch); }
 .mini-map svg, .mini-map__diagram svg { width: 100%; height: 100%; }
 .mini-map__branches { stroke: var(--branch); }
