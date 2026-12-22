@@ -1,5 +1,6 @@
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, adminUsers } from "@/i18n";
+import type { AdminUser } from "../Admin/users/users";
 import CodeforcesHandle from "./CodeforcesHandle";
 import RequestActions from "./RequestActions";
 import type { useRegistrationDecision, useRegistrationRequests } from "./useRegistrationRequests";
@@ -7,11 +8,13 @@ import type { useRegistrationDecision, useRegistrationRequests } from "./useRegi
 type Props = {
     requests: ReturnType<typeof useRegistrationRequests>;
     decision: ReturnType<typeof useRegistrationDecision>;
+    adminId: number;
+    onDelete: (row: AdminUser) => void;
 };
 
 const text = account.requests;
 
-export default function RegistrationRequests({ requests, decision }: Props) {
+export default function RegistrationRequests({ requests, decision, adminId, onDelete }: Props) {
     const { rows, filter, query } = requests;
     if (!rows) return null;
     if (!rows.length) {
@@ -42,7 +45,11 @@ export default function RegistrationRequests({ requests, decision }: Props) {
                             </div>
                         </th>
                         <td className="requests__handle"><CodeforcesHandle username={row.username} /></td>
-                        <td><RequestActions row={row} decision={decision} /></td>
+                        <td>
+                            <RequestActions row={row} decision={decision}
+                                onDelete={row.id === adminId || row.registration_status === null ? undefined
+                                    : () => onDelete({ ...row, role: "GUEST", registration_status: row.registration_status ?? "PENDING" })} />
+                        </td>
                     </tr>
                 ))}
             </tbody>

@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { adminRequest, type AdminPage } from "../../../api/admin.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
 import { readSummary, type MazeSummary } from "../mazes/model.ts";
+import { creatorHandle } from "../person.ts";
 import { readAdminUser, type AdminUser } from "../users/users.ts";
 import {
     batchLimit, fullName, maxSteps, pageParams, readGroup, resources,
@@ -68,7 +69,8 @@ export async function candidates(
     const page = await adminRequest<AdminPage<MazeSummary>>(client, userId, "mazes", { query, signal });
     const results = page.results.map(readSummary).map(maze => {
         if (maze.status === "DRAFT" || (mine && !maze.can_edit)) throw new Error(text.invalid);
-        return { id: maze.id, title: maze.code, subtitle: maze.width + " × " + maze.height };
+        const size = maze.width + " × " + maze.height;
+        return { id: maze.id, title: maze.code, subtitle: maze.creator ? size + " · " + creatorHandle(maze.creator) : size };
     });
     return { count: page.count, results };
 }

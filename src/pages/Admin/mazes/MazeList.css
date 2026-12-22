@@ -89,6 +89,7 @@
 .maze-list thead { color: #c4c9bf; font-size: 15px; }
 .maze-list thead th { height: 62px; font-weight: 550; }
 .maze-list tbody th { font-size: 23px; text-align: left; }
+.maze-list td.creator-cell { max-width: 21ch; font-size: 15px; }
 .maze-list tbody tr { cursor: pointer; }
 .maze-list tbody tr[data-status="IN_USE"] { color: #b6bdb5; }
 .maze-list tbody tr:is(:hover, :focus-within) { background: #242d26; }
@@ -118,7 +119,7 @@
     .maze-list__tools .maze-button { padding-inline: 12px; font-size: 14px; }
 }
 
-@container maze-list (max-width: 730px) {
+@container maze-list (max-width: 820px) {
     .maze-list table, .maze-list tbody { display: block; }
     .maze-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .maze-list tbody tr {
@@ -133,9 +134,11 @@
     .maze-list tbody tr > :is(th, td) { padding: 0; height: auto; border: 0; }
     .maze-list tbody th { grid-area: 1 / 1 / 2 / 4; }
     .maze-list td:nth-child(2) { grid-area: 2 / 1 / 3 / 4; color: #c4c9bf; }
-    .maze-list td:nth-child(n+3):nth-child(-n+5) { grid-column: span 2; grid-row: 3; margin-top: 8px; }
-    .maze-list td:nth-child(6) { grid-area: 1 / 4 / 3 / 7; }
-    .maze-list td:last-child { grid-area: 1 / 7 / 4 / 8; }
+    .maze-list td.creator-cell { grid-area: 3 / 1 / 4 / 7; max-width: none; color: #c4c9bf; font-size: 13px; }
+    .maze-list td.creator-cell > span { display: inline; }
+    .maze-list td:nth-child(n+4):nth-child(-n+6) { grid-column: span 2; grid-row: 4; margin-top: 8px; }
+    .maze-list td:nth-child(7) { grid-area: 1 / 4 / 3 / 7; }
+    .maze-list td:last-child { grid-area: 1 / 7 / 5 / 8; }
     .maze-list__tools { margin-bottom: 0; gap: 8px; }
 }
 

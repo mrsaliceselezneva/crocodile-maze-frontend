@@ -6,8 +6,9 @@ import Confirm from "@/components/Controls/Confirm";
 import Icon from "@/components/Controls/Icon";
 import Pagination from "@/components/Controls/Pagination";
 import { useToast } from "@/components/Controls/useToast";
-import { common, mazes as text } from "@/i18n";
+import { admin, common, mazes as text } from "@/i18n";
 import { defaultPageSize, pageCount, readPageSize } from "@/pagination";
+import CreatorCell from "../CreatorCell";
 import MazeActions from "./MazeActions";
 import { changeMaze, type MazeChange } from "./requests";
 import { readSummary, type MazeAction, type MazeStatus, type MazeSummary } from "./model";
@@ -37,6 +38,7 @@ function MazeRow({ row, busy, onOpen, onAction }: RowProps) {
         <tr data-status={row.status} aria-busy={busy} onClick={() => !busy && onOpen(row.id)}>
             <th scope="row">{row.code}</th>
             <td>{row.width} × {row.height}</td>
+            <CreatorCell creator={row.creator} />
             <td><span title={text.monsters}><Icon name="beast" />{monsters}</span></td>
             <td><span title={text.chests}><Icon name="treasure" />{row.chests}</span></td>
             <td><span title={text.camps}><Icon name="camp" />{row.camps}</span></td>
@@ -148,7 +150,7 @@ export default function MazeList({ userId, onOpen }: Props) {
                     <table>
                         <thead>
                             <tr>
-                                {[text.code, text.size, text.monsters, text.chests, text.camps, text.statusTitle]
+                                {[text.code, text.size, admin.creator, text.monsters, text.chests, text.camps, text.statusTitle]
                                     .map(label => <th key={label} scope="col">{label}</th>)}
                                 <th scope="col" aria-label={text.actions} />
                             </tr>

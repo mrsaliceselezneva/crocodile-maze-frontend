@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { adminRequest } from "../../../api/admin.ts";
 import { admissionRoles, type AdmissionRole, type RegistrationFields, type User } from "../../../api/auth.ts";
 import { isAvatar } from "../../../api/avatar.ts";
 import { adminUsers as text } from "../../../i18n/index.ts";
@@ -37,7 +39,7 @@ export const roleChanges = {
     makeTeacher: { endpoint: "make-teacher", target: "TEACHER" },
     makeStudent: { endpoint: "make-student", target: "STUDENT" },
     returnToGuest: { endpoint: "return-to-guest", target: "GUEST" },
-} as const satisfies Record<Exclude<RowAction, "password" | "approve" | "accept">, {
+} as const satisfies Record<Exclude<RowAction, "password" | "approve" | "accept" | "delete">, {
     endpoint: string;
     target: Exclude<User["role"], "ADMIN">;
 }>;
@@ -75,8 +77,16 @@ export function rowActions(row: AdminUser, adminId: number): RowAction[] {
     if (row.role === "GUEST" || row.role === "STUDENT") actions.push("makeTeacher");
     if (row.role === "TEACHER") actions.push("makeStudent");
     if (row.role === "STUDENT" || row.role === "TEACHER") actions.push("returnToGuest");
-    actions.push("password");
+    actions.push("password", "delete");
     return actions;
+}
+
+export async function deleteUser(client: QueryClient, adminId: number, row: AdminUser, confirmation: string) {
+    if (!rowActions(row, adminId).includes("delete")) throw new Error(text.deleteProtected);
+    if (confirmation !== row.username) throw new Error(text.deleteMismatch);
+    // Удаляем только если хендл, роль и состояние заявки не изменились с открытия диалога.
+    const body = { username: row.username, role: row.role, registration_status: row.registration_status ?? null };
+    await adminRequest<void>(client, adminId, `users/${row.id}/delete/`, { method: "POST", body });
 }
 
 export function actionConsequence({ action, row }: UserDialogState, adminId: number, role: AdmissionRole = admissionRoles[0]) {

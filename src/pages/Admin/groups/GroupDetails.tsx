@@ -115,9 +115,9 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                                                 <Icon name="finish" />{map.finished} {text.of} {group.student_count}
                                             </button>
                                         </td>
-                                        <td>{map.winner ? <>
-                                            <CodeforcesHandle username={map.winner} />
-                                            {map.won_at && <small><GameTime at={map.won_at} /></small>}
+                                        <td>{map.won_at ? <>
+                                            {map.winner ? <CodeforcesHandle username={map.winner} /> : text.unavailableWinner}
+                                            <small><GameTime at={map.won_at} /></small>
                                         </> : "—"}</td>
                                         <td>
                                             <button className="maze-button maze-button--icon maze-button--quiet"

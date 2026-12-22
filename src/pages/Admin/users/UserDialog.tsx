@@ -9,7 +9,7 @@ import Dialog from "@/components/Controls/Dialog";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, auth, errors, adminUsers as text } from "@/i18n";
 import AdmissionRolePicker from "./AdmissionRolePicker";
-import { actionConsequence, profileBody, roleChanges, type UserDialogState } from "./users";
+import { actionConsequence, deleteUser, profileBody, roleChanges, type UserDialogState } from "./users";
 import "./UserDialog.css";
 
 type Props = {
@@ -18,7 +18,7 @@ type Props = {
     onClose: () => void;
     onSuccess: (message: string) => void;
 };
-type Values = RegistrationFields & { repeat: string };
+type Values = RegistrationFields & { repeat: string; confirmation: string };
 type Issues = Partial<Record<keyof Values | "role", string>>;
 
 const { fields, validation } = auth;
@@ -31,7 +31,7 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
     const [role, setRole] = useState<AdmissionRole>(admissionRoles[0]);
     const [values, setValues] = useState<Values>({
         first_name: row?.first_name ?? "", last_name: row?.last_name ?? "",
-        username: row?.username ?? "", password: "", repeat: "",
+        username: row?.username ?? "", password: "", repeat: "", confirmation: "",
     });
     const [issues, setIssues] = useState<Issues>({});
     const [visible, setVisible] = useState<keyof Values>();
@@ -40,13 +40,17 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
     const password = action === "create" || action === "password";
     const confirming = review || !(identity || password);
     const admission = action === "approve" || action === "accept";
-    const nextRole = identity || password ? null : admission ? role : roleChanges[action].target;
+    const deleting = action === "delete";
+    const unconfirmed = deleting && values.confirmation !== row.username;
+    const nextRole = identity || password || deleting ? null : admission ? role : roleChanges[action].target;
 
     async function saveUser() {
         if (action === "create") {
             await adminRequest(client, adminId, "users/", { method: "POST", body: profileBody(values, role) });
         } else if (action === "edit") {
             await adminRequest(client, adminId, `users/${row.id}/`, { method: "PATCH", body: profileBody(values) });
+        } else if (deleting) {
+            await deleteUser(client, adminId, row, values.confirmation);
         } else if (action === "approve") {
             await adminRequest<void>(client, adminId, `users/${row.id}/approve/`, { method: "POST", body: { role } });
         } else if (action === "accept") {
@@ -81,11 +85,14 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
         async onSuccess() {
             if (row?.id === adminId) await client.invalidateQueries(sessionQuery);
             if (action !== "password") await refreshLists();
-            onSuccess(action === "create" ? text.success.create[role] : text.success[action].replace("{role}", text.roles[role]));
+            onSuccess(action === "create" ? text.success.create[role]
+                : deleting ? text.success.delete.replace("{handle}", () => row.username)
+                : text.success[action].replace("{role}", text.roles[role]));
         },
         onError(error) {
             setReview(false);
-            if (nextRole) void refreshLists();
+            if (nextRole || deleting) void refreshLists();
+            if (deleting) setValues(current => ({ ...current, confirmation: "" }));
             if (error instanceof AdminApiError) {
                 const fields = Object.entries(error.fields).map(([field, messages]) => [field, messages.join(" ")]);
                 reportIssues(Object.fromEntries(fields));
@@ -101,7 +108,7 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (save.isPending) return;
+        if (save.isPending || unconfirmed) return;
         const problems: Issues = {};
         if (identity) {
             problems.first_name = validateText(values.first_name, validation.firstNameRequired);
@@ -123,6 +130,8 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
         const id = `admin-user_${name}`;
         const secret = name === "password" || name === "repeat";
         const hint = name === "password" ? passwordHint : undefined;
+        const error = name === "confirmation" && deleting && !row.username.startsWith(values.confirmation)
+            ? text.deleteMismatch : issues[name];
         return (
             <div className="maze-field">
                 <label htmlFor={id}>{label}</label>
@@ -131,8 +140,8 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
                         className="maze-input" id={id} name={name} value={values[name]} required
                         type={secret && visible !== name ? "password" : "text"}
                         autoComplete={secret ? "new-password" : "off"} autoCapitalize="none" spellCheck={false}
-                        disabled={save.isPending} aria-invalid={!!issues[name]}
-                        aria-describedby={issues[name] || hint ? id + "-help" : undefined}
+                        disabled={save.isPending} aria-invalid={!!error}
+                        aria-describedby={error || hint ? id + "-help" : undefined}
                         onChange={event => {
                             const value = event.target.value;
                             setValues({ ...values, [name]: value });
@@ -147,20 +156,20 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
                             onToggle={() => setVisible(visible === name ? undefined : name)} />
                     )}
                 </div>
-                {(issues[name] || hint) && (
-                    <small id={id + "-help"} className={issues[name] ? "maze-error" : undefined}>{issues[name] || hint}</small>
+                {(error || hint) && (
+                    <small id={id + "-help"} className={error ? "maze-error" : undefined}>{error || hint}</small>
                 )}
             </div>
         );
     }
 
     const consequence = actionConsequence(dialog, adminId, role);
-    const ok = confirming ? text.action[action]
+    const ok = deleting ? text.deleteForever : confirming ? text.action[action]
         : action === "create" ? text.create : action === "edit" ? text.save : text.continue;
 
     return (
         <Dialog
-            title={confirming ? text.confirmTitle : text.action[action]}
+            title={deleting ? text.deleteTitle : confirming ? text.confirmTitle : text.action[action]}
             className="user-dialog" onClose={onClose} busy={save.isPending}
             footer={
                 <>
@@ -168,7 +177,8 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
                         onClick={review ? () => setReview(false) : onClose}>
                         {review ? text.back : account.requests.cancel}
                     </button>
-                    <button className="maze-button maze-button--accent" type="submit" form="admin-user" disabled={save.isPending}>
+                    <button className={`maze-button ${deleting ? "maze-button--primary" : "maze-button--accent"}`}
+                        type="submit" form="admin-user" disabled={save.isPending || unconfirmed}>
                         {ok}
                     </button>
                 </>
@@ -192,6 +202,7 @@ export default function UserDialog({ adminId, dialog, onClose, onSuccess }: Prop
                         }}
                     />
                 ) : confirming && <p>{consequence}</p>}
+                {deleting && field("confirmation", text.deleteConfirmation.replace("{handle}", () => row.username))}
                 {identity && (
                     <>
                         <div className="user-dialog__names">

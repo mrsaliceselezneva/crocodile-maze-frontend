@@ -22,8 +22,8 @@ import "./GamePage.css";
 type Open = (id?: number) => void;
 
 function Result({ maze }: { maze: Assignment }) {
-    if (!maze.winner) return null;
-    return <p className="game-note">{text.winner} · {maze.winner}
+    if (!maze.winner && !maze.won_at) return null;
+    return <p className="game-note">{maze.winner ? <>{text.winner} · {maze.winner}</> : text.deletedWinner}
         {!maze.closed && <> · {text.deadline}</>}</p>;
 }
 
@@ -133,7 +133,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {!run.camping && journal}
             </>}
         </div>
-        {(ended || run.winner) && <aside>
+        {(ended || run.winner || run.won_at) && <aside>
             {ended && <section className="game-panel game-result" role="status">
                 <h2><Icon name="finish" /> {run.finished_at ? text.completed : text.late}</h2>
                 <Result maze={run} />

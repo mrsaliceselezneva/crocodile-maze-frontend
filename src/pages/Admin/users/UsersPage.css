@@ -59,6 +59,15 @@ th[aria-sort="descending"] .users-sort span::after {
 .users-table .requests__handle small { display: block; color: var(--color-text-muted); }
 .users-actions { justify-content: flex-end; }
 
+.admin-users .requests__actions { gap: 5px; }
+.admin-users .users-delete { color: #ffa08a; }
+
+.admin-users .users-delete:is(:hover, :focus-visible):enabled {
+    background: #e45b3d20;
+    border-color: var(--color-primary);
+    color: #ffb7a3;
+}
+
 @container users (min-width: 731px) and (max-width: 920px) {
     .users-table :is(th, td) {
         padding-inline: 9px;

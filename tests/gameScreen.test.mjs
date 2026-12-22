@@ -77,6 +77,10 @@ test("экран ученика различает проход, сундук, �
     const waiting = render(winner, { results: [winner, { ...next, locked: true }] });
     assert.match(waiting, /Лабиринт закроется в полночь/);
     assert.doesNotMatch(waiting, /Следующий лабиринт/);
+    const anonymous = { winner: null, won_at: "2026-12-22T12:07:00+04:00" };
+    for (const url of ["/game", "/game?run=1"]) {
+        assert.match(render(anonymous, {}, url), /Аккаунт победителя удалён · Лабиринт закроется в полночь/);
+    }
     const closed = { ...winner, closed: true };
     assert.match(render(closed, { results: [closed, next] }), /Следующий лабиринт/);
     assert.match(render({}, {}, "/game"), /aria-label="Продолжить"[^>]*><span class="game-resume">Продолжить<\/span>/);

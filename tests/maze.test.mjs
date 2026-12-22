@@ -14,6 +14,19 @@ const draft = {
     camps: 0, chests: 0, merchants: 0, monsters: [], mimics: [],
 };
 
+test("создатель читается с сервера, но не попадает в сохранение лабиринта", () => {
+    const creator = { id: 7, username: "fox", first_name: "Иван", last_name: "Лис" };
+    const data = { ...emptyMaze(3, 2), ...draft };
+    for (const value of [creator, null, undefined]) {
+        const maze = readMaze({ ...data, creator: value });
+        assert.equal(maze.creator, value);
+        assert.ok(!("creator" in saveRequest(maze, "DRAFT", maze).body));
+    }
+    for (const value of [0, "fox", {}, { ...creator, id: 0 }, { ...creator, username: "" }]) {
+        assert.throws(() => readMaze({ ...data, creator: value }), { message: mazes.invalid });
+    }
+});
+
 test("ручное создание позволяет сохранить неполный черновик и продолжить с его ревизии", () => {
     const empty = emptyMaze(3, 2);
     assert.deepEqual(empty.walls, [0, 0, 0, 0, 0, 0]);

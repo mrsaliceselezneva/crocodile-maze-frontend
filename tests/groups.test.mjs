@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
 import {
-    batchLimit, courseFor, maxSteps, readGroup, studentResult, toggleChoice,
+    batchLimit, courseFor, maxSteps, readGroup, readGroupRow, studentResult, toggleChoice,
 } from "../src/pages/Admin/groups/model.ts";
 import { candidates, changeGroup, grantHistory, groupRequest } from "../src/pages/Admin/groups/requests.ts";
 
@@ -32,6 +32,23 @@ test("создание и переименование группы сохран
     for (const name of ["    ", "a".repeat(151)]) assert.throws(() => groupRequest({ action: "create", name }));
 });
 
+test("создатель группы не зависит от назначенного учителя и не передаётся при записи", () => {
+    const creator = { id: 1, username: "admin", first_name: "", last_name: "" };
+    const teacher = { id: 3, username: "maple", first_name: "Анна", last_name: "Соколова" };
+    const row = { ...group, creator, teacher };
+    assert.equal(readGroupRow(row).creator, creator);
+    assert.equal(readGroup({ ...row, teacher: null }).creator, creator);
+    assert.equal(readGroup({ ...row, creator: null }).creator, null);
+    assert.equal(readGroup({ ...group, teacher }).creator, undefined);
+    for (const invalid of [false, "admin", {}, { ...creator, id: 0 }, { ...creator, username: "" }]) {
+        assert.throws(() => readGroupRow({ ...row, creator: invalid }));
+    }
+    for (const action of ["create", "rename"]) {
+        const request = groupRequest({ action, groupId: group.id, name: "7А", teacherId: teacher.id, creator });
+        assert.deepEqual(request.body, { name: "7А", teacher_id: teacher.id });
+    }
+});
+
 test("очередь сохраняет порядок выбора с разных страниц, повторный выбор переносит карту в конец", () => {
     const first = toggleChoice(new Map(), { id: 23 });
     const second = toggleChoice(first, { id: 3 });
@@ -49,6 +66,7 @@ test("очередь сохраняет порядок выбора с разн�
 
 test("выбор учеников запрашивает активную роль STUDENT, выбор лабиринтов исключает черновики", async t => {
     const row = { ...map, id: map.maze_id, can_edit: true, revision: 1, status: "IN_USE",
+        creator: { id: 1, username: "@birch", first_name: "Анна", last_name: "" },
         camps: 0, merchants: 0, chests: 0, monsters: [], mimics: [] };
     const { client, calls } = api(t,
         { count: 13, results: [{ ...student, role: "STUDENT" }] }, { count: 13, results: [row] },
@@ -56,7 +74,9 @@ test("выбор учеников запрашивает активную рол
     const filter = { page: 2, size: 12, search: "  Аня + &page=1 " };
     const choose = kind => candidates(client, 1, kind, filter, new AbortController().signal);
     assert.equal((await choose("students")).results[0].id, student.id);
-    assert.equal((await choose("mazes")).results[0].id, map.maze_id);
+    const choice = (await choose("mazes")).results[0];
+    assert.equal(choice.id, map.maze_id);
+    assert.equal(choice.subtitle, "5 × 7 · @birch");
     const [users, mazes] = calls.map(call => new URL(call.url, "http://localhost"));
     assert.equal(users.pathname, "/api/admin/users/");
     assert.equal(mazes.pathname, "/api/admin/mazes/");

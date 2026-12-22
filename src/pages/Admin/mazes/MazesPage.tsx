@@ -7,7 +7,8 @@ import Confirm from "@/components/Controls/Confirm";
 import Icon from "@/components/Controls/Icon";
 import { ToastProvider } from "@/components/Controls/Toast";
 import { useToast } from "@/components/Controls/useToast";
-import { account, common, mazes as text } from "@/i18n";
+import { account, admin, common, mazes as text } from "@/i18n";
+import { creatorName } from "../person";
 import { CellPanel, Parameters } from "./BoardPanel";
 import GroupMaze from "./GroupMaze";
 import MazeBoard, { Tool } from "./MazeBoard";
@@ -126,6 +127,9 @@ function Editor({ initial, editing, header, userId, dirty, back, saved }: Props 
                     </>}>
                     {locked ? <Parameters maze={original} /> :
                         <CellPanel userId={userId} selected={selected} grid={grid} change={change} />}
+                    {!locked && original && (
+                        <small className="board-creator">{admin.creator} · {creatorName(original.creator)}</small>
+                    )}
                 </MazeBoard>
             </div>
             {blocker.state === "blocked" && (
