@@ -89,6 +89,7 @@
     "shortEffects": { "COLD_DAMAGE": "Холод", "POISON": "Яд" },
     "maneuver": "Манёвр",
     "dodge": "Уклонение",
+    "dodgeAction": "Уклониться",
     "flee": "Побег",
     "chance": "Шанс {value}%",
     "dodging": "Уклонение готово",

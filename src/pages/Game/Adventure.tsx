@@ -140,6 +140,12 @@ export function Player({ hero, battle, userId, squad, skip, ...controls }: Contr
         </div>
         <BattleCards userId={userId} hero={hero} battle={battle} act={controls.act} busy={controls.busy || waiting} />
         <div className="battle-links">
+            {!waiting && battle.remaining === 1 && !battle.dodging &&
+                <button className="maze-button battle-dodge" type="button" disabled={controls.busy}
+                    title={text.dodgeHint}
+                    onClick={event => { if (event.detail <= 1) controls.act({ action: "DODGE" }); }}>
+                    {text.dodgeAction} · {battle.dodge_chance}%
+                </button>}
             {waiting ? squad.can_skip
                 ? <button className="maze-button" type="button" disabled={controls.busy}
                     onClick={event => { if (event.detail <= 1) skip(); }}>{squadText.skip}</button>

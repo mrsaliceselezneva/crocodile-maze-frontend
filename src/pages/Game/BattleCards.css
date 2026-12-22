@@ -323,7 +323,11 @@
 }
 .battle-intent .battle-card__text { font-size: 12px; gap: 2px; }
 .battle-intent .battle-card__text strong { font-size: 12.5px; }
-.battle-links { display: flex; justify-content: center; margin-top: 10px; }
+.battle-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.battle-dodge { color: var(--color-accent-text); border-color: #617767; }
+@container arena (max-width: 360px) {
+    .battle-links .maze-button { padding-inline: 8px; font-size: 13px; }
+}
 @container arena (min-width: 986px) {
     .game-play:has(.battle-decks[data-spells]) .game-enemy { --portrait: clamp(136px, 22dvh, 238px); }
 }
@@ -377,6 +381,16 @@
 }
 @media (min-width: 761px) and (max-height: 825px) {
     .account:has(.battle-decks[data-spells]) { --page-y: 16px; row-gap: 18px; padding-bottom: 10px; }
+    @container arena (min-width: 986px) {
+        /* На невысоком экране кладём следующий приём рядом с монстром. */
+        .game-enemy:has(.battle-intent) {
+            grid-template-columns: 1fr var(--portrait) 1fr;
+            width: 100%;
+            gap: 48px;
+        }
+        .game-enemy:has(.battle-intent) .battle-portrait { grid-column: 2; }
+        .battle-intent { justify-self: start; margin: 0; }
+    }
     @container arena (max-width: 985px) {
         .game-play:has(.battle-decks[data-spells]) .game-enemy { --portrait: 16dvh; }
         .battle-decks[data-spells] { row-gap: 4px; }
@@ -407,7 +421,7 @@
         row-gap: 8px;
     }
     .game-play[data-battle="true"] .game-turn { gap: 4px; }
-    .game-enemy__art { height: min(14dvh, 85px); }
+    .game-enemy__art { height: clamp(56px, 35dvh - 144px, 85px); }
     .battle-portrait { padding-bottom: 5px; }
     .battle-turn { margin: 0; }
     .battle-links { margin-top: 2px; }

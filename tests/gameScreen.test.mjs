@@ -197,6 +197,7 @@ test("экран ученика различает проход, сундук, �
     const spectator = render({ ...battle, squad: othersTurn });
     assert.match(spectator, /Порядок ходов в отряде.*aria-current="step".*fox.*Ты.*Раунд 3 · Ход @fox/);
     assert.match(spectator, /data-action="DODGE" disabled/);
+    assert.doesNotMatch(spectator, /battle-dodge/);
     assert.doesNotMatch(spectator, /Твой ход|Завершить ход|Выйти из отряда|Пропустить ход напарника/);
     assert.match(render({ ...battle, squad: { ...othersTurn, can_skip: true } }), /Пропустить ход напарника/);
     assert.match(render({ ...battle, squad: { ...othersTurn, turn_id: 1 } }), /Твой ход.*data-action="DODGE"(?! disabled)/);
@@ -251,12 +252,15 @@ test("экран ученика различает проход, сундук, �
     assert.deepEqual([...combat.matchAll(/data-fan="(\w+)"/g)].map(match => match[1]), ["pockets", "hands", "actions"]);
     assert.match(combat, /data-fan="pockets".*data-action="USE".*data-action="SWAP".*data-fan="hands".*data-action="ATTACK"/);
     assert.match(combat, /data-action="DODGE"(?! disabled).*Шанс 60%/);
+    assert.match(combat, /battle-links.*battle-dodge[^>]*>Уклониться · 60%<\/button>.*Завершить ход/);
     assert.match(combat, /data-action="FLEE" disabled.*Шанс 35%/);
     const ready = render({ ...battle, battle: { ...battle.battle, dodging: true } });
     assert.match(ready, /data-action="DODGE" disabled.*Уклонение готово/);
+    assert.doesNotMatch(ready, /battle-dodge/);
     const fresh = render({ ...battle, battle: { ...battle.battle, remaining: 2, flee_chance: 39 } });
     assert.match(fresh, /data-action="FLEE"(?! disabled).*Шанс 39%/);
     assert.match(fresh, /Пропустить ход/);
+    assert.doesNotMatch(fresh, /battle-dodge/);
     assert.match(combat, /data-action="GUARD"/);
     assert.match(combat, /Завершить ход/);
     assert.match(combat, /Раунд 3 · Твой ход/);
