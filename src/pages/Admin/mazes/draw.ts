@@ -1,4 +1,5 @@
 import { mazePaths } from "@/components/Controls/mazePaths";
+import { doorSymbols } from "@/components/doorSymbols";
 import { cellIcons, type MazeGrid, type MazeObject } from "./model";
 import { screenRow, type Hit, type WindowRect } from "./geometry";
 import { cellColors } from "./palette";
@@ -88,6 +89,31 @@ export function drawField(
                     ctx.strokeRect(x + pad, y + pad, side, side);
                 }
             }
+        }
+    }
+    if (grid.doors_enabled) for (const { a, b, key, symbol } of grid.doors ?? []) {
+        const mark = doorSymbols[symbol];
+        const x = ((a % grid.width + b % grid.width) / 2 + .5) * s;
+        const y = ((screenRow(a, grid) + screenRow(b, grid)) / 2 + .5) * s;
+        const shared = objects.has(key);
+        const keyX = (key % grid.width + (shared ? .75 : .5)) * s;
+        const keyY = (screenRow(key, grid) + (shared ? .25 : .5)) * s;
+        // Плашка на ребре и круг на клетке ключа несут тот же знак, что и в игре.
+        for (const door of [true, false]) {
+            ctx.save();
+            ctx.translate(door ? x : keyX, door ? y : keyY);
+            const size = Math.max(3, (door ? .39 : shared ? .33 : .55) * s);
+            ctx.scale(size / 32, size / 32);
+            ctx.beginPath();
+            ctx.roundRect(-16, -16, 32, 32, door ? 3 : 16);
+            ctx.fillStyle = "#191c17";
+            ctx.fill();
+            ctx.strokeStyle = ctx.fillStyle = mark.color;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.translate(-12, -12);
+            ctx.fill(new Path2D(mark.path));
+            ctx.restore();
         }
     }
     if (hover?.edge) {

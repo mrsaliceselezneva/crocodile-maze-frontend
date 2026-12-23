@@ -17,9 +17,11 @@ import Merchant from "./Merchant";
 import Invitations from "./Invitations";
 import useRun from "./useRun";
 import Passage, { MovementLock } from "./Passage";
+import { RaiseSkeleton } from "./Necromancy";
 import Loot from "./Loot";
 import Camp from "./Camp";
 import SquadPanel, { Cellmates, SquadOrder } from "./SquadPanel";
+import squadText from "@/i18n/ru/squads.json";
 import "./GamePage.css";
 
 type Open = (id?: number) => void;
@@ -111,7 +113,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     const fighting = !!run.encounter && !ended;
     const squad = !ended && !run.camping && !run.movement_locked_until ? run.squad : null;
     const cellmates = !ended && run.started && !!run.squad?.cellmates?.length
-        && <Cellmates key={run.position} run={run} userId={userId} manage={play} busy={busy} />;
+        && <Cellmates key={`cellmates-${run.position}`} run={run} userId={userId} manage={play} busy={busy} />;
     const party = squad?.members.length ? squad : null;
     const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} squad={party}
         skip={() => play({ squad: "SKIP" })} {...controls} />;
@@ -127,23 +129,25 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
         <div className="game-turn" aria-busy={busy}>
             {error && <p className="game-panel" role="alert">{error.message}</p>}
             {fighting && run.encounter && run.battle ? <>
-                <Enemy enemy={run.encounter} battle={run.battle} userId={userId} assignment={id} position={run.position} />
+                <Enemy enemy={run.encounter} battle={run.battle} userId={userId}
+                    assignment={id} position={run.position} fallen={run.fallen} />
                 {party && <SquadOrder squad={party} userId={userId} />}
                 {player}
                 {event === "FLEE" && <p role="status" className="game-note">{text.failedFlee}</p>}
                 {cellmates}
             </> : <>
-                {squad && <SquadPanel squad={squad} userId={userId} facing={run.facing}
+                {squad && <SquadPanel key={`squad-${run.position}`} squad={squad} userId={userId} facing={run.facing}
                     merchant={run.cell === "MERCHANT"} manage={play} busy={busy} />}
                 {cellmates}
                 {!ended && run.can_open && !squad?.proposal && <button className="maze-button maze-button--accent game-interact"
                     type="button" disabled={busy} onClick={() => play({ action: "OPEN" })}>
-                    <Icon name="treasure" /> {text.open}
+                    <Icon name="treasure" /> {squad?.leader_id && squad.leader_id !== userId ? squadText.voteOpen : text.open}
                 </button>}
                 {!ended && run.shop && run.cell === "MERCHANT" && !squad?.proposal?.confirmed.includes(userId) &&
                     <Merchant shop={run.shop} userId={userId} assignment={id} votePending={!!squad?.proposal}
                         coins={run.hero.coins} log={run.log} error={error} {...controls} />}
-                <Passage run={run} busy={busy} onMove={direction => play({ direction })} />
+                {!ended && <RaiseSkeleton run={run} {...controls} />}
+                <Passage run={run} busy={busy} userId={userId} onMove={direction => play({ direction })} />
                 {!ended && run.camping && <div className="game-panel game-rest" role="status">
                     <strong>{run.rest_at ? text.resting : text.rested}</strong>
                     <span>{text.covered}</span>

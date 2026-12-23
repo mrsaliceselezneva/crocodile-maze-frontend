@@ -1,0 +1,9 @@
+.game-remains, .game-tracks {
+    position: absolute;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 2px #0e0907);
+}
+.passage__card .game-remains { left: 7%; bottom: 10%; width: 43%; }
+.game-tracks { width: 38%; left: 31%; bottom: 9%; }
+.game-remains + .game-tracks { left: 53%; }
+.battle-portrait > .game-remains { width: 43%; top: 4%; left: -7%; transform: rotate(-12deg); }

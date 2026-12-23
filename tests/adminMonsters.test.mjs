@@ -72,7 +72,7 @@ test("у обычных монстров и мимиков сила, ловко�
 test("старые приёмы получают характеристику по виду урона, защита и лечение обходятся без неё", () => {
     const defaults = {
         DAMAGE: ["strength"], DEFENSE: [], COLD_DAMAGE: ["intellect"], FIRE: ["intellect"],
-        POISON: ["dexterity"], HEAL: [],
+        POISON: ["dexterity"], HEAL: [], DRAIN: ["intellect"],
     };
     const attacks = Object.keys(defaults).map(effect => ({ ...hit, effect, allowed_stats: undefined }));
     const legacy = readMonster({ ...mimic, attacks });

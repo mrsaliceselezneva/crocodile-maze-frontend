@@ -6,6 +6,7 @@ import Select from "@/components/Controls/Select";
 import { common, newMaze as text } from "@/i18n";
 import MazeMonsterCard from "./MazeMonsterCard";
 import NoMimics from "./NoMimics";
+import { DoorOption } from "./DoorOption";
 import { emptyMaze, readGrid, type MazeGrid } from "./model";
 import { useMazeMonsters } from "./useMazeMonsters";
 import "./NewMaze.css";
@@ -107,6 +108,7 @@ export default function NewMaze({ userId, onCreate }: Props) {
     const client = useQueryClient();
     const [method, setMethod] = useState<"manual" | "generation">("manual");
     const [full, setFull] = useState(false);
+    const [doors, setDoors] = useState(false);
     const [width, setWidth] = useState(120);
     const [height, setHeight] = useState(80);
     const [path, setPath] = useState<number>();
@@ -130,7 +132,7 @@ export default function NewMaze({ userId, onCreate }: Props) {
                 method: "POST",
                 body: { width, height, min_path: minPath, ...(full && { ...counts, monsters, mimics }) },
             });
-            return readGrid({ ...data, generation: full ? "FULL" : "QUICK", min_path: minPath });
+            return readGrid({ ...data, doors_enabled: doors, generation: full ? "FULL" : "QUICK", min_path: minPath });
         },
     });
 
@@ -148,7 +150,7 @@ export default function NewMaze({ userId, onCreate }: Props) {
         event.preventDefault();
         if (generate.isPending) return;
         if (generating) generate.mutate(undefined, { onSuccess: onCreate });
-        else onCreate(emptyMaze(width, height));
+        else onCreate({ ...emptyMaze(width, height), doors_enabled: doors });
     }
 
     const error = generate.error;
@@ -189,6 +191,7 @@ export default function NewMaze({ userId, onCreate }: Props) {
                         {generating && <label className="maze-field">{text.path}
                             <NumberInput label={text.path} min={1} max={cells - 1} value={minPath} onChange={setPath} />
                         </label>}
+                        <DoorOption enabled={doors} change={setDoors} />
                     </section>
                     {generating && full && (
                         <div className="new-maze__details">

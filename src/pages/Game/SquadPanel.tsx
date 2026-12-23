@@ -12,6 +12,7 @@ import {
     type Cellmate, type Direction, type Run, type Squad, type SquadCommand,
 } from "./model";
 import "./SquadPanel.css";
+import SquadCoordination from "./SquadCoordination";
 
 type Props = {
     squad: Squad;
@@ -90,6 +91,7 @@ function Roster({ squad, userId, busy, manage }: Props) {
                 {together ? members.map(member => (
                     <span key={member.id} className="squad-member" data-empty={!member.steps}
                         title={member.username + " · " + game.steps + " " + member.steps}>
+                        {member.id === squad.leader_id && <Icon name="crown" />}
                         <span>{member.id === userId ? text.you : member.username}</span>
                         <b><Steps />{member.steps}</b>
                     </span>
@@ -180,6 +182,7 @@ export default function SquadPanel(props: Props & { facing: Direction; merchant:
             </div>
         </div>}
         {(!incoming || !!squad.invited.length) && <Roster key={squad.members.length} {...props} />}
+        {!!squad.members.length && <SquadCoordination key={squad.leader_id ?? "all"} {...props} />}
         {squadSteps(squad) === 0 && <p role="status" className="squad-stopped">{waitingForSteps(squad)}</p>}
         {merchant && !!squad.members.length && <p className="game-note">{text.merchant}</p>}
     </section>;

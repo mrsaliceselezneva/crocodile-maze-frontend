@@ -5,6 +5,14 @@ const light = "#ffe4a8";
 const shade = "#ab6937";
 
 const art = {
+    DRAIN: (
+        <g>
+            <path fill="#67274d" d="M32 6C30 18 12 27 12 41a20 20 0 0 0 40 0C52 28 36 18 32 6Z" />
+            <path fill="#d74861" stroke="none" d="M32 16Q12 38 18 47Q28 62 44 49Q32 47 32 16Z" />
+            <path fill="none" stroke="#ffd0b6" strokeWidth="3" d="M21 43Q19 37 26 31" />
+            <path fill="#98efbc" d="m43 2 3 12 11 4-11 3-3 12-4-12-10-3 10-4Z" />
+        </g>
+    ),
     DAMAGE: (
         <g transform="rotate(-15 32 32)">
             <path d="M13 20 53 21 51 35 43 48H23L12 37 9 28Z" />

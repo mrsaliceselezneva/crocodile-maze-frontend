@@ -1,0 +1,18 @@
+.mobility-button {
+    justify-self: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #6c7553;
+    border-radius: 50%;
+    background: #232d20;
+    color: var(--color-accent-text);
+    font: 650 16px "Maze Sans", var(--sans);
+    cursor: pointer;
+}
+.mobility-button:is(:hover, :focus-visible) { border-color: var(--color-accent-text); }
+.mobility-dialog table { width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; border-collapse: collapse; }
+.mobility-dialog :is(td, th) { padding: 6px 3px; text-align: right; }
+.mobility-dialog tr > th:first-child { text-align: left; }
+.mobility-dialog tbody th { font-weight: 400; }
+.mobility-dialog tfoot { font-weight: 650; color: var(--color-accent-text); border-top: 1px solid #414940; }
+.mobility-dialog p { margin: 10px 0 0; }

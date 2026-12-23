@@ -3,7 +3,7 @@ import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import ItemArtwork from "@/components/ItemCard/ItemArtwork";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
-import { magicHint, magicLabel, spellOnly } from "@/components/ItemCard/item";
+import { automaticSpell, magicHint, magicLabel, usesBlood } from "@/components/ItemCard/item";
 import { inventory, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { hands, slotLabel, type Entry } from "../Inventory/slots";
@@ -46,7 +46,9 @@ function CardFace({ card, userId }: { card: Card; userId: number }) {
             {!!manaCost && <span className="battle-card__mana" data-inactive={inactive}>
                 <Icon name="mana" />{manaCost}
             </span>}
-            {(cast || !manaCost) && <span>{source}</span>}
+            {cast && usesBlood(magic)
+                ? <span className="battle-card__blood" title={items.bloodCost}><Icon name="heart" />1</span>
+                : (cast || !manaCost) && <span>{source}</span>}
         </span>
         <span className="battle-card__art">
             {command.action === "DODGE" || command.action === "FLEE" ? <ManeuverArt action={command.action} />
@@ -56,7 +58,8 @@ function CardFace({ card, userId }: { card: Card; userId: number }) {
                     illustration: card.potionResource === "mana" ? "mana_potion" : undefined, magic_effect: magic }} />}
             {magic && <span className="battle-card__magic" data-magic={magic}>
                 {inactive && !cast ? text.noEnchant : magic === "CRIT" ? text.criticalLuck :
-                    magic === "FUMBLE" ? text.criticalJinx : items.magicEffects[magic]}
+                    magic === "FUMBLE" ? text.criticalJinx : magic === "DRAIN" ? text.drainHealing :
+                    magic === "BONE" ? text.boneBlock : items.magicEffects[magic]}
             </span>}
         </span>
         <span className="battle-card__text">
@@ -128,10 +131,10 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
     });
     held.sort((a, b) => Number(a.entry?.slot === "left_hand") - Number(b.entry?.slot === "left_hand"));
 
-    const spells: Card[] = (hero.spells ?? []).map(spell => {
+    const spells: Card[] = (hero.spells ?? []).filter(spell => spell.magic_effect !== "RAISE").map(spell => {
         const entry = find(spell.id);
         const enchant = enchantment(spell, hero.mana);
-        const automatic = spellOnly(spell.magic_effect);
+        const automatic = automaticSpell(spell.magic_effect);
         const code = spell.magic_effect;
         const title = !mobile && (code === "CRIT" || code === "FUMBLE") && spell.name === items.magicEffects[code]
             ? text.criticalTitles[code] : spell.name;

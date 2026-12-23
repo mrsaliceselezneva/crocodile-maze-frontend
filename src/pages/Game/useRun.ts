@@ -80,7 +80,8 @@ export default function useRun(userId: number, id: number, entering: boolean) {
             }
             if (before) {
                 syncHero(before, run);
-                if (!!before.battle !== !!run.battle || before.hero.loot?.id !== run.hero.loot?.id) {
+                if (!!before.battle !== !!run.battle || before.hero.loot?.id !== run.hero.loot?.id
+                    || (before.squad?.gift && before.squad.gift.item_id !== run.squad?.gift?.item_id)) {
                     void client.invalidateQueries({ queryKey: inventoryKey });
                 }
             }
@@ -103,7 +104,8 @@ export default function useRun(userId: number, id: number, entering: boolean) {
             const before = client.getQueryData<Run>(key);
             updateSummary(run);
             client.setQueryData(key, run);
-            if ("action" in command || run.battle || before?.battle || run.hero.loot) {
+            if ("action" in command || run.battle || before?.battle || run.hero.loot
+                || ("squad" in command && command.squad === "RECEIVE")) {
                 void client.invalidateQueries({ queryKey: inventoryKey });
             }
             syncHero(before, run);

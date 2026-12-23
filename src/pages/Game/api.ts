@@ -63,6 +63,7 @@ export function gameApi(client: QueryClient, userId: number) {
                 const message = validationMessages(data?.detail)[0] || validationMessages(data?.item_id)[0]
                     || validationMessages(data?.offer_index)[0] || validationMessages(data?.discard_ids)[0]
                     || validationMessages(data?.student_id)[0] || validationMessages(data?.action)[0]
+                    || validationMessages(data?.note)[0]
                     || validationMessages(data?.revision)[0];
                 if (response.status === 409 && data?.code === "busy_cell") throw new BusyCellError(message);
                 throw new Error(message || text.error);
@@ -81,12 +82,16 @@ export function gameApi(client: QueryClient, userId: number) {
         squad: (id: number, command: SquadCommand, revision: number) =>
             request<Run>(`${id}/squad`, undefined, {
                 revision, action: command.squad,
-                ...((command.squad === "INVITE" || command.squad === "REVOKE") && { student_id: command.student_id }),
+                ...((command.squad === "INVITE" || command.squad === "REVOKE" || command.squad === "ELECT"
+                    || command.squad === "OFFER") && { student_id: command.student_id }),
+                ...((command.squad === "OFFER" || command.squad === "RECEIVE" || command.squad === "REFUSE"
+                    || command.squad === "WITHDRAW") && { item_id: command.item_id }),
+                ...(command.squad === "NOTE" && { note: command.note }),
             }),
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,
-                ...(["PITCH", "USE", "ATTACK", "CAST", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
+                ...(["PITCH", "RAISE", "USE", "ATTACK", "CAST", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
                     && { item_id: command.item_id }),
                 ...(command.action === "TAKE" && { discard_ids: command.discard_ids }),
                 ...(command.action === "BUY" && { offer_index: command.offer_index }),

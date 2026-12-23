@@ -417,6 +417,7 @@
 }
 @container arena (max-width: 290px) {
     .game-enemy { --portrait: 105px; }
+    .battle-portrait__name { font-size: 14px; }
     .game-enemy:has(.battle-intent) { gap: 20px; }
     .game-enemy .enemy-hearts svg { font-size: 13px; }
     .game-enemy .game-vitals { font-size: 12px; }

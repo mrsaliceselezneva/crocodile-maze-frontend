@@ -1,0 +1,31 @@
+.passage__arrow[data-door]::before { display: none; }
+.door-gate {
+    width: calc(var(--edge-space) - 7px);
+    height: calc(var(--edge-space) - 4px);
+    filter: drop-shadow(0 3px 4px #000b);
+    pointer-events: none;
+}
+.passage__arrow:enabled:is(:hover, :focus-visible) .door-gate { filter: brightness(1.25); }
+.passage .passage__warning--door {
+    width: max-content;
+    max-width: 90%;
+    text-align: center;
+    white-space: normal;
+    background: #31291e;
+    color: #ffda9d;
+    border: 1px solid #8e744e;
+    font-size: 14px;
+}
+.door-keyring {
+    grid-area: 5 / 1 / 6 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px 10px;
+    margin: 5px auto;
+    color: #ecd6ad;
+    font-size: 14px;
+}
+.door-keyring svg { width: 49px; height: 30px; }
+.door-keyring svg[data-found] { filter: drop-shadow(0 0 5px #ffd17a99); }

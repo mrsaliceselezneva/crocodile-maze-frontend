@@ -419,7 +419,7 @@ test("команды сохраняют позицию, нулевой и отр
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
     const commands = [open, hit, potion, buy, buyLarge, { ...buy, offer_index: 3, item_id: 1 },
         take, leave, swap, guard, end, saveCamp, skipCamp, cast, { ...buy, item_id: -7, offer_index: 6 },
-        { action: "DODGE" }, { action: "FLEE" }];
+        { action: "DODGE" }, { action: "FLEE" }, { action: "RAISE", item_id: 24 }];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "/api/game/12/action/");

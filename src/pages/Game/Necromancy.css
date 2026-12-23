@@ -1,0 +1,28 @@
+[data-magic="DRAIN"] { color: #ff9aab; }
+[data-magic="BONE"] { color: #f0d7a4; }
+.skeleton-raise {
+    white-space: normal;
+    background: linear-gradient(110deg, #19312b, #1d2724);
+    border-color: #577d68;
+    color: #b6e4bb;
+    text-align: left;
+}
+.skeleton-raise strong, .skeleton-raise .game-mana, .game-skeleton, .game-skeleton > span,
+.skeleton-companion, .battle-card__blood {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.skeleton-raise strong { flex-wrap: wrap; gap: 8px; }
+.skeleton-raise small { display: block; color: var(--color-text); font-weight: 400; }
+.skeleton-raise .game-mana { color: #97d8ff; }
+.game-skeleton > span, .battle-card__blood { color: #ffa7ab; }
+.game-skeleton {
+    white-space: nowrap;
+    color: #adedb9;
+    font-weight: 650;
+    gap: 5px;
+    font-size: 13px;
+}
+.skeleton-companion { justify-self: center; gap: 10px; font-size: 13px; color: #bfd0ba; }
+.skeleton-companion .game-skeleton { flex: none; }

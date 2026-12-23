@@ -73,6 +73,22 @@ test("экран ученика различает проход, сундук, �
     assert.match(mapped, /mini-map__branches" d="M0 -40l0 15M40 -40l0 15M40 -40l15 0"/);
     assert.match(mapped, /translate\(40 -40\) rotate\(90\)/);
     assert.equal(mapped.match(/mini-map__room/g).length, 1);
+    const marked = render({ cell: "EMPTY", fallen: true, facing: "RIGHT", tracks: [{ direction: "UP", age: 1 }] });
+    assert.match(marked, /class="game-remains"/);
+    assert.match(marked, /Свежие следы · Влево/);
+    const mobility = { worn: 1, packed: 0, agility_bonus: 0, dodge_penalty: 5, flee_penalty: 5 };
+    assert.match(render({ ...battle, battle: { ...battle.battle, mobility } }), /Шансы на манёвр/);
+    const gates = render({
+        steps: 4, facing: "RIGHT", directions: ["RIGHT"],
+        locks: { keys: ["SUN"], found: "SUN", doors: [
+            { direction: "UP", symbol: "LEAF", locked: true },
+            { direction: "RIGHT", symbol: "SUN", locked: false },
+        ] },
+    });
+    assert.match(gates, /data-direction="LEFT" data-door="LEAF"[^>]*Лист · Нужен ключ/);
+    assert.match(gates, /data-direction="UP" data-door="SUN"[^>]*Солнце · Проход открыт/);
+    assert.match(gates, /Ключ найден.*aria-label="Ключ · Солнце"/);
+    assert.doesNotMatch(mapped, /data-door=|door-keyring/);
     const empty = render({}, { results: [] }, "/game");
     assert.match(empty, /Пока нет лабиринтов/);
     const newMap = render({ started: false, moves: 0, revision: 0, width: 24, height: 11 }, {}, "/game");

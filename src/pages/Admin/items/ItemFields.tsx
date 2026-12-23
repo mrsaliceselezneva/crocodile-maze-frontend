@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
-import { hasDamage, hasDefense, magicHint, sizeHint, spellOnly } from "@/components/ItemCard/item";
+import { automaticSpell, hasDamage, hasDefense, magicHint, sizeHint, spellOnly } from "@/components/ItemCard/item";
 import { items as text } from "@/i18n";
 import AllowedStats from "../catalog/AllowedStats";
 import { optionsFor } from "../options";
@@ -38,7 +38,7 @@ function Field({ name, label, children, error }: { name: string; label?: string;
 export default function ItemFields({ values, errors, disabled, imageField, onChange }: Props) {
     const { effects, category, magic_effect } = values;
     const spell = category === "SPELL";
-    const automatic = spellOnly(magic_effect);
+    const automatic = automaticSpell(magic_effect);
     const selected = new Set(effects.map(effect => effect.code));
     const remaining = effectTypes.filter(option => !selected.has(option.value));
 
@@ -126,7 +126,7 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
                     <Select id="item_magic_effect" label={fields.magic_effect} options={spell ? magic : enchantments} value={magic_effect ?? ""}
                         disabled={disabled} onChange={effect => onChange({
                             magic_effect: effect, mana_cost: spell || effect ? values.mana_cost || 1 : 0,
-                            ...(spell && { damage: spellOnly(effect) ? 0 : values.damage || 1 }),
+                            ...(spell && { damage: automaticSpell(effect) ? 0 : values.damage || 1 }),
                         })} />
                 </Field>
                 {(spell || magic_effect) && numberField("mana_cost")}

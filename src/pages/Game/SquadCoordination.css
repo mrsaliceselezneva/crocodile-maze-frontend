@@ -1,0 +1,69 @@
+.party-coordination {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    color: #c8d3c4;
+    font-size: 13px;
+}
+.party-toolbar {
+    display: flex;
+    gap: 6px;
+}
+.party-toolbar .maze-button {
+    padding-inline: 9px;
+    gap: 5px;
+    flex: 1 0 auto;
+    font-size: 13px;
+    max-width: 100%;
+}
+.party-toolbar .maze-button:first-child {
+    flex: 2 1 136px;
+    color: #efd39f;
+    border-color: #796245;
+    background: #2a251e;
+}
+.party-toolbar span { overflow: hidden; text-overflow: ellipsis; }
+.party-toolbar b, .party-coordination li b {
+    color: var(--color-accent-text);
+    background: var(--color-accent-soft);
+    border-radius: 6px;
+    padding-inline: 6px;
+}
+.party-coordination ul {
+    display: grid;
+    gap: 4px;
+    padding: 6px 10px;
+    list-style: none;
+    background: #1b211ef5;
+    border: 1px solid #414940;
+    border-radius: 10px;
+}
+.party-coordination li { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+.party-coordination li span { flex: 1 1 145px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.party-coordination > p, .party-coordination ul { margin: 0; }
+.party-dialog .maze-dialog__body, .party-dialog label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+.party-dialog label { gap: 5px; }
+.party-dialog p { margin: 0; color: #c8d3c4; }
+.party-dialog textarea { resize: vertical; }
+.party-candidate {
+    justify-content: flex-start;
+    white-space: normal;
+    text-align: left;
+}
+.party-candidate small { display: block; font-weight: normal; }
+.party-candidate b { flex: none; margin-left: auto; }
+.party-candidate[aria-pressed="true"], .passage__arrow[aria-pressed="true"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.passage__arrow[aria-pressed="true"]::before { filter: brightness(1.7); }
+@media (max-width: 405px) {
+    .party-toolbar .maze-button { padding-inline: 5px; }
+    .party-toolbar .maze-button:not(:first-child) svg,
+    .squad-member > svg { display: none; }
+}

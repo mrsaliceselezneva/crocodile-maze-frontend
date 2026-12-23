@@ -7,6 +7,7 @@ import { account, admin, common, mazes as text, monsters as monsterText } from "
 import { creatorName } from "../person";
 import MazeMonsterCard from "./MazeMonsterCard";
 import NoMimics from "./NoMimics";
+import { DoorList, DoorOption } from "./DoorOption";
 import {
     bindChests, coordinates, cellIcons, isEncounter, monsterForCell, setCell, unboundChest, type CellType, type Encounter,
     type MazeGrid, type SavedMaze,
@@ -55,6 +56,8 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
 
     return (
         <>
+            <DoorOption enabled={!!grid.doors_enabled} change={enabled => change({ ...grid, doors_enabled: enabled })} />
+            <DoorList grid={grid} />
             <h2>{text.cellType}<span aria-live="polite">{coordinates(selected, grid.width)}</span></h2>
             <div className="board-cells">
                 {(Object.keys(cellIcons) as CellType[]).map(type => (
@@ -161,6 +164,7 @@ export function Parameters({ maze }: { maze: SavedMaze }) {
     return (
         <>
             <h2>{text.parameters}</h2>
+            <DoorList grid={maze} />
             <dl className="board-legend">
                 <div className="board-creator"><dt>{admin.creator}</dt><dd>{creatorName(maze.creator)}</dd></div>
                 <div className="board-full-size"><dt>{text.fieldSize}</dt><dd>{maze.width} × {maze.height}</dd></div>

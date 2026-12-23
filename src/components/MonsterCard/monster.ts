@@ -36,6 +36,7 @@ export function defaultAttackStats(effect: Attack["effect"]): Stat[] {
         case "DAMAGE": return ["strength"];
         case "POISON": return ["dexterity"];
         case "FIRE":
+        case "DRAIN":
         case "COLD_DAMAGE": return ["intellect"];
         default: return [];
     }
