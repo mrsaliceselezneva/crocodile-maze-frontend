@@ -72,7 +72,9 @@ export default function MonsterCard({ monster, image, footer, compact }: Props) 
                 {(mimic || boss) && (
                     <div className="monster-card__loot">
                         <Icon name="chest" />
-                        <span>{monster.drop_item_name || (boss ? text.bossReward : text.fields.drop_item_id)}</span>
+                        <span>{monster.drop_item_name || (boss ? text.bossReward : text.fields.drop_item_id)}
+                            {mimic && monster.drop_item_available && <small>{text.mimicChance}</small>}
+                        </span>
                         <b>{monster.drop_item_available ? `${stat(monster.drop_chance)}%` : "—"}</b>
                     </div>
                 )}

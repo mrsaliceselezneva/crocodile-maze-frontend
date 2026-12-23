@@ -32,7 +32,7 @@ function DropOption({ item, boss, userId, selected, onSelect }: Omit<Props, "onC
             <span>{item.name}
                 <small>{items.rarities[item.rarity]} · {boss && item.category
                     ? (item.armor_part ? items.armorParts[item.armor_part] : gameCategories[item.category])
-                    : `${text.fields.drop_chance} ${item.chance}%`} · #{item.id}</small>
+                    : `${text.mimicChance} ${item.chance}%`} · #{item.id}</small>
             </span>
             {selected === item.id && <Icon name="check" />}
         </button>

@@ -66,9 +66,13 @@ test("редакторы и карточки показывают выбор х�
         assert.ok(!input.includes('max=') && input.includes('value="' + monster[name] + '"'));
     }
     assert.match(form, /id="monster_attacks_1_value"[^>]*value="1000001"/);
-    const mimic = render(MonsterFields, { ...props, values: { ...monster, kind: "MIMIC", radius: 0,
-        drop_item_id: 7, drop_item_name: "Клинок", drop_item_available: true, drop_chance: 37 } });
-    assert.match(mimic, /<output id="monster_drop_chance">37%<\/output>/);
+    const chest = { ...monster, kind: "MIMIC", radius: 0,
+        drop_item_id: 7, drop_item_name: "Клинок", drop_item_available: true, drop_chance: 37 };
+    const mimic = render(MonsterFields, { ...props, values: chest });
+    assert.match(mimic, /Шанс после победы.*<output id="monster_drop_chance">37%<\/output>/);
+    assert.match(mimic, /без боя — до 5%.*дороже оружие, тем ниже шанс.*Без боя монет нет/);
+    assert.match(mimic, /один раз на всю группу.*отказался/);
+    assert.match(render(MonsterCard, { monster: chest, image: null }), /Клинок.*Шанс после победы.*37%/);
     assert.doesNotMatch(mimic, /<input[^>]*id="monster_drop_chance"/);
     assert.doesNotMatch(mimic, /id="monster_radius"/);
     assert.doesNotMatch(form, /monster_attacks_[02]_allowed_stats/);

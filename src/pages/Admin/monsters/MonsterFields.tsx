@@ -180,7 +180,7 @@ export default function MonsterFields(props: Props) {
                         </button>
                     </Field>
                     {boss && number("points")}
-                    <Field name="drop_chance" label={fields.drop_chance}>
+                    <Field name="drop_chance" label={boss ? fields.drop_chance : text.mimicChance}>
                         <output id="monster_drop_chance">
                             {values.drop_item_available ? `${values.drop_chance}%` : "—"}
                         </output>

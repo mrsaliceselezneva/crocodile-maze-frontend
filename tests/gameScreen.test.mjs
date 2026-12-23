@@ -155,6 +155,18 @@ test("экран ученика различает проход, сундук, �
     assert.match(chest, /Открыть сундук/);
     assert.doesNotMatch(chest, /Мимик|Клык|>\s*Сундук\s*<|Твои показатели|Зелье ×2|data-action="USE"/);
     assert.doesNotMatch(render({ cell: "CHEST", can_open: false }), /passage__overlay|Открыть сундук/);
+    const sword = { id: 22, name: "Меч", category: "WEAPON", armor_part: null, size: "SMALL",
+        rarity: "RARE", defense: null, damage: 5, allowed_stats: ["strength"], description: "", effects: [], action_type: "QUICK" };
+    for (const event of ["OPEN", null]) {
+        const opened = { event, battle: null, encounter: null, cell: "EMPTY", can_open: false };
+        const found = render({ ...opened, log: ["Сундук открылся без боя.", "Получено «Меч»."] });
+        assert.match(found, /game-journal.*Сундук открылся без боя\..*Получено «Меч»\./);
+        assert.doesNotMatch(found, /passage__overlay|Открыть сундук|battle-player|role="dialog"|Новая добыча/);
+        const pending = render({ ...opened, hero: { ...hero, loot: sword },
+            log: ["Сундук открылся без боя.", "Освободи место в рюкзаке, чтобы забрать «Меч»."] }, { loot_assignment_id: 1 });
+        assert.match(pending, /Новая добыча.*Сундук открылся без боя\..*Освободи место в рюкзаке, чтобы забрать «Меч»\./);
+        assert.doesNotMatch(pending, /Открыть сундук|battle-player|data-direction=/);
+    }
     const wounded = render({ cell: "EMPTY", hero: { ...hero, health: 5 } });
     assert.doesNotMatch(wounded, /Твои показатели/);
     const combat = render({ ...battle, event: "OPEN", hero: { ...hero, health: 5 } });
@@ -468,7 +480,7 @@ test("редактор и обе карточки показывают ради�
             assert.match(editor, /Награда босса.*Панцирь/);
             assert.match(editor, /id="monster_points"[^>]*min="1"[^>]*value="13"/);
             assert.match(editor, /<output id="monster_drop_chance">100%<\/output>/);
-            assert.doesNotMatch(editor, /Оружие мимика/);
+            assert.doesNotMatch(editor, /Оружие мимика|Шанс после победы|без боя|до 5%/);
         }
         assert.doesNotMatch(editor, /_weight/);
         assert.equal(editor.split("50%").length - 1, 2);

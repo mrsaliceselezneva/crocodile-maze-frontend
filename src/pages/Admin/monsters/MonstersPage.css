@@ -69,7 +69,7 @@
     color: #b4bcaf;
 }
 .monster-drop {
-    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-columns: minmax(0, 1fr) max-content;
     padding: 9px 10px;
     gap: 5px 10px;
     border: 1px solid #49573f;
@@ -134,7 +134,13 @@
 }
 @container monster-fields (max-width: 354px) {
     .monster-identity { grid-template-columns: minmax(0, 1fr); }
-    .monster-drop { padding: 8px; grid-template-columns: minmax(0, 1fr) 72px; }
+    .monster-drop { padding: 8px; grid-template-columns: minmax(0, 1fr); }
+    .monster-drop:not([data-boss]) .maze-field:nth-child(2) {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .monster-drop:not([data-boss]) output { min-height: 0; }
     .monster-drop .maze-button { gap: 4px; padding-inline: 6px; }
     .monster-drop .maze-button svg:first-child { display: none; }
 }

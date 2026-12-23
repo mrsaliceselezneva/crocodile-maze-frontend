@@ -55,6 +55,7 @@
 }
 .monster-card__loot svg, .monster-card__loot b { color: var(--rarity); }
 .monster-card__loot b { margin-left: auto; }
+.monster-card__loot small { display: block; color: var(--color-text-muted); }
 .monster-card footer { flex-wrap: wrap; align-items: center; }
 
 /* Рядом с выбором вида имя уже есть в списке. Под ним оставляем портрет и боевые параметры. */

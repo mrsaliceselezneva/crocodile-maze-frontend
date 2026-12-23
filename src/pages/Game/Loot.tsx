@@ -128,7 +128,7 @@ export default function Loot({ loot, reward, userId, assignment, act, busy, erro
                     {marked.length ? text.exchange : text.take}
                 </button>
             </>}>
-            {reward && <p className="loot-reward" role="status"><Icon name="coin" /> {reward}</p>}
+            {reward && <p className="loot-reward" role="status"><Icon name="chest" /> {reward}</p>}
             <ItemCard item={item} />
             <section className="loot-inventory">
                 <h3>{spell ? text.book : text.inventory}</h3>

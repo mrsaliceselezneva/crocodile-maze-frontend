@@ -113,7 +113,8 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
                                 aria-pressed={picker === "cell" && m.id === monster?.id} onClick={() => placeMimic(m.id)}>
                                 <CellIcon type="CHEST" />
                                 <span>{m.name}<small>{m.drop_item_available
-                                    ? m.drop_item_name + " · " + m.drop_chance + "%" : text.dropUnavailable}</small></span>
+                                    ? `${m.drop_item_name} · ${monsterText.mimicChance} ${m.drop_chance}%`
+                                    : text.dropUnavailable}</small></span>
                                 {picker === "cell" && m.id === monster?.id && <Icon name="check" />}
                             </button>
                         ))}
