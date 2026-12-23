@@ -1,0 +1,26 @@
+.maneuver-chances {
+    justify-self: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #6c7553;
+    border-radius: 50%;
+    background: #232d20;
+    color: var(--color-accent-text);
+    font: 650 16px "Maze Sans", var(--sans);
+    cursor: pointer;
+}
+.maneuver-chances:is(:hover, :focus-visible) { border-color: var(--color-accent-text); }
+.maneuver-dialog table {
+    width: 100%;
+    font-size: clamp(11px, 3.25vw, 14px);
+    font-variant-numeric: tabular-nums;
+    border-collapse: collapse;
+}
+.maneuver-dialog :is(td, th) { padding: 6px 2px; text-align: right; }
+.maneuver-dialog tbody th { text-align: left; }
+.maneuver-dialog tbody tr { border-top: 1px solid #414940; }
+.maneuver-dialog tbody td:last-child, .maneuver-dialog strong { font-weight: 650; color: var(--color-accent-text); }
+.maneuver-dialog p { margin: 10px 0 0; }
+.battle-defense { color: #ffba97; font-size: 13px; font-weight: 650; text-align: center; }
+.battle-defense[data-success="true"] { color: var(--color-accent-text); }
+p.battle-defense { margin-top: 6px; }

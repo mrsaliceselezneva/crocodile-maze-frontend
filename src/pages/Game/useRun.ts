@@ -133,7 +133,7 @@ export default function useRun(userId: number, id: number, entering: boolean) {
     const warning = mutation.error instanceof BusyCellError && attempt?.revision === run?.revision
         ? mutation.error.message : null;
     return {
-        query, play, event, rolls: turn?.rolls, warning, dismiss: mutation.reset,
+        query, play, event, rolls: turn?.rolls, defenseResult: turn?.defense_result, warning, dismiss: mutation.reset,
         busy: mutation.isPending || !!warning, error: warning ? null : mutation.error,
     };
 }

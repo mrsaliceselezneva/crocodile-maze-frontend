@@ -33,9 +33,9 @@ function Die({ roll }: { roll: Roll }) {
     </svg>;
 }
 
-type Props = { rolls: Roll[]; victory: boolean; onDone: () => void };
+type Props = { rolls: Roll[]; victory: boolean; onDone: () => void; defenseResult?: number };
 
-export default function DiceThrow({ rolls, victory, onDone }: Props) {
+export default function DiceThrow({ rolls, victory, onDone, defenseResult }: Props) {
     const ref = useRef<HTMLDialogElement>(null);
     const [index, setIndex] = useState(0);
     useLayoutEffect(() => {
@@ -46,7 +46,7 @@ export default function DiceThrow({ rolls, victory, onDone }: Props) {
     const roll = rolls[index];
     const last = index === rolls.length - 1;
     const label = roll.side === "HERO" ? text.yourRoll : text.enemyRoll;
-    const result = roll.dodged ? text.avoided : !roll.damage ? text.miss : effectText(roll.damage, "DAMAGE");
+    const result = roll.reduced || roll.damage ? effectText(roll.damage, "DAMAGE") : roll.dodged ? text.avoided : text.miss;
     const dialog = <dialog className="game-dice" ref={ref} aria-label={label}
         onCancel={e => e.preventDefault()}>
         <button type="button" className="game-dice__advance" onClick={e => {
@@ -59,6 +59,10 @@ export default function DiceThrow({ rolls, victory, onDone }: Props) {
                 <span className="game-die" key={index}><Die roll={roll} /></span>
                 <span className="game-die__label" key={"result-" + index}>
                     <strong>{roll.face === 20 && <>{text.critical} · </>}{result}</strong>
+                    {!!roll.reduced && <span>{text.reduced.replace("{value}", String(roll.reduced))}</span>}
+                    {defenseResult != null && roll.side === "MONSTER" && <span>
+                        {defenseResult ? text.defendSuccess.replace("{value}", String(defenseResult)) : text.defendFailed}
+                    </span>}
                     <span>d20 · {roll.face}{roll.face !== 1 && roll.face !== 20 &&
                         <> {roll.bonus < 0 ? "−" : "+"} {Math.abs(roll.bonus)} {text.versus} {roll.target}</>}</span>
                     {victory && last && <span className="game-die__victory"><EnemyHearts count={0} /> {text.victory}</span>}

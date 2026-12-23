@@ -25,6 +25,18 @@ function Dodge() {
     );
 }
 
+function Defend() {
+    return <g>
+        <path fill={olive} d="M48 5Q64 16 84 17L81 47Q78 73 48 90 18 73 15 47L12 17Q32 16 48 5Z" />
+        <path fill={sage} stroke="none" d="M15 19Q35 16 48 8V86Q22 71 18 46Z" />
+        <path fill="#294831" d="M48 17Q60 24 74 25L71 48Q68 65 48 78 28 65 25 48L22 25Q36 24 48 17Z" />
+        <path fill={olive} stroke="none" d="M48 19Q37 25 24 26L27 48Q30 64 48 76Z" />
+        <path fill={gold} stroke="#3b2b14" d="M28 43 48 27 68 43 63 50 48 39 33 50Zm5 13 15-11 15 11-5 7-10-7-10 7Z" />
+        <path stroke="#fff1a7" fill="none" d="M32 43 48 31 63 42M37 56 48 49 58 56" />
+        <path stroke={sage} fill="none" d="M77 36 78 23M74 51l1-4" />
+    </g>;
+}
+
 function Flee() {
     return (
         <g>
@@ -41,9 +53,9 @@ function Flee() {
     );
 }
 
-export default function ManeuverArt({ action }: { action: "DODGE" | "FLEE" }) {
+export default function ManeuverArt({ action }: { action: "DODGE" | "DEFEND" | "FLEE" }) {
     return <svg className="item-art" viewBox="0 0 96 96" aria-hidden="true"
         stroke={ink} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-        {action === "DODGE" ? <Dodge /> : <Flee />}
+        {action === "DODGE" ? <Dodge /> : action === "DEFEND" ? <Defend /> : <Flee />}
     </svg>;
 }

@@ -9,10 +9,12 @@ import type { Change } from "./requests";
 type Grant = Extract<Change, { action: "grant" }>;
 export type GrantHandler = (command: Grant, done: () => void) => void;
 
-type Props = { groupId: number; student: Student; busy: boolean; grant: GrantHandler };
+type Props = {
+    groupId: number; student: Student; busy: boolean; grant: GrantHandler; onHistory: (resource?: Resource) => void;
+};
 const icons = { steps: <Steps />, coins: <Icon name="coin" />, points: <Icon name="student" /> };
 
-export default function StudentBalances({ teacher, onHistory, ...props }: Props & { teacher: boolean; onHistory: () => void }) {
+export default function StudentBalances({ teacher, ...props }: Props & { teacher: boolean }) {
     return <div className="group-balances" aria-live="polite">
         {resources.map(resource => teacher
             ? <span key={resource} className="group-balance" data-resource={resource} title={text[resource]}>
@@ -21,7 +23,7 @@ export default function StudentBalances({ teacher, onHistory, ...props }: Props 
             : <ResourceGrant key={resource} resource={resource} {...props} />)}
         {!teacher && <button className="maze-button maze-button--icon maze-button--quiet" type="button"
             title={text.history} aria-label={text.history + " · " + props.student.username}
-            aria-haspopup="dialog" disabled={props.busy} onClick={onHistory}>
+            aria-haspopup="dialog" disabled={props.busy} onClick={() => props.onHistory()}>
             <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 4v6h6M3.3 10a9 9 0 1 1 .6 6M12 7v5l3 2" />
@@ -30,7 +32,7 @@ export default function StudentBalances({ teacher, onHistory, ...props }: Props 
     </div>;
 }
 
-function ResourceGrant({ groupId, student, busy, grant, resource }: Props & { resource: Resource }) {
+function ResourceGrant({ groupId, student, busy, grant, resource, onHistory }: Props & { resource: Resource }) {
     const { id, open, setOpen, popup, trigger } = usePopover("right");
     const [amount, setAmount] = useState("1");
     const attempt = useRef<Grant | null>(null);
@@ -81,6 +83,12 @@ function ResourceGrant({ groupId, student, busy, grant, resource }: Props & { re
                         <button className="maze-button maze-button--accent" type="submit" disabled={busy}>
                             {text.grantSubmit}
                         </button>
+                        <button className="maze-button" type="button" disabled={busy} aria-haspopup="dialog"
+                            onClick={() => {
+                                setOpen(false);
+                                trigger.current?.focus({ preventScroll: true });
+                                onHistory(resource);
+                            }}>{text.historyFor[resource]}</button>
                     </form>
                 </div>
             )}

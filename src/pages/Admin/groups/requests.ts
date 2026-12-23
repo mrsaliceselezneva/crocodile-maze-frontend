@@ -12,20 +12,22 @@ import {
 type GrantEntry = {
     request_id: string;
     student_id: number;
-    administrator: string;
+    administrator: string | null;
+    source: keyof typeof text.grantSources;
+    detail: string;
     group_id: number | null;
     group_name: string | null;
-    created_at: string;
+    created_at: string | null;
     resource: Uppercase<Resource>;
     amount: number;
 };
 
-export type HistoryFilter = { page: number; size: number; resource?: Resource };
+export type HistoryFilter = { page: number; size: number; resource?: Resource; source: "ALL" | "AUTO" | "MANUAL" };
 
 export async function grantHistory(
     client: QueryClient, userId: number, groupId: number, studentId: number, filter: HistoryFilter, signal: AbortSignal,
 ) {
-    const query = new URLSearchParams({ page: String(filter.page), page_size: String(filter.size) });
+    const query = new URLSearchParams({ page: String(filter.page), page_size: String(filter.size), source: filter.source });
     if (filter.resource) query.set("resource", filter.resource.toUpperCase());
     const path = "groups/" + groupId + "/students/" + studentId + "/grants";
     const page = await adminRequest<AdminPage<GrantEntry>>(client, userId, path, { query, signal });
@@ -34,11 +36,15 @@ export async function grantHistory(
     const ids = new Set<string>();
     const results = page.results.map(row => {
         const resource = resources.find(key => key.toUpperCase() === row?.resource);
+        const manual = row?.source === "MANUAL";
         if (!resource || (filter.resource && filter.resource !== resource) || row.student_id !== studentId
             || typeof row.request_id !== "string" || !row.request_id || ids.has(row.request_id)
-            || !Number.isSafeInteger(row.amount) || row.amount < 1 || row.amount > maxSteps
-            || typeof row.created_at !== "string" || !Number.isFinite(Date.parse(row.created_at))
-            || typeof row.administrator !== "string" || !row.administrator.trim()
+            || !Number.isSafeInteger(row.amount) || row.amount < 1
+            || !Object.keys(text.grantSources).includes(row.source) || typeof row.detail !== "string"
+            || (filter.source !== "ALL" && manual !== (filter.source === "MANUAL"))
+            || (row.created_at === null ? row.source !== "CODEFORCES" || !row.detail.trim()
+                : typeof row.created_at !== "string" || !Number.isFinite(Date.parse(row.created_at)))
+            || (manual ? typeof row.administrator !== "string" || !row.administrator.trim() : row.administrator !== null)
             || (row.group_id === null ? row.group_name !== null
                 : !Number.isSafeInteger(row.group_id) || row.group_id < 1
                     || typeof row.group_name !== "string" || !row.group_name.trim())) throw new Error(text.invalid);

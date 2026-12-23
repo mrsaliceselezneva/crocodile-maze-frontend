@@ -67,6 +67,7 @@ export type StudentStats = CombatStats & {
 };
 export type Roll = {
     side: "HERO" | "MONSTER"; face: number; stat: Stat; bonus: number; target: number; damage: number; dodged: boolean;
+    reduced?: number;
 };
 // До появления slot все доступные зелья лежали в карманах.
 export type Potion = Option & { slot?: Cell | "pocket_1" | "pocket_2"; resource?: "health" | "mana" };
@@ -91,6 +92,16 @@ export type Battle = {
     enemy_effects: MagicEffect[];
     dodge_chance: number;
     flee_chance: number;
+    defend_chance?: number;
+    defending?: boolean;
+    defense_bonus?: number;
+    defense_gain?: number;
+    dodge_reduction?: number;
+    maneuvers?: {
+        worn: number; packed: number;
+        dodge_bonus: number; defend_bonus: number; flee_bonus: number;
+        dodge_penalty: number; flee_penalty: number;
+    };
     dodging: boolean;
     health: number;
     defense: number;
@@ -139,7 +150,7 @@ export function refreshInterval(shop?: Shop | null, now = Date.now(), movementLo
     return interval;
 }
 
-export type CardAction = { action: "DODGE" | "FLEE" }
+export type CardAction = { action: "DODGE" | "DEFEND" | "FLEE" }
     | { action: "ATTACK" | "GUARD" | "USE" | "CAST"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
 export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
@@ -172,6 +183,7 @@ export type Run = Assignment & {
     battle: Battle | null;
     shop: Shop | null;
     event: string | null;
+    defense_result?: number;
     log: string[];
     rolls: Roll[];
 };
@@ -321,6 +333,7 @@ export function canPlay(run: Run, command: Command, userId?: number): boolean {
     }
     if (command.action === "END_TURN") return !!run.battle && (remaining === 1 || remaining === 2);
     if (command.action === "DODGE") return !!run.battle && !run.battle.dodging;
+    if (command.action === "DEFEND") return run.battle?.defend_chance != null && !run.battle.defending;
     if (command.action === "FLEE") return !!run.battle && remaining === 2;
     if (command.action === "SWAP") return !!run.battle && run.hero.swaps.some(
         item => item.item_id === command.item_id && item.hand_id === command.hand_id);

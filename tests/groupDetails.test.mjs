@@ -200,11 +200,11 @@ test("в журнале видны вид и время выдачи, источ
     const client = new QueryClient();
     const render = teacher => renderToStaticMarkup(h(QueryClientProvider, { client },
         h(GroupDialogs, { dialog, userId: 1, teacher })));
-    const key = ["group-grants", 1, 3, student.id, { page: 1, size: defaultPageSize }];
+    const key = ["group-grants", 1, 3, student.id, { page: 1, size: defaultPageSize, source: "ALL" }];
     client.setQueryData(key, { count: 0, results: [] });
     assert.match(render(false), /ещё ничего не начисляли/);
     const row = { request_id: crypto.randomUUID(), amount: 2, resource: "steps", administrator: "fox",
-        created_at: "2027-01-11T20:01:00Z", group_id: 5, group_name: "Вечер" };
+        created_at: "2027-01-11T20:01:00Z", group_id: 5, group_name: "Вечер", source: "MANUAL", detail: "" };
     client.setQueryData(key, { count: 11, results: [row,
         { ...row, request_id: crypto.randomUUID(), resource: "coins", group_id: null, group_name: null },
         { ...row, request_id: crypto.randomUUID(), resource: "points" }] });
@@ -212,5 +212,15 @@ test("в журнале видны вид и время выдачи, источ
     for (const hint of ["Шаги +2", "Золото +2", "Баллы развития +2", "@fox", "12.01.2027, 00:01",
         "Группа удалена", "Вечер", "1 / 2", row.request_id]) assert.ok(html.includes(hint), hint);
     assert.equal(render(true), "");
+    dialog.resource = "points";
+    const auto = { ...row, administrator: null, group_id: null, group_name: null, resource: "points", source: "CODEFORCES",
+        detail: "Задачи за прошлый период", created_at: null };
+    client.setQueryData([...key.slice(0, -1), { ...key.at(-1), resource: "points" }],
+        { count: 2, results: [{ ...row, request_id: crypto.randomUUID(), administrator: null, resource: "points",
+            source: "VICTORY", detail: "Хранитель" }, auto] });
+    const journal = render(false);
+    for (const hint of ["Все источники", "Автоматически · Codeforces", "Задачи за прошлый период", "Ранее",
+        "Победа в бою · Вечер", "Хранитель", "Баллы развития +2"]) assert.ok(journal.includes(hint), hint);
+    assert.doesNotMatch(journal, /Группа удалена|@fox|Шаги \+|Золото \+/);
     client.clear();
 });

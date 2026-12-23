@@ -11,7 +11,7 @@ import text from "@/i18n/ru/groups.json";
 import { defaultPageSize } from "@/pagination";
 import { useSearchDelay } from "../useSearchDelay";
 import { batchLimit, fullName, toggleChoice, type Assignment, type Candidate, type Group, type GroupRow, type Invitation,
-    type PickKind, type Student } from "./model";
+    type PickKind, type Resource, type Student } from "./model";
 import { candidates, type Change } from "./requests";
 import GrantHistory from "./GrantHistory";
 
@@ -20,7 +20,7 @@ export type GroupDialog =
     | { action: "rename"; row: GroupRow; chooseTeacher?: boolean }
     | { action: "deleteGroup"; row: GroupRow }
     | { action: "invite"; groupId: number }
-    | { action: "history"; groupId: number; student: Student }
+    | { action: "history"; groupId: number; student: Student; resource?: Resource }
     | { action: "revoke"; groupId: number; invitation: Invitation }
     | { action: PickKind; group: Group }
     | { action: "removeStudent"; groupId: number; student: Student }
@@ -235,7 +235,8 @@ function Picker({ userId, teacher, group, kind, busy, error, onClose, onSave }: 
 export default function GroupDialogs(props: Props) {
     const { dialog, busy, error, onClose, onSave } = props;
     if (dialog.action === "history") return props.teacher ? null :
-        <GrantHistory userId={props.userId} groupId={dialog.groupId} student={dialog.student} onClose={onClose} />;
+        <GrantHistory userId={props.userId} groupId={dialog.groupId} student={dialog.student}
+            initialResource={dialog.resource} onClose={onClose} />;
     if (dialog.action === "create" || dialog.action === "rename") return <NameDialog {...props} />;
     if (dialog.action === "invite") return <InviteDialog {...props} groupId={dialog.groupId} />;
     if (dialog.action === "deleteGroup" || dialog.action === "revoke") {

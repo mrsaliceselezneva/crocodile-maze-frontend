@@ -304,6 +304,17 @@ test("манёвры возможны только в бою, побег тре�
     assert.equal(canPlay({ ...opened, battle: { remaining: 1, dodging: true } }, dodge), false);
 });
 
+test("защита доступна без щита и после быстрого действия, повторная попытка запрещена даже при неудаче", () => {
+    const defend = { action: "DEFEND" };
+    const active = { ...opened, hero: { ...opened.hero, shields: [] }, battle: { remaining: 1, defend_chance: 65 } };
+    assert.ok(canPlay(active, defend));
+    assert.ok(canPlay({ ...active, battle: { ...active.battle, dodging: true } }, defend));
+    assert.ok(!canPlay({ ...active, battle: { ...active.battle, defending: true, defense_gain: 0 } }, defend));
+    assert.ok(!canPlay({ ...active, squad: { members: [{}], turn_id: 7 } }, defend, 3));
+    assert.ok(!canPlay(opened, defend));
+    assert.ok(!canPlay(chest, defend));
+});
+
 test("добычу можно забрать или оставить только сразу после победы", () => {
     for (const command of [take, leave, { ...take, discard_ids: [] }]) {
         assert.equal(canPlay(reward, command), true);
@@ -419,7 +430,7 @@ test("команды сохраняют позицию, нулевой и отр
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
     const commands = [open, hit, potion, buy, buyLarge, { ...buy, offer_index: 3, item_id: 1 },
         take, leave, swap, guard, end, saveCamp, skipCamp, cast, { ...buy, item_id: -7, offer_index: 6 },
-        { action: "DODGE" }, { action: "FLEE" }];
+        { action: "DODGE" }, { action: "DEFEND" }, { action: "FLEE" }];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "/api/game/12/action/");

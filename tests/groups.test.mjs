@@ -151,27 +151,50 @@ for (const resource of ["steps", "coins", "points"]) {
 test("журнал одного ученика запрашивается постранично и допускает записи удалённых групп", async t => {
     const row = {
         request_id: crypto.randomUUID(), created_at: "2027-01-03T19:58:02Z", administrator: "fox", student_id: 8,
-        group_id: null, group_name: null, resource: "POINTS", amount: 25,
+        group_id: null, group_name: null, resource: "POINTS", amount: 25, source: "MANUAL", detail: "",
     };
     const page = { count: 11, results: [row] };
     const { client, calls } = api(t, page, { count: 0, results: [] }, ...[
         { student_id: 7 }, { resource: "COINS" }, { amount: 0 }, { created_at: "bad" }, { group_name: "Лес" },
     ].map(fields => ({ count: 1, results: [{ ...row, ...fields }] })));
-    const history = resource => grantHistory(client, 1, 12, 8, { page: 2, size: 10, resource }, new AbortController().signal);
+    const history = resource => grantHistory(client, 1, 12, 8,
+        { page: 2, size: 10, resource, source: "ALL" }, new AbortController().signal);
     assert.deepEqual(await history("points"), { count: 11, results: [{ ...row, resource: "points" }] });
     assert.equal(calls[0].method, "GET");
-    const path = "/api/admin/groups/12/students/8/grants/?page=2&page_size=10";
+    const path = "/api/admin/groups/12/students/8/grants/?page=2&page_size=10&source=ALL";
     assert.equal(calls[0].url, path + "&resource=POINTS");
     assert.deepEqual(await history(), { count: 0, results: [] });
     assert.equal(calls[1].url, path);
     for (let i = 0; i < 5; i++) await assert.rejects(history("points"));
 });
 
+test("автоматические начисления отделены от ручных, у сводки Codeforces может не быть даты", async t => {
+    const row = {
+        request_id: crypto.randomUUID(), created_at: null, administrator: null, student_id: 8,
+        group_id: null, group_name: null, resource: "POINTS", amount: 45, source: "CODEFORCES", detail: "За прошлый период",
+    };
+    const victory = { ...row, request_id: crypto.randomUUID(), source: "VICTORY", created_at: "2027-01-03T19:58:02Z",
+        detail: "Хранитель", group_id: 12, group_name: "Лес" };
+    const manual = { ...victory, source: "MANUAL", detail: "", administrator: "fox" };
+    const invalid = [manual, { ...row, source: "INVENTED" }, { ...victory, created_at: null },
+        { ...row, administrator: "fox" }, { ...row, detail: null }, { ...row, amount: 2 ** 53 }];
+    const page = (...results) => ({ count: results.length, results });
+    const { client, calls } = api(t, page(row, victory), page(manual), page(victory), ...invalid.map(item => page(item)));
+    const history = source => grantHistory(client, 1, 12, 8,
+        { page: 1, size: 10, resource: "points", source }, new AbortController().signal);
+    assert.deepEqual((await history("AUTO")).results.map(x => x.source), ["CODEFORCES", "VICTORY"]);
+    assert.deepEqual((await history("MANUAL")).results.map(x => x.source), ["MANUAL"]);
+    assert.match(calls[0].url, /&source=AUTO&resource=POINTS$/);
+    assert.match(calls[1].url, /&source=MANUAL&resource=POINTS$/);
+    await assert.rejects(history("MANUAL"));
+    for (const _ of invalid) await assert.rejects(history("AUTO"));
+});
+
 test("учителя и ученики не запрашивают выдачу и журнал даже при ручном вызове", async t => {
     const { client, calls } = api(t);
     for (const role of ["TEACHER", "STUDENT"]) {
         client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role }, access: "token" });
-        await assert.rejects(grantHistory(client, 1, 12, 8, { page: 1, size: 10 }, new AbortController().signal));
+        await assert.rejects(grantHistory(client, 1, 12, 8, { page: 1, size: 10, source: "ALL" }, new AbortController().signal));
         await assert.rejects(changeGroup(client, 1, {
             action: "grant", groupId: 12, studentId: 8, resource: "coins", amount: 2, requestId: crypto.randomUUID(),
         }));

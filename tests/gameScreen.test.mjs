@@ -254,6 +254,27 @@ test("экран ученика различает проход, сундук, �
     assert.match(combat, /data-action="DODGE"(?! disabled).*Шанс 60%/);
     assert.match(combat, /battle-links.*battle-dodge[^>]*>Уклониться · 60%<\/button>.*data-action="END_TURN">Пропустить оставшийся ход</);
     assert.match(combat, /data-action="FLEE" disabled.*Шанс 35%/);
+    assert.doesNotMatch(combat, /data-action="DEFEND"|maneuver-chances/);
+    const modern = {
+        ...battle.battle, defend_chance: 65, defense_bonus: 3, dodge_reduction: 2, defending: false, defense_gain: 0,
+        maneuvers: { worn: 1, packed: 0, defend_bonus: 5, dodge_bonus: 0, flee_bonus: 0, dodge_penalty: 5, flee_penalty: 5 },
+    };
+    const maneuvers = render({ ...battle, battle: modern });
+    assert.match(maneuvers, /Шансы на манёвры/);
+    assert.match(maneuvers, /data-action="DODGE"(?! disabled).*60% · −2/);
+    assert.match(maneuvers, /data-action="DEFEND"(?! disabled).*65% · \+3/);
+    assert.match(maneuvers, /data-action="FLEE" disabled/);
+    assert.equal(maneuvers.match(/data-action="DODGE"/g).length, 1);
+    assert.doesNotMatch(maneuvers, /battle-dodge/);
+    const guarded = render({ ...battle, battle: { ...modern, defending: true, defense_gain: 3 } });
+    assert.match(guarded, /Защита \+3.*data-action="DEFEND" disabled/);
+    assert.match(render({ ...battle, battle: { ...modern, defending: true } }), /Защита не сработала/);
+    assert.match(render({ ...battle, battle: modern, defense_result: 3 }), /На прошлом ходу защита выросла на 3/);
+    const Dice = await component("/src/pages/Game/DiceThrow.tsx");
+    const result = damage => renderToStaticMarkup(h(Dice, { victory: false, defenseResult: 3,
+        rolls: [{ side: "MONSTER", face: 14, bonus: 2, target: 13, damage, reduced: 2, dodged: true }] }));
+    assert.match(result(1), /1 урона?.*Уклонение сняло 2 урона.*Защита \+3/);
+    assert.match(result(0), /0 урона.*Уклонение сняло 2 урона/);
     const ready = render({ ...battle, battle: { ...battle.battle, dodging: true } });
     assert.match(ready, /data-action="DODGE" disabled.*Уклонение готово/);
     assert.doesNotMatch(ready, /battle-dodge/);

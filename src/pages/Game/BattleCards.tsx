@@ -49,7 +49,7 @@ function CardFace({ card, userId }: { card: Card; userId: number }) {
             {(cast || !manaCost) && <span>{source}</span>}
         </span>
         <span className="battle-card__art">
-            {command.action === "DODGE" || command.action === "FLEE" ? <ManeuverArt action={command.action} />
+            {command.action === "DODGE" || command.action === "DEFEND" || command.action === "FLEE" ? <ManeuverArt action={command.action} />
                 : entry ? <Illustration userId={userId} entry={entry} /> :
                 <ItemArtwork item={{ category: cast ? "SPELL" : command.action === "USE" ? "CONSUMABLE" :
                     command.action === "GUARD" ? "SHIELD" : "WEAPON", image: null, size: "SMALL",
@@ -197,26 +197,38 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
     const hasPocket = exchanges.length > 0 || groups.some(potion => potion.source === "pocket");
     const pocketLabel = groups.some(potion => potion.source === "bag")
         ? hasPocket ? text.pocketBag : text.bag : inventory.pockets;
-    const actions: Card[] = [
-        {
-            command: { action: "DODGE" }, title: text.dodge, source: text.maneuver, speed: 1,
-            effect: battle.dodging ? text.dodging : text.chance.replace("{value}", String(battle.dodge_chance)),
-            hint: text.dodgeHint, reason: battle.dodging ? text.dodging : undefined,
-        },
-        {
-            command: { action: "FLEE" }, title: text.flee, source: text.maneuver, speed: 2,
-            effect: text.chance.replace("{value}", String(battle.flee_chance)),
-            hint: text.fleeHint, reason: battle.remaining < 2 ? text.quickOnly : undefined,
-        },
-    ];
+    const updated = battle.defend_chance != null;
+    const actions: Card[] = [{
+        command: { action: "DODGE" }, title: text.dodge, source: updated ? items.stats.dexterity : text.maneuver, speed: 1,
+        effect: battle.dodging ? updated ? text.prepared : text.dodging : battle.dodge_reduction != null
+            ? battle.dodge_chance + "% · −" + battle.dodge_reduction : text.chance.replace("{value}", String(battle.dodge_chance)),
+        hint: updated ? text.reduceHint.replace("{value}", String(battle.dodge_reduction)) : text.dodgeHint,
+        reason: battle.dodging ? text.dodging : undefined,
+    }];
+    if (updated) actions.push({
+        command: { action: "DEFEND" }, title: text.defense, source: items.stats.strength, speed: 1,
+        effect: battle.defending ? battle.defense_gain ? "+" + battle.defense_gain : text.defendMiss
+            : battle.defend_chance + "% · +" + battle.defense_bonus,
+        hint: text.defendHint.replace("{value}", String(battle.defense_bonus)),
+        reason: battle.defending ? text.defendSpent : undefined,
+    });
+    actions.push({
+        command: { action: "FLEE" }, title: text.flee, source: updated ? items.stats.intellect : text.maneuver, speed: 2,
+        effect: text.chance.replace("{value}", String(battle.flee_chance)),
+        hint: text.fleeHint, reason: battle.remaining < 2 ? text.quickOnly : undefined,
+    });
+    const maneuverCards = <Fan name="actions" label={text.points} cards={actions} {...controls} />;
     return <div className="battle-decks" data-spells={spells.length > 0 || undefined}>
-        {mobile ? <MobileFan cards={[...held, ...spells, ...potions, ...exchanges, ...actions]} busy={controls.busy}
-            act={playPocket} renderCard={card => <CardFace card={card} userId={controls.userId} />} />
+        {mobile ? <>
+            <MobileFan cards={[...held, ...spells, ...potions, ...exchanges, ...(updated ? [] : actions)]} busy={controls.busy}
+                act={playPocket} renderCard={card => <CardFace card={card} userId={controls.userId} />} />
+            {updated && maneuverCards}
+        </>
             : <>
                 <Fan name="pockets" label={pocketLabel} cards={[...potions, ...exchanges]} {...controls} act={playPocket} />
                 <Fan name="hands" label={text.hands} cards={held} {...controls} />
                 {spells.length > 0 && <Fan name="spells" label={text.spells} cards={spells} {...controls} />}
-                <Fan name="actions" label={text.points} cards={actions} {...controls} />
+                {maneuverCards}
             </>}
         {targets.length > 0 && <Dialog className="battle-swap" title={text.chooseHand}
             footer={null} onClose={() => choose(undefined)}>

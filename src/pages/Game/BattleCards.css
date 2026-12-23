@@ -341,9 +341,9 @@
     .game-play:has(.battle-decks[data-spells]) .game-enemy { --portrait: clamp(136px, 22dvh, 238px); }
 }
 @container arena (max-width: 985px) {
-    .battle-decks[data-spells]:has(.battle-fan) {
+    .battle-decks[data-spells]:has(.battle-fan[data-fan="hands"]) {
         display: grid;
-        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        grid-template-columns: minmax(0, 53fr) minmax(0, 47fr);
         row-gap: 8px;
     }
     .battle-decks[data-spells] .battle-fan[data-fan] { width: 100%; }
@@ -354,7 +354,7 @@
     .battle-decks[data-spells] .battle-fan h3 { margin-top: 7px; }
 }
 @container arena (max-width: 865px) {
-    .battle-decks:not([data-spells]) .battle-fan:has(.battle-card:nth-child(3)) { width: 60%; }
+    .battle-decks:not([data-spells]):has([data-fan="hands"]) .battle-fan:has(.battle-card:nth-child(3)) { width: 60%; }
     .battle-fan__cards { --card: min(120px, 82cqw); }
     .battle-round { gap: 5px; flex-direction: column; }
     .battle-round strong { line-height: 1; }
@@ -435,6 +435,27 @@
     .battle-turn { margin: 0; }
     .battle-links { margin-top: 2px; }
 }
+@media (max-width: 570px) and (max-height: 670px) {
+    .game-page:has(.maneuver-chances) .game-tools { top: 32px; }
+    .account--overlay:has(.maneuver-chances) .account__header h1 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .battle-portrait .game-effects span { padding: 2px 3px; font-size: 11px; }
+    .battle-player .mobile-fan__cards { --card: 88px; }
+    .battle-player .mobile-fan .battle-card { min-height: 0; }
+    .battle-player .mobile-fan .battle-card__top { font-size: 9px; }
+    .battle-player .mobile-fan .battle-card__text strong { font-size: 12px; }
+    .battle-player .mobile-fan .battle-card__text > span { font-size: 11px; }
+    .battle-hero:has(.battle-defense) { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 5px; }
+    .battle-hero:has(.battle-defense) .game-effects { margin: 0; }
+    .battle-player .game-effects span, .battle-player .battle-defense { font-size: 11px; }
+    .battle-player .battle-turn .game-vitals { font-size: 11px; gap: 3px; }
+    .battle-player .battle-turn .game-vitals svg { font-size: 12px; }
+}
 @container (max-width: 205px) {
     .battle-card, .battle-empty { min-height: 126px; }
     .battle-card { grid-template-rows: 18% 37% 45%; }
@@ -453,4 +474,44 @@
         -webkit-line-clamp: 3;
     }
     .battle-fan[data-count="4"] .battle-card__text > span { font-size: 10px; }
+}
+/* Во время боя все три манёвра остаются в одном касании от игрока. */
+@container (max-width: 260px) {
+    .battle-fan[data-fan="actions"] .battle-card__top { font-size: 8px; }
+    .battle-fan[data-fan="actions"] .battle-card__text strong { font-size: 10px; letter-spacing: -.03em; }
+}
+@media (max-width: 760px) {
+    .battle-decks { row-gap: clamp(4px, 5dvh - 26px, 8px); }
+    .battle-decks .battle-fan[data-fan="actions"] { width: 100%; max-width: 420px; flex-basis: 100%; }
+    .battle-fan[data-fan="actions"] h3 { display: none; }
+    .battle-fan[data-fan="actions"] .battle-fan__cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+        padding: 0;
+    }
+    .battle-decks .battle-fan[data-fan="actions"] .battle-card,
+    .battle-decks .battle-fan[data-fan="actions"] .battle-card:is(:hover, :focus-visible, :active) {
+        width: 100%;
+        margin: 0;
+        padding: 5px 6px 6px;
+        min-height: 65px;
+        aspect-ratio: auto;
+        transform: none;
+        border-radius: 9px;
+        grid-template: 21px auto / auto 1fr;
+    }
+    .battle-fan[data-fan="actions"] .battle-card .battle-card__top { padding: 0; font-size: 10px; }
+    .battle-fan[data-fan="actions"] .battle-card__top > span:last-child { display: none; }
+    .battle-fan[data-fan="actions"] .battle-card__top .game-speed { padding: 0; border: 0; background: none; }
+    .battle-fan[data-fan="actions"] .battle-card__art { width: 26px; height: 26px; justify-self: end; }
+    .battle-fan[data-fan="actions"] .battle-card .battle-card__text {
+        grid-column: 1 / -1;
+        padding: 0;
+        border: 0;
+        gap: 2px;
+    }
+    .battle-fan[data-fan="actions"] .battle-card__text::before { display: none; }
+    .battle-fan[data-fan="actions"] .battle-card__text strong { font-size: clamp(12px, 4cqw, 15px); }
+    .battle-fan[data-fan="actions"] .battle-card__text > span { font-size: clamp(11px, 3.6cqw, 13px); }
 }

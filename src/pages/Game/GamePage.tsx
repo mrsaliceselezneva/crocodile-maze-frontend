@@ -79,14 +79,15 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
 }
 
 function Play({ id, userId, queue, open }: { id: number; userId: number; queue: Queue; open: Open }) {
-    const { query, play, busy, error, event, rolls, warning, dismiss } = useRun(userId, id, needsStart(queue, id));
+    const { query, play, busy, error, event, rolls, defenseResult, warning, dismiss } = useRun(userId, id, needsStart(queue, id));
     const [seen, setSeen] = useState<number>();
     const run = query.data;
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
     if (!run) return <p role="status">{common.loading}</p>;
     const controls = { act: play, busy };
     const dice = rolls?.length && seen !== run.revision
-        ? <DiceThrow key={run.revision} rolls={rolls} victory={event === "VICTORY"} onDone={() => setSeen(run.revision)} /> : null;
+        ? <DiceThrow key={run.revision} rolls={rolls} defenseResult={defenseResult}
+            victory={event === "VICTORY"} onDone={() => setSeen(run.revision)} /> : null;
     // В ожидании выбора последняя запись журнала содержит уже зачисленную награду.
     if (run.hero.loot) return dice ?? <Loot key={run.hero.loot.id} loot={run.hero.loot} assignment={id}
         reward={run.log[run.log.length - 1]} userId={userId} error={error} {...controls} />;
@@ -114,7 +115,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
         && <Cellmates key={run.position} run={run} userId={userId} manage={play} busy={busy} />;
     const party = squad?.members.length ? squad : null;
     const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} squad={party}
-        skip={() => play({ squad: "SKIP" })} {...controls} />;
+        defenseResult={defenseResult} skip={() => play({ squad: "SKIP" })} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
 
     return <div className="game-play" data-battle={fighting}>

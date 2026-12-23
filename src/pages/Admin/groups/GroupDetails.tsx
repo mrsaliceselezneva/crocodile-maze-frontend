@@ -173,7 +173,7 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                                         <td><CodeforcesHandle username={student.username} /></td>
                                         <td><StudentBalances groupId={group.id} student={student}
                                             teacher={teacher} busy={busy} grant={grant}
-                                            onHistory={() => edit({ action: "history", groupId: group.id, student })} /></td>
+                                            onHistory={resource => edit({ action: "history", groupId: group.id, student, resource })} /></td>
                                         <td>{course.length ? <StudentProgress course={course} selected={selected}
                                             studentId={student.id} /> : "—"}</td>
                                         <td>

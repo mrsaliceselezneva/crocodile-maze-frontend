@@ -4,6 +4,7 @@ import AdventureArt from "@/components/AdventureArt";
 import Icon from "@/components/Controls/Icon";
 import BattleCards, { Speed } from "./BattleCards";
 import AttackArt from "./AttackArt";
+import ManeuverChances from "./ManeuverChances";
 import type { MagicEffect } from "@/components/ItemCard/item";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import MonsterArt from "@/components/MonsterCard/MonsterArt";
@@ -90,8 +91,9 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
     </div>;
 }
 
-export function Player({ hero, battle, userId, squad, skip, ...controls }: Controls & {
+export function Player({ hero, battle, userId, squad, skip, defenseResult, ...controls }: Controls & {
     hero: Hero; battle: Battle | null; userId: number; squad: Squad | null; skip: () => void;
+    defenseResult?: number;
 }) {
     if (!battle) {
         const tent = squad ? null : hero.tent_id;
@@ -122,6 +124,7 @@ export function Player({ hero, battle, userId, squad, skip, ...controls }: Contr
     }
     const waiting = !!squad && squad.turn_id !== userId;
     const actor = squad?.members.find(member => member.id === squad.turn_id);
+    const activeDefense = battle.defending ? battle.defense_gain : undefined;
     return <section className="battle-player">
         <div className="battle-turn" role="status">
             <div className="battle-round">
@@ -132,15 +135,18 @@ export function Player({ hero, battle, userId, squad, skip, ...controls }: Contr
                     <Speed speed={battle.remaining} /> {battle.remaining} / 2
                 </strong>}
             </div>
-            <span className="battle-arrow" aria-hidden="true" />
+            <ManeuverChances battle={battle} />
             <div className="battle-hero">
                 <Vitals hero={hero} />
+                {activeDefense != null && <span className="battle-defense" data-success={activeDefense > 0}>
+                    {activeDefense ? text.defendSuccess.replace("{value}", String(activeDefense)) : text.defendFailed}
+                </span>}
                 <StatusEffects effects={battle.hero_effects} />
             </div>
         </div>
         <BattleCards userId={userId} hero={hero} battle={battle} act={controls.act} busy={controls.busy || waiting} />
         <div className="battle-links">
-            {!waiting && battle.remaining === 1 && !battle.dodging &&
+            {!waiting && battle.defend_chance == null && battle.remaining === 1 && !battle.dodging &&
                 <button className="maze-button battle-dodge" type="button" disabled={controls.busy}
                     title={text.dodgeHint}
                     onClick={event => { if (event.detail <= 1) controls.act({ action: "DODGE" }); }}>
@@ -155,6 +161,9 @@ export function Player({ hero, battle, userId, squad, skip, ...controls }: Contr
                     {battle.remaining === 2 ? text.skipTurn : text.skipRemaining}
                 </button>}
         </div>
+        {defenseResult != null && !battle.defending && <p className="battle-defense" role="status" data-success={defenseResult > 0}>
+            {defenseResult ? text.defendPrevious.replace("{value}", String(defenseResult)) : text.defendFailed}
+        </p>}
     </section>;
 }
 

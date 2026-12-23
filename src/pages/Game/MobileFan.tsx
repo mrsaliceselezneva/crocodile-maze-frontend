@@ -8,7 +8,8 @@ import type { CardAction } from "./model";
 import "./MobileFan.css";
 
 const verbs = {
-    ATTACK: text.attack, GUARD: text.guard, CAST: text.cast, USE: text.use, SWAP: text.swap, DODGE: text.dodgeAction, FLEE: fan.flee,
+    ATTACK: text.attack, GUARD: text.guard, CAST: text.cast, USE: text.use, SWAP: text.swap,
+    DODGE: text.dodgeAction, DEFEND: text.defendAction, FLEE: fan.flee,
 };
 
 type Props = {
