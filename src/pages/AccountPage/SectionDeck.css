@@ -139,7 +139,7 @@
     }
 }
 
-.request-count {
+.request-count, .post-count {
     position: absolute;
     top: -5px;
     right: -5px;
@@ -158,6 +158,20 @@
 .section-link.active .request-count {
     color: var(--color-on-primary);
     background: var(--color-primary);
+}
+
+.post-count {
+    color: #14283b;
+    background: #9dd9fc;
+}
+
+.section-toggle .request-count + .post-count {
+    left: -9px;
+    right: auto;
+}
+
+.section-toggle :is(.request-count, .post-count) {
+    padding-inline: 3px;
 }
 
 @media (max-height: 716px) {
@@ -189,9 +203,9 @@
     display: none;
 }
 
-.account--overlay .section-toggle .request-count {
+.account--overlay .section-toggle :is(.request-count, .post-count) {
     min-width: 20px;
-    padding-inline: 4px;
+    padding-inline: 2px;
     font: 800 11px/16px "Maze Sans", var(--sans);
 }
 

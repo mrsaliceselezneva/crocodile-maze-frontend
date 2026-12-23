@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { User } from "@/api/auth";
@@ -10,6 +10,8 @@ import { common } from "@/i18n";
 import text from "@/i18n/ru/posts.json";
 import { defaultPageSize, pageCount } from "@/pagination";
 import { applyChange, parseRules, type Change, type Page } from "./model";
+import { unreadQuery, type UnreadPosts } from "./unreadQuery";
+import { usePostReading } from "./usePostReading";
 import "./Posts.css";
 
 const notice = { publish: text.published, edit: text.saved, delete: text.deleted };
@@ -17,9 +19,10 @@ type Editor = { kind: "publish" } | { kind: "edit"; post: Post };
 type Removal = { kind: "delete"; post: Post };
 type Command = (Editor & { draft: Draft }) | Removal;
 
-function Byline({ post, tools }: { post: Post; tools?: ReactNode }) {
+function Byline({ post, tools, unread }: { post: Post; tools?: ReactNode; unread?: boolean }) {
     return <div className="post-byline">
         <div className="post-meta">
+            {unread && <span className="post-new">{text.unreadLabel}</span>}
             {post.is_rules && <span className="post-pin">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -33,17 +36,17 @@ function Byline({ post, tools }: { post: Post; tools?: ReactNode }) {
     </div>;
 }
 
-function Article({ post, student, tools, preview = false }: {
-    post: Post; student: boolean; tools?: ReactNode; preview?: boolean;
+function Article({ post, student, tools, preview = false, unread = false }: {
+    post: Post; student: boolean; tools?: ReactNode; preview?: boolean; unread?: boolean;
 }) {
     const [expanded, setExpanded] = useState(preview || !post.is_rules);
     const bodyId = useId();
     const rules = post.is_rules && parseRules(post.body);
     const game = post.is_rules && student &&
         <Link to="/game" className="maze-button maze-button--accent">{text.game}<Icon name="forward" /></Link>;
-    return <article className={post.is_rules ? "post post-rules" : "post"}>
-        <Byline post={post} tools={game || tools} />
-        <h2>{preview ? post.title :
+    return <article className={post.is_rules ? "post post-rules" : "post"} id={preview ? undefined : "post-" + post.id}>
+        <Byline post={post} tools={game || tools} unread={unread} />
+        <h2 data-new-post={unread ? post.id : undefined}>{preview ? post.title :
             <button type="button" className="post-toggle" aria-expanded={expanded} aria-controls={bodyId}
                 onClick={() => setExpanded(current => !current)}>
                 <span>{post.title}</span><Icon name="chevron" />
@@ -112,9 +115,17 @@ function PostEditor({ original, busy, error, close, save }: DialogProps & {
     </Dialog>;
 }
 
-export default function Posts({ user }: { user: User }) {
+type FeedProps = {
+    user: User;
+    unread?: UnreadPosts;
+    target?: { id: number; page: number };
+    covered?: boolean;
+};
+
+export default function Posts({ user, unread, target, covered }: FeedProps) {
     const client = useQueryClient();
-    const [page, setPage] = useState(1);
+    const [page, setPage] = useState(target?.page ?? 1);
+    const arrival = useRef(target?.id);
     const [dialog, setDialog] = useState<Editor | Removal>();
     const sending = useRef(false);
     const admin = user.role === "ADMIN";
@@ -150,10 +161,22 @@ export default function Posts({ user }: { user: User }) {
         onSettled: () => {
             sending.current = false;
             void client.invalidateQueries({ queryKey: key });
+            void client.invalidateQueries({ queryKey: unreadQuery(client, user.id).queryKey });
         },
     });
     const data = query.data;
     const busy = mutation.isPending;
+    const reading = usePostReading(user.id, data, unread, !!dialog || !!covered);
+    const latest = unread?.latest;
+    useEffect(() => {
+        if (!data || !arrival.current) return;
+        const article = document.getElementById("post-" + arrival.current);
+        arrival.current = undefined;
+        if (article) {
+            article.scrollIntoView({ block: "start" });
+            article.querySelector<HTMLButtonElement>(".post-toggle")?.focus({ preventScroll: true });
+        }
+    }, [data]);
     function open(next: Editor | Removal) {
         mutation.reset();
         setDialog(next);
@@ -176,7 +199,17 @@ export default function Posts({ user }: { user: User }) {
         </div>;
     }
 
-    return <section className="post-feed" aria-label={text.title}>
+    return <section ref={reading.feed} className="post-feed" aria-label={text.title}>
+        {!!unread?.ids.length && <div className="post-unread">
+            <Link to="/" state={{ postTarget: latest ? { id: latest.id, page: latest.page } : undefined }}
+                title={latest?.title}>
+                <Icon name="bell" /><span role="status">{text.unread} · {unread.ids.length}</span>
+            </Link>
+            <button type="button" disabled={reading.isPending} onClick={reading.markAll}>
+                <Icon name="check" />{text.readAll}
+            </button>
+            {reading.error && <p role="alert" className="maze-error">{text.readError}</p>}
+        </div>}
         {admin && <div className="post-tools">
             {mutation.isSuccess && <span role="status"><Icon name="check" /> {notice[mutation.data.kind]}</span>}
             <button type="button" className="maze-button maze-button--accent" disabled={busy}
@@ -189,7 +222,8 @@ export default function Posts({ user }: { user: User }) {
         </p>}
         {data && !data.results.length && <p>{text.empty}</p>}
         {data?.results.map(post =>
-            <Article key={post.id} post={post} student={user.role === "STUDENT"} tools={tools(post)} />)}
+            <Article key={post.id} post={post} student={user.role === "STUDENT"} tools={tools(post)}
+                unread={!post.is_rules && unread?.ids.includes(post.id)} />)}
         {data && (page > 1 || data.count > defaultPageSize) && <nav aria-label={common.pagination}>
             <button type="button" className="maze-button" disabled={page === 1}
                 onClick={() => openPage(page - 1)}><Icon name="back" />{text.newer}</button>

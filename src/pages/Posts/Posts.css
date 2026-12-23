@@ -102,3 +102,47 @@
     .post h2 { font-size: 20px; }
     .post-byline > .maze-button svg { display: none; }
 }
+
+.post-unread {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    padding: 3px 14px;
+    background: #192b31;
+    border-radius: 16px;
+    border: 1px solid #406071;
+    color: #b6e3ff;
+}
+.post-unread a, .post-unread button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 650 15px/1.35 "Maze Sans", var(--sans);
+    text-decoration: none;
+    cursor: pointer;
+    min-height: 42px;
+    color: inherit;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.post-unread svg { flex: none; font-size: 19px; }
+.post-unread button { font-size: 14px; color: #d3dedc; font-weight: 500; }
+.post-unread :is(button:enabled, a):hover { text-decoration: underline; }
+.post-unread button:disabled { opacity: .6; }
+.post-unread p { flex-basis: 100%; }
+.post-new {
+    border-radius: 20px;
+    color: #14283b;
+    background: #9dd9fc;
+    font-weight: 750;
+    padding: 2px 9px;
+}
+.post:has(.post-new) { border-color: #6099b7; }
+@media (max-width: 440px) {
+    .post-unread { gap: 0 6px; padding: 2px 10px; }
+    .post-unread :is(a, button) { font-size: 13px; gap: 5px; }
+    .post-unread button svg { display: none; }
+}

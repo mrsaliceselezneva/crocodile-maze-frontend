@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "@/components/Controls/Controls.css";
 import type { User } from "@/api/auth";
@@ -7,6 +7,8 @@ import { account, common, mazes } from "@/i18n";
 import entrance from "@/assets/maze/entrance.png";
 import TorchArt from "@/components/TorchArt/TorchArt";
 import { invitationsQuery } from "../Game/invitationQuery";
+import { unreadQuery } from "../Posts/unreadQuery";
+import PostNotice from "../Posts/PostNotice";
 import AccountLogo from "./AccountLogo";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
@@ -105,7 +107,12 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const home = page.path === "/" && !guest;
     const backpack = page.path === "/backpack";
     const requests = useRegistrationRequests(user, users);
-    const invitations = useQuery({ ...invitationsQuery(useQueryClient(), user.id), enabled: user.role === "STUDENT" });
+    const client = useQueryClient();
+    const location = useLocation();
+    const invitations = useQuery({ ...invitationsQuery(client, user.id), enabled: user.role === "STUDENT" });
+    const notifications = useQuery({ ...unreadQuery(client, user.id), enabled: !guest });
+    const unread = guest ? undefined : notifications.data;
+    const latest = unread?.latest;
     const count = user.role === "ADMIN" ? requests.pendingCount : user.role === "STUDENT" ? invitations.data?.length : 0;
     const { overlay, expanded, setExpanded, toggle, closeOverlay } = useNavigation();
     const links = pagesFor(user.role).filter(item => item.icon);
@@ -124,6 +131,9 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         onSelect={closeOverlay}
                         pendingCount={count ?? 0}
                         pendingSection={user.role === "STUDENT" ? "maze" : "users"}
+                        unreadPosts={unread?.ids.length}
+                        latestTitle={latest?.title}
+                        postTarget={latest ? { id: latest.id, page: latest.page } : undefined}
                     />
                 )}
                 <AccountLogo student={user.role === "STUDENT"} onOpen={closeOverlay} />
@@ -142,6 +152,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
+            {latest && !home && !run && !manageMazes &&
+                <PostNotice key={user.id + "/" + latest.id} userId={user.id} latest={latest} covered={overlayOpen} />}
             <main className={backpack ? "account__inventory" : management || studentGame || home ? "account__requests" : "account__stage"} inert={overlayOpen}>
                 {page.path === "/dragon" ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
@@ -149,7 +161,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     </Suspense>
                 ) : home ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
-                        <Posts key={user.id} user={user} />
+                        <Posts key={user.id + "/" + location.key} user={user} unread={unread}
+                            target={location.state?.postTarget} covered={overlayOpen} />
                     </Suspense>
                 ) : manageMazes ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>

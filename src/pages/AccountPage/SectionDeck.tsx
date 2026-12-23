@@ -3,6 +3,7 @@ import Icon from "@/components/Controls/Icon";
 import { NavLink } from "react-router";
 import { account } from "@/i18n";
 import invitations from "@/i18n/ru/invitations.json";
+import postText from "@/i18n/ru/posts.json";
 import type { AccountPageInfo } from "./routes";
 import "./icons.css";
 import "./SectionDeck.css";
@@ -16,15 +17,29 @@ type Props = {
     onSelect: () => void;
     pendingCount: number;
     pendingSection: "users" | "maze";
+    unreadPosts?: number;
+    latestTitle?: string;
+    postTarget?: { id: number; page: number };
 };
 
-export default function SectionDeck({ links, current, expanded, toggleRef, onToggle, onSelect, pendingCount, pendingSection }: Props) {
+export default function SectionDeck({
+    links, current, expanded, toggleRef, onToggle, onSelect, pendingCount, pendingSection,
+    unreadPosts = 0, latestTitle, postTarget,
+}: Props) {
     const front = current.icon ? current : links[0];
     const label = expanded ? account.menu.collapse : account.menu.expand;
     const notice = pendingSection === "maze" ? invitations.title : account.requests.title;
-    const badge = pendingCount > 0
-        ? <span className="request-count" title={notice}>{pendingCount}</span>
-        : null;
+    const pending = pendingCount > 0 ? `${notice} · ${pendingCount}` : undefined;
+    const posts = unreadPosts > 0
+        ? [postText.unread, unreadPosts, latestTitle?.trim()].filter(Boolean).join(" · ")
+        : undefined;
+    const summary = !expanded && [posts, pending].filter(Boolean).join(". ");
+    const requestsBadge = pending && <span className="request-count" aria-hidden="true" title={notice}>
+        {pendingCount > 99 ? "99+" : pendingCount}
+    </span>;
+    const postsBadge = posts && <span className="post-count" aria-hidden="true" title={posts}>
+        {unreadPosts > 99 ? "99+" : unreadPosts}
+    </span>;
 
     return (
         <nav className="account__nav" aria-label={account.menu.label}>
@@ -33,30 +48,34 @@ export default function SectionDeck({ links, current, expanded, toggleRef, onTog
                 ref={toggleRef}
                 className="section-toggle"
                 aria-label={label}
-                aria-description={!expanded && pendingCount ? `${notice} · ${pendingCount}` : undefined}
-                title={label}
+                aria-description={summary || undefined}
+                title={summary ? `${label} · ${summary}` : label}
                 aria-expanded={expanded}
                 aria-controls="sections"
                 onClick={onToggle}
             >
-                {!expanded && badge}
+                {!expanded && requestsBadge}
+                {!expanded && postsBadge}
             </button>
             <div id="sections" inert={!expanded}>
                 {links.map(({ path, title, icon }, index) => (
                     <NavLink
                         key={path}
                         to={path}
+                        state={icon === "home" && postTarget ? { postTarget } : undefined}
                         className="section-link"
                         style={{ "--index": index } as CSSProperties}
                         data-front={path === front.path || undefined}
-                        aria-description={icon === pendingSection && pendingCount ? notice : undefined}
+                        aria-description={icon === pendingSection ? pending : icon === "home" ? posts : undefined}
+                        title={icon === "home" ? posts : undefined}
                         onClick={onSelect}
                     >
                         {icon === "home" || icon === "catalog"
                             ? <span className="account-icon account-icon--line"><Icon name={icon === "home" ? icon : "archive"} /></span>
                             : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                         <span className="section-link__title">{title}</span>
-                        {expanded && icon === pendingSection && badge}
+                        {expanded && icon === pendingSection && requestsBadge}
+                        {expanded && icon === "home" && postsBadge}
                     </NavLink>
                 ))}
             </div>

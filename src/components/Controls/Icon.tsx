@@ -2,6 +2,7 @@ import { mazePaths } from "./mazePaths";
 
 const paths = {
     ...mazePaths,
+    bell: "M5 10a7 7 0 0 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7ZM10 20a2.3 2.3 0 0 0 4 0M12 2v1",
     crown: "M3 6l5 4 4-7 4 7 5-4-2 11H5ZM6 20h12M12 12v1",
     heart: "M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z",
     mana: "M12 2C10 6 4.5 10 4.5 14.5a7.5 7.5 0 1 0 15 0C19.5 10 14 6 12 2ZM8 14a4 4 0 0 0 4 4",
