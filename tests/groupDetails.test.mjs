@@ -111,9 +111,9 @@ test("новые назначения идут первыми до пагина�
     assert.deepEqual(rows.map(([, number, code]) => [Number(number), code]),
         Array.from({ length: defaultPageSize }, (_, i) => [maze_count - i, assignments.at(-1 - i).code]));
     assert.match(html, /<small>MZ-50<\/small>/);
-    assert.match(html, /aria-label="История начислений · owl"/);
-    for (const label of ["Начислить шаги · owl · 3", "Начислить золото · owl · 11", "Начислить баллы развития · owl · 4"]) {
-        assert.ok(html.includes('aria-label="' + label + '"'));
+    assert.match(html, /aria-label="История начислений и списаний · owl"/);
+    for (const label of ["шаги · owl · 3", "золото · owl · 11", "баллы развития · owl · 4"]) {
+        assert.ok(html.includes('aria-label="Начислить или списать ' + label + '"'));
     }
     assert.deepEqual(group, original);
     for (const label of ["Добавить лабиринты", "Добавить учеников"]) {
@@ -178,19 +178,40 @@ test("после первого финиша остаётся весь след�
     }
 });
 
-test("учитель приглашает и видит балансы без кнопок начисления", async () => {
+test("учитель приглашает и меняет балансы только в своей группе, история скрыта", async () => {
     const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
     const student = { id: 9, username: "red", first_name: "Саша", last_name: "Лис", steps: 4, coins: 5, points: 1 };
-    const group = { id: 3, student_count: 1, students: [student], maze_count: 0, assignments: [],
+    const group = { id: 3, teacher: { id: 7 }, student_count: 1, students: [student], maze_count: 0, assignments: [],
         invitations: [{ id: 41, student: { ...student, id: 11, username: "guest7" } }] };
-    const html = renderToStaticMarkup(h(MemoryRouter, null, h(GroupDetails, { group, teacher: true, busy: false })));
+    const render = userId => renderToStaticMarkup(h(MemoryRouter, null,
+        h(GroupDetails, { group, userId, teacher: true, busy: false })));
+    const html = render(7);
     assert.match(html, /Пригласить ученика/);
     assert.match(html, /Отозвать приглашение · guest7/);
     for (const resource of ["steps", "coins", "points"]) {
-        assert.ok(html.includes('data-resource="' + resource + '" title="' + groups[resource] + '"'));
+        assert.ok(html.includes('data-resource="' + resource + '" title="' + groups.adjust[resource] + '"'));
     }
-    assert.doesNotMatch(html, /Добавить учеников|Начислить|Назначить учителя|История начислений/);
+    assert.doesNotMatch(html, /Добавить учеников|Назначить учителя|История начислений/);
+    assert.doesNotMatch(render(101), /Начислить или списать|История начислений/);
     assert.match(html, /Добавить лабиринты/);
+});
+
+test("форма изменения баланса открывается в режиме начисления, сумма пуста, история только для администратора", async () => {
+    const { BalanceDialog } = await vite.ssrLoadModule("/src/pages/Admin/groups/StudentBalances.tsx");
+    const student = { id: 9, username: "red", first_name: "Саша", last_name: "Лис", steps: 4, coins: 5, points: 0 };
+    for (const resource of ["steps", "coins", "points"]) {
+        const render = onHistory => renderToStaticMarkup(h(BalanceDialog, { userId: 7, student, resource, onHistory }));
+        const form = render();
+        assert.match(form, /Саша Лис.*@red/);
+        assert.match(form, /aria-pressed="true"[^>]*>Начислить/);
+        assert.match(form, /aria-pressed="false"[^>]*>Списать/);
+        assert.match(form, /Количество.*inputMode="numeric".*value=""/);
+        assert.match(form, /type="submit"[^>]*disabled/);
+        assert.equal(form.includes('data-deduct="true" disabled=""'), student[resource] === 0);
+        assert.ok(form.includes("Сейчас <strong>" + student[resource]));
+        assert.doesNotMatch(form, /История|Подтверждаю списание/);
+        assert.ok(render(() => {}).includes(groups.historyFor[resource]));
+    }
 });
 
 test("в журнале видны вид и время выдачи, источник и идентификатор операции", async () => {
@@ -202,15 +223,18 @@ test("в журнале видны вид и время выдачи, источ
         h(GroupDialogs, { dialog, userId: 1, teacher })));
     const key = ["group-grants", 1, 3, student.id, { page: 1, size: defaultPageSize, source: "ALL" }];
     client.setQueryData(key, { count: 0, results: [] });
-    assert.match(render(false), /ещё ничего не начисляли/);
+    assert.match(render(false), /ещё нет начислений и списаний/);
     const row = { request_id: crypto.randomUUID(), amount: 2, resource: "steps", administrator: "fox",
         created_at: "2027-01-11T20:01:00Z", group_id: 5, group_name: "Вечер", source: "MANUAL", detail: "" };
     client.setQueryData(key, { count: 11, results: [row,
         { ...row, request_id: crypto.randomUUID(), resource: "coins", group_id: null, group_name: null },
-        { ...row, request_id: crypto.randomUUID(), resource: "points" }] });
+        { ...row, request_id: crypto.randomUUID(), resource: "points" },
+        { ...row, request_id: crypto.randomUUID(), resource: "points", amount: -2, administrator: "teacher" }] });
     const html = render(false);
     for (const hint of ["Шаги +2", "Золото +2", "Баллы развития +2", "@fox", "12.01.2027, 00:01",
         "Группа удалена", "Вечер", "1 / 2", row.request_id]) assert.ok(html.includes(hint), hint);
+    assert.match(html, /data-deduct="true">Баллы развития −2.*Кто изменил баланс.*@teacher/);
+    assert.doesNotMatch(html, /\+[-−]2|title="Администратор"/);
     assert.equal(render(true), "");
     dialog.resource = "points";
     const auto = { ...row, administrator: null, group_id: null, group_name: null, resource: "points", source: "CODEFORCES",

@@ -38,6 +38,24 @@ export const maxSteps = 2_147_483_647;
 export const resources = ["steps", "coins", "points"] as const;
 export type Resource = typeof resources[number];
 
+export function balancePreview(resource: Resource, balance: number, input: string, deduct: boolean) {
+    const ceiling = resource === "steps" ? maxSteps : Number.MAX_SAFE_INTEGER;
+    const limit = Math.min(maxSteps, deduct ? balance : ceiling - balance);
+    const value = Number(input);
+    if (!limit) return { error: deduct ? text.emptyBalance : text.fullBalance };
+    if (!input) return { error: "" };
+    if (!/^\d+$/.test(input) || !Number.isSafeInteger(value) || value < 1) return { error: text.invalidAmount };
+    if (value > limit) {
+        return { error: (deduct ? text.deductLimit : text.grantLimit).replace("{limit}", String(limit)) };
+    }
+    const amount = deduct ? -value : value;
+    return { amount, after: balance + amount };
+}
+
+export function signedAmount(amount: number) {
+    return (amount < 0 ? "−" : "+") + Math.abs(amount);
+}
+
 function integer(value: number, min = 0) {
     return Number.isSafeInteger(value) && value >= min;
 }

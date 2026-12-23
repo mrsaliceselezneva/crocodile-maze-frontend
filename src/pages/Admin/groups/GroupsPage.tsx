@@ -15,7 +15,7 @@ import { creatorName } from "../person";
 import { useSearchDelay } from "../useSearchDelay";
 import GroupDetails from "./GroupDetails";
 import GroupDialogs, { type GroupDialog } from "./GroupDialogs";
-import { fullName, pageParams, readGroup, readGroupRow, type Group, type GroupRow } from "./model";
+import { fullName, pageParams, readGroup, readGroupRow, signedAmount, type Group, type GroupRow } from "./model";
 import { changeGroup, type Change } from "./requests";
 import "./GroupsPage.css";
 
@@ -147,10 +147,22 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
                 void client.invalidateQueries({ queryKey: ["admin-maze", userId] });
             }
             setDialog(undefined);
-            notify(text.success[command.action === "grant" ? command.resource : command.action]);
+            if (command.action === "grant") {
+                const student = group?.students.find(row => row.id === command.studentId);
+                const result = command.amount < 0 ? text.deducted : text.success;
+                notify([result[command.resource], signedAmount(command.amount),
+                    student && "@" + student.username.replace(/^@+/, "")].filter(Boolean).join(" · "));
+                if (!teacher) void client.invalidateQueries({
+                    queryKey: ["group-grants", userId, command.groupId, command.studentId],
+                });
+            } else notify(text.success[command.action]);
         },
         onError: (error, command) => {
-            if (command.action === "grant") notify(message(error), "error");
+            if (command.action === "grant" && error instanceof AdminApiError
+                && (error.status === 400 || error.status === 409)) {
+                // Ученик мог успеть потратить ресурс, пока взрослый подтверждал списание.
+                void client.invalidateQueries({ queryKey: ["admin-group", userId, command.groupId] });
+            }
         },
     });
 
@@ -209,8 +221,10 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
                                 <span>{admin.creator}</span>{creatorName(query.data.creator)}
                             </div>
                         </div>
-                        <GroupDetails group={query.data} teacher={teacher} busy={busy} edit={edit}
-                            grant={(command, done) => change.mutate(command, { onSuccess: done })} />
+                        <GroupDetails userId={userId} group={query.data} teacher={teacher} busy={busy} edit={edit}
+                            grant={(command, done, failed) => change.mutate(command, {
+                                onSuccess: done, onError: error => failed(message(error)),
+                            })} />
                     </>}
                 </section>
             )}

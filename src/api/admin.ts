@@ -7,7 +7,8 @@ export type AdminPage<T> = { count: number; results: T[] };
 
 // Доступ к каталогу монстров для учителя ограничен чтением шаблонов в редакторе.
 function rolesFor(path: string, method: string, query?: URLSearchParams) {
-    if (/^groups\/\d+\/(steps|students\/\d+\/grants)$/.test(path)) return ["ADMIN"] as const;
+    if (/^groups\/\d+\/students\/\d+\/grants$/.test(path)
+        || (method !== "POST" && /^groups\/\d+\/steps$/.test(path))) return ["ADMIN"] as const;
     const shared = /^(groups|mazes)(\/|$)/.test(path) || (method === "GET" && (
         (path === "monsters" && query?.get("is_active") === "true") || /^monsters\/\d+(\/image)?$/.test(path)
     ));

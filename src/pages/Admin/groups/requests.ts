@@ -24,6 +24,10 @@ type GrantEntry = {
 
 export type HistoryFilter = { page: number; size: number; resource?: Resource; source: "ALL" | "AUTO" | "MANUAL" };
 
+function validAdjustment(amount: number) {
+    return Number.isSafeInteger(amount) && amount !== 0 && Math.abs(amount) <= maxSteps;
+}
+
 export async function grantHistory(
     client: QueryClient, userId: number, groupId: number, studentId: number, filter: HistoryFilter, signal: AbortSignal,
 ) {
@@ -39,7 +43,7 @@ export async function grantHistory(
         const manual = row?.source === "MANUAL";
         if (!resource || (filter.resource && filter.resource !== resource) || row.student_id !== studentId
             || typeof row.request_id !== "string" || !row.request_id || ids.has(row.request_id)
-            || !Number.isSafeInteger(row.amount) || row.amount < 1
+            || (manual ? !validAdjustment(row.amount) : !Number.isSafeInteger(row.amount) || row.amount < 1)
             || !Object.keys(text.grantSources).includes(row.source) || typeof row.detail !== "string"
             || (filter.source !== "ALL" && manual !== (filter.source === "MANUAL"))
             || (row.created_at === null ? row.source !== "CODEFORCES" || !row.detail.trim()
@@ -91,6 +95,15 @@ export type Change =
     | { action: "removeStudent" | "removeMaze"; groupId: number; id: number }
     | { action: "grant"; groupId: number; studentId: number; resource: Resource; amount: number; requestId: string };
 
+export type Grant = Extract<Change, { action: "grant" }>;
+
+// Ключ повторяется только для той же операции после ошибки сети, включая знак суммы.
+export function grantAttempt(previous: Grant | null, groupId: number, studentId: number, resource: Resource, amount: number): Grant {
+    if (previous?.groupId === groupId && previous.studentId === studentId
+        && previous.resource === resource && previous.amount === amount) return previous;
+    return { action: "grant", groupId, studentId, resource, amount, requestId: crypto.randomUUID() };
+}
+
 export function groupRequest(change: Change) {
     const path = change.action === "create" ? "groups" : "groups/" + change.groupId;
     switch (change.action) {
@@ -137,9 +150,7 @@ export function groupRequest(change: Change) {
             };
         case "grant":
             if (!resources.includes(change.resource)) throw new Error(text.invalid);
-            if (!Number.isSafeInteger(change.amount) || change.amount < 1 || change.amount > maxSteps) {
-                throw new Error(text.invalidAmount);
-            }
+            if (!validAdjustment(change.amount)) throw new Error(text.invalidAmount);
             return {
                 path: path + "/steps", method: "POST" as const,
                 body: {

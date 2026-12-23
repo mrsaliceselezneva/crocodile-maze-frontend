@@ -16,6 +16,7 @@ import { mapLink } from "./positions";
 import { courseFor, fullName, studentResult, type Course, type Group } from "./model";
 
 type Props = {
+    userId: number;
     group: Group;
     teacher: boolean;
     busy: boolean;
@@ -56,7 +57,7 @@ function StudentProgress({ course, studentId, selected }: {
     );
 }
 
-export default function GroupDetails({ group, teacher, busy, edit, grant }: Props) {
+export default function GroupDetails({ userId, group, teacher, busy, edit, grant }: Props) {
     const roster = useRef<HTMLElement>(null);
     const [filter, setFilter] = useState("");
     const [target, setTarget] = useState<number>();
@@ -172,8 +173,10 @@ export default function GroupDetails({ group, teacher, busy, edit, grant }: Prop
                                         </div></th>
                                         <td><CodeforcesHandle username={student.username} /></td>
                                         <td><StudentBalances groupId={group.id} student={student}
-                                            teacher={teacher} busy={busy} grant={grant}
-                                            onHistory={resource => edit({ action: "history", groupId: group.id, student, resource })} /></td>
+                                            readOnly={teacher && group.teacher?.id !== userId} busy={busy} grant={grant}
+                                            onHistory={teacher ? undefined : resource => edit({
+                                                action: "history", groupId: group.id, student, resource,
+                                            })} /></td>
                                         <td>{course.length ? <StudentProgress course={course} selected={selected}
                                             studentId={student.id} /> : "—"}</td>
                                         <td>

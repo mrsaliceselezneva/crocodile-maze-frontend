@@ -79,8 +79,44 @@
 }
 .group-balance[data-resource="coins"] svg { color: #ffd28b; }
 .group-balance[data-resource="points"] svg { color: #b6dafe; }
-.maze-popup.group-grant { padding: 13px; width: 220px; }
-.group-grant form { display: grid; gap: 10px; }
+.group-grant { --dialog-width: 380px; }
+.group-grant form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.group-grant__student { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.group-grant__student span, .group-grant__summary { color: #c4c9bf; }
+.group-grant__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.group-grant__actions .maze-button[aria-pressed="true"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    border-color: var(--color-accent-text);
+}
+.group-grant__actions [aria-pressed="true"][data-deduct="true"] {
+    background: #482d26;
+    color: #ffb19f;
+    border-color: #ff9a82;
+}
+.group-grant__summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #19201c;
+    font-variant-numeric: tabular-nums;
+}
+.group-grant__summary span { flex: 1 1 auto; }
+.group-grant__summary strong { display: block; font-size: 18px; color: var(--color-text); }
+.group-grant__summary strong[data-deduct="false"] { color: var(--color-accent-text); }
+.group-grant__summary strong[data-deduct="true"] { color: #ffb19f; }
+.group-grant__summary p { flex-basis: 100%; }
+.group-grant__approval {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+    color: #ffb19f;
+}
+.group-grant__approval input { width: 20px; height: 20px; accent-color: var(--color-primary); }
 
 .group-history { --dialog-width: 550px; font-variant-numeric: tabular-nums; }
 .group-history__tools {
@@ -112,6 +148,7 @@
 .group-history summary strong { color: var(--color-accent-text); }
 .group-history summary [data-resource="coins"] { color: #ffd28b; }
 .group-history summary [data-resource="points"] { color: #b6dafe; }
+.group-history summary [data-deduct="true"] { color: #ffb19f; }
 .group-history__reason { grid-column: 1 / 3; }
 .group-history__detail { display: block; }
 .group-history summary :is(time, span), .group-history details > div { color: #c4c9bf; font-size: 13px; }

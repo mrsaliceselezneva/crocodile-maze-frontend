@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
 import {
-    batchLimit, courseFor, maxSteps, readGroup, readGroupRow, studentResult, toggleChoice,
+    balancePreview, batchLimit, courseFor, maxSteps, readGroup, readGroupRow, studentResult, toggleChoice,
 } from "../src/pages/Admin/groups/model.ts";
-import { candidates, changeGroup, grantHistory, groupRequest } from "../src/pages/Admin/groups/requests.ts";
+import { candidates, changeGroup, grantAttempt, grantHistory, groupRequest } from "../src/pages/Admin/groups/requests.ts";
 
 const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 3, coins: 7, points: 2 };
 const map = { id: 7, maze_id: 23, code: "MZ-0023", width: 5, height: 7, path_length: 14,
@@ -125,6 +125,36 @@ test("исключение из группы и снятие карты удал
     ]);
 });
 
+test("форма принимает только количество без знака и учитывает текущий баланс и пределы ресурса", () => {
+    for (const resource of ["steps", "coins", "points"]) {
+        assert.deepEqual(balancePreview(resource, 7, "3", false), { amount: 3, after: 10 });
+        assert.deepEqual(balancePreview(resource, 7, "7", true), { amount: -7, after: 0 });
+        assert.match(balancePreview(resource, 7, "8", true).error, /списать не больше 7/);
+        assert.ok(balancePreview(resource, 0, "1", true).error);
+        const ceiling = resource === "steps" ? maxSteps : Number.MAX_SAFE_INTEGER;
+        assert.ok(balancePreview(resource, ceiling, "1", false).error);
+        assert.match(balancePreview(resource, ceiling - 1, "2", false).error, /начислить не больше 1/);
+        assert.equal(balancePreview(resource, ceiling, "1", true).after, ceiling - 1);
+        assert.equal(balancePreview(resource, ceiling, String(maxSteps), true).amount, -maxSteps);
+        for (const input of ["", "0", "1.5", "-1", "+1", "1e2", "  ", String(maxSteps + 1)]) {
+            assert.equal(balancePreview(resource, 0, input, false).amount, undefined);
+            assert.equal(balancePreview(resource, ceiling, input, true).amount, undefined);
+        }
+    }
+});
+
+test("повтор сохраняет ключ только при совпадении группы, ученика, ресурса и суммы со знаком", () => {
+    const add = grantAttempt(null, 12, 8, "points", 2);
+    assert.equal(grantAttempt(add, 12, 8, "points", 2), add);
+    const deduct = grantAttempt(add, 12, 8, "points", -2);
+    assert.notEqual(deduct.requestId, add.requestId);
+    assert.equal(grantAttempt(deduct, 12, 8, "points", -2), deduct);
+    for (const args of [[12, 8, "points", 2], [12, 8, "points", -1], [12, 9, "points", -2],
+        [13, 8, "points", -2], [12, 8, "coins", -2]]) {
+        assert.notEqual(grantAttempt(deduct, ...args).requestId, deduct.requestId);
+    }
+});
+
 for (const resource of ["steps", "coins", "points"]) {
     test("повтор начисления после сбоя сохраняет ключ, сумму и ресурс " + resource, async t => {
         const fresh = { ...student, [resource]: student[resource] + 7 };
@@ -144,7 +174,30 @@ for (const resource of ["steps", "coins", "points"]) {
             });
         }
         assert.throws(() => groupRequest({ ...operation, resource: "level" }));
-        for (const amount of [-1, 0, 3.5, maxSteps + 1]) assert.throws(() => groupRequest({ ...operation, amount }));
+        for (const amount of [-maxSteps, -1, 1, maxSteps]) {
+            assert.equal(groupRequest({ ...operation, amount }).body.amount, amount);
+        }
+        for (const amount of [-maxSteps - 1, -3.5, 0, 3.5, maxSteps + 1, NaN, "-2"]) {
+            assert.throws(() => groupRequest({ ...operation, amount }));
+        }
+    });
+
+    test("учитель может начислить и списать " + resource + " до нуля, запрос уходит со знаком", async t => {
+        const own = { ...group, teacher: { id: 1, username: "teacher", first_name: "", last_name: "" } };
+        const credited = { ...student, [resource]: student[resource] + 1 };
+        const { client, calls } = api(t, { ...own, students: [credited] }, {},
+            { ...own, students: [{ ...student, [resource]: 0 }] });
+        client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role: "TEACHER" }, access: "token" });
+        const add = grantAttempt(null, group.id, student.id, resource, 1);
+        assert.equal((await changeGroup(client, 1, add)).students[0][resource], credited[resource]);
+        const deduct = grantAttempt(null, group.id, student.id, resource, -credited[resource]);
+        await assert.rejects(changeGroup(client, 1, deduct));
+        assert.equal((await changeGroup(client, 1, deduct)).students[0][resource], 0);
+        assert.deepEqual(calls.map(call => JSON.parse(call.body).amount), [1, -credited[resource], -credited[resource]]);
+        assert.equal(calls[1].body, calls[2].body);
+        assert.equal(calls[1].method, "POST");
+        assert.equal(calls[1].url, "/api/admin/groups/12/steps/");
+        assert.equal(JSON.parse(calls[1].body).resource, resource.toUpperCase());
     });
 }
 
@@ -176,7 +229,7 @@ test("автоматические начисления отделены от р
     const victory = { ...row, request_id: crypto.randomUUID(), source: "VICTORY", created_at: "2027-01-03T19:58:02Z",
         detail: "Хранитель", group_id: 12, group_name: "Лес" };
     const manual = { ...victory, source: "MANUAL", detail: "", administrator: "fox" };
-    const invalid = [manual, { ...row, source: "INVENTED" }, { ...victory, created_at: null },
+    const invalid = [manual, { ...victory, amount: -1 }, { ...row, source: "INVENTED" }, { ...victory, created_at: null },
         { ...row, administrator: "fox" }, { ...row, detail: null }, { ...row, amount: 2 ** 53 }];
     const page = (...results) => ({ count: results.length, results });
     const { client, calls } = api(t, page(row, victory), page(manual), page(victory), ...invalid.map(item => page(item)));
@@ -190,14 +243,28 @@ test("автоматические начисления отделены от р
     for (const _ of invalid) await assert.rejects(history("AUTO"));
 });
 
-test("учителя и ученики не запрашивают выдачу и журнал даже при ручном вызове", async t => {
+test("отрицательная запись в истории допустима только при ручном списании с автором", async t => {
+    const row = { request_id: crypto.randomUUID(), created_at: "2027-01-03T19:58:02Z",
+        administrator: "teacher", student_id: 8, group_id: 12, group_name: "Лес", resource: "POINTS",
+        amount: -7, source: "MANUAL", detail: "" };
+    const invalid = [{ source: "VICTORY", administrator: null }, { administrator: null },
+        { amount: -maxSteps - 1 }, { amount: 0 }, { amount: -1.5 }];
+    const { client } = api(t, ...[{}, {}, ...invalid].map(fields => ({ count: 1, results: [{ ...row, ...fields }] })));
+    const history = source => grantHistory(client, 1, 12, 8, { page: 1, size: 10, source }, new AbortController().signal);
+    for (const source of ["ALL", "MANUAL"]) {
+        assert.deepEqual((await history(source)).results, [{ ...row, resource: "points" }]);
+    }
+    for (const _ of invalid) await assert.rejects(history("ALL"));
+});
+
+test("журнал только для администратора, ученики и гости не могут менять баланс", async t => {
     const { client, calls } = api(t);
-    for (const role of ["TEACHER", "STUDENT"]) {
+    for (const role of ["TEACHER", "STUDENT", "GUEST"]) {
         client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role }, access: "token" });
         await assert.rejects(grantHistory(client, 1, 12, 8, { page: 1, size: 10, source: "ALL" }, new AbortController().signal));
-        await assert.rejects(changeGroup(client, 1, {
-            action: "grant", groupId: 12, studentId: 8, resource: "coins", amount: 2, requestId: crypto.randomUUID(),
-        }));
+        if (role !== "TEACHER") {
+            for (const amount of [2, -2]) await assert.rejects(changeGroup(client, 1, grantAttempt(null, 12, 8, "coins", amount)));
+        }
     }
     assert.deepEqual(calls, []);
 });

@@ -8,7 +8,7 @@ import Select from "@/components/Controls/Select";
 import { common } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { defaultPageSize } from "@/pagination";
-import { fullName, resources, type Resource, type Student } from "./model";
+import { fullName, resources, signedAmount, type Resource, type Student } from "./model";
 import { grantHistory, type HistoryFilter } from "./requests";
 
 const options = [
@@ -59,7 +59,9 @@ export default function GrantHistory({ userId, groupId, student, initialResource
             : query.data.results.map(row => (
                 <details key={row.request_id}>
                     <summary>
-                        <strong data-resource={row.resource}>{text[row.resource]} +{row.amount}</strong>
+                        <strong data-resource={row.resource} data-deduct={row.amount < 0 || undefined}>
+                            {text[row.resource]} {signedAmount(row.amount)}
+                        </strong>
                         {row.created_at ? <GameTime at={row.created_at} /> : <span>{text.earlier}</span>}
                         <span className="group-history__reason">
                             {row.administrator
