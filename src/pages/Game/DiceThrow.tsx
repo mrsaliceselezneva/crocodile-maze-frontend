@@ -46,7 +46,8 @@ export default function DiceThrow({ rolls, victory, onDone, defenseResult }: Pro
     const roll = rolls[index];
     const last = index === rolls.length - 1;
     const label = roll.side === "HERO" ? text.yourRoll : text.enemyRoll;
-    const result = roll.reduced || roll.damage ? effectText(roll.damage, "DAMAGE") : roll.dodged ? text.avoided : text.miss;
+    const result = roll.damage || roll.reduced || roll.absorbed
+        ? effectText(roll.damage, "DAMAGE") : roll.dodged ? text.avoided : text.miss;
     const dialog = <dialog className="game-dice" ref={ref} aria-label={label}
         onCancel={e => e.preventDefault()}>
         <button type="button" className="game-dice__advance" onClick={e => {
@@ -60,6 +61,7 @@ export default function DiceThrow({ rolls, victory, onDone, defenseResult }: Pro
                 <span className="game-die__label" key={"result-" + index}>
                     <strong>{roll.face === 20 && <>{text.critical} · </>}{result}</strong>
                     {!!roll.reduced && <span>{text.reduced.replace("{value}", String(roll.reduced))}</span>}
+                    {!!roll.absorbed && <span>{text.absorbed.replace("{value}", String(roll.absorbed))}</span>}
                     {defenseResult != null && roll.side === "MONSTER" && <span>
                         {defenseResult ? text.defendSuccess.replace("{value}", String(defenseResult)) : text.defendFailed}
                     </span>}

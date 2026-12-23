@@ -1,0 +1,16 @@
+.door-option { grid-column: 1 / -1; display: grid; gap: 4px; }
+.door-option label { display: flex; align-items: center; gap: 9px; font-weight: 600; cursor: pointer; }
+.door-option input { width: 18px; height: 18px; accent-color: var(--color-accent-text); }
+.door-option small { color: #c4c9bf; font-size: 13px; line-height: 1.4; }
+.door-list { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
+.door-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    border-left: 2px solid #57624d;
+    padding-left: 9px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.door-list strong { display: inline-flex; gap: 5px; align-items: center; }
+.door-list svg { width: 16px; height: 16px; }

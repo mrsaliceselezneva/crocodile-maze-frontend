@@ -14,6 +14,18 @@ const draft = {
     camps: 0, chests: 0, merchants: 0, monsters: [], mimics: [],
 };
 
+test("двери включаются по желанию, раскладку ключей определяет сервер", () => {
+    const doors = [{ a: 2, b: 5, key: 3, symbol: "LEAF" }];
+    const maze = readMaze({ ...emptyMaze(3, 2), ...draft, doors_enabled: true, doors });
+    const { body } = saveRequest(maze, "DRAFT", maze);
+    assert.equal(body.doors_enabled, true);
+    assert.ok(!("doors" in body));
+    assert.equal(saveRequest({ ...maze, doors_enabled: false }, "DRAFT", maze).body.doors_enabled, false);
+    assert.deepEqual(toggleWall(maze, { index: 0, bit: 1 }).doors, []);
+    assert.deepEqual(setCell(maze, 5, "FINISH").doors, []);
+    assert.throws(() => readMaze({ ...maze, doors: [{ ...doors[0], key: 6 }] }), { message: mazes.invalid });
+});
+
 test("создатель читается с сервера, но не попадает в сохранение лабиринта", () => {
     const creator = { id: 7, username: "fox", first_name: "Иван", last_name: "Лис" };
     const data = { ...emptyMaze(3, 2), ...draft };

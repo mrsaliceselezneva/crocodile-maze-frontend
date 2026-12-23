@@ -1,6 +1,6 @@
 import { validAllowedStats, validStat, type Stat } from "../../../components/combatStats.ts";
 import {
-    codePattern, displayItem, hasDamage, hasDefense, itemAction, spellOnly, validArmorPart, validateItemFields, validMagic, weaponStats,
+    automaticSpell, codePattern, displayItem, hasDamage, hasDefense, itemAction, spellOnly, validArmorPart, validateItemFields, validMagic, weaponStats,
 } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
 import { items as text } from "../../../i18n/index.ts";
@@ -91,7 +91,7 @@ export function normalizeDraft(values: Draft): Draft {
         size: values.size,
         armor_part: category === "ARMOR" ? values.armor_part ?? "BODY" : "",
         action_type: itemAction(values),
-        damage: category === "SPELL" && spellOnly(values.magic_effect) ? 0 : hasDamage(category) ? values.damage : null,
+        damage: category === "SPELL" && automaticSpell(values.magic_effect) ? 0 : hasDamage(category) ? values.damage : null,
         magic_effect: values.magic_effect ?? "",
         mana_cost: category === "SPELL" || values.magic_effect ? values.mana_cost : 0,
         allowed_stats: weaponStats(values),
@@ -108,7 +108,7 @@ export function validateDraft(draft: Draft) {
     if (!Object.keys(text.sizes).includes(draft.size)) errors.size = text.required;
     if (!validArmorPart(draft)) errors.armor_part = text.armorPartError;
     if (!Object.keys(text.actionTypes).includes(draft.action_type)) errors.action_type = text.required;
-    if (draft.category === "SPELL" && spellOnly(draft.magic_effect)) {
+    if (draft.category === "SPELL" && automaticSpell(draft.magic_effect)) {
         if (draft.damage !== 0) errors.damage = text.noDamage;
     } else if (hasDamage(draft.category) && !validStat(draft.damage)) errors.damage = text.statRange;
     if (!validAllowedStats(draft.allowed_stats, hasDamage(draft.category))) errors.allowed_stats = text.allowedStatsError;

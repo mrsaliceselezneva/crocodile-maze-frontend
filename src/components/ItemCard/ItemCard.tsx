@@ -3,7 +3,7 @@ import { statNames } from "@/components/combatStats";
 import { items as text } from "@/i18n";
 import ItemArtwork from "./ItemArtwork";
 import ItemMarks from "./ItemMarks";
-import { gameCategories, hasDamage, hasDefense, magicHint, magicLabel, spellOnly, weaponStats, type GameItem } from "./item";
+import { gameCategories, hasDamage, hasDefense, magicHint, magicLabel, automaticSpell, weaponStats, type GameItem } from "./item";
 import "./ItemCard.css";
 
 function translated(labels: Record<string, string>, code: string, fallback: string) {
@@ -16,7 +16,7 @@ export default function ItemCard({ item, badge, footer }: Props) {
     const { category, rarity, damage, defense } = item;
     const stat = hasDamage(category) ? damage : defense;
     const attack = weaponStats(item);
-    const automatic = spellOnly(item.magic_effect);
+    const automatic = automaticSpell(item.magic_effect);
     const effects = item.effects.filter(effect => effect.code && Number.isFinite(effect.value));
     return (
         <article className="item-card" data-rarity={rarity}>

@@ -1,9 +1,10 @@
 import type { mazes } from "../../i18n/index.ts";
 import type { Avatar } from "../../api/avatar.ts";
+import type { DoorSymbol } from "../../components/doorSymbols.ts";
 import type { MazeFinish } from "../../api/mazeFinish.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
 import type { GameMonster } from "../../components/MonsterCard/monster.ts";
-import { spellOnly, type GameItem, type MagicEffect } from "../../components/ItemCard/item.ts";
+import { automaticSpell, usesBlood, type GameItem, type MagicEffect } from "../../components/ItemCard/item.ts";
 import type { CombatStats, Stat } from "../../components/combatStats.ts";
 import { damageLabel, type Cell, type Page, type Slot } from "../Inventory/slots.ts";
 
@@ -68,11 +69,13 @@ export type StudentStats = CombatStats & {
 export type Roll = {
     side: "HERO" | "MONSTER"; face: number; stat: Stat; bonus: number; target: number; damage: number; dodged: boolean;
     reduced?: number;
+    absorbed?: number;
 };
 // До появления slot все доступные зелья лежали в карманах.
 export type Potion = Option & { slot?: Cell | "pocket_1" | "pocket_2"; resource?: "health" | "mana" };
 export type PotionGroup = Potion & { count: number; source: "bag" | "pocket" };
 export type Hero = CombatStats & {
+    skeleton_turns?: number;
     health: number;
     max_health: number;
     mana: number;
@@ -119,6 +122,10 @@ export type Shop = { buy: (Offer & { offer_index: number; remaining: number })[]
 type Companion = { id: number; username: string };
 export type Cellmate = Companion & { avatar: Avatar | null };
 export type Squad = {
+    leader_id?: number | null;
+    ballots?: { student_id: number; candidate_id: number | null }[];
+    signals?: { student_id: number; direction: Direction | "OPEN" | null; note: string }[];
+    gift?: { sender_id: number; recipient_id: number; item_id: number; name: string; until: string } | null;
     steps?: number | null;
     members: (Companion & { steps: number })[];
     cellmates?: Cellmate[];
@@ -130,8 +137,11 @@ export type Squad = {
     can_skip: boolean;
     order: number[];
 };
-export type SquadCommand = { squad: "INVITE" | "REVOKE"; student_id: number }
-    | { squad: "ACCEPT" | "DECLINE" | "LEAVE" | "CONFIRM" | "CANCEL" | "SKIP" };
+export type SquadCommand = { squad: "INVITE" | "REVOKE" | "ELECT"; student_id: number }
+    | { squad: "NOTE"; note: string }
+    | { squad: "OFFER"; student_id: number; item_id: number }
+    | { squad: "RECEIVE" | "REFUSE" | "WITHDRAW"; item_id: number }
+    | { squad: "ACCEPT" | "DECLINE" | "LEAVE" | "CONFIRM" | "CANCEL" | "SKIP" | "CONSENSUS" };
 
 // Первый финиш может случиться за секунду до смены дня, когда closes_at ещё не получен.
 export function queueInterval(now = Date.now(), limit = 30_000) {
@@ -154,13 +164,18 @@ export type CardAction = { action: "DODGE" | "DEFEND" | "FLEE" }
     | { action: "ATTACK" | "GUARD" | "USE" | "CAST"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
 export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
-    | { action: "PITCH"; item_id: number }
+    | { action: "PITCH" | "RAISE"; item_id: number }
     | { action: "BUY"; item_id: number; offer_index: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] };
 export type Command = { direction: Direction } | Action | SquadCommand;
 
 export type Run = Assignment & {
+    locks?: {
+        keys: DoorSymbol[];
+        found: DoorSymbol | null;
+        doors: { direction: Direction; symbol: DoorSymbol; locked: boolean }[];
+    };
     squad?: Squad | null;
     steps: number;
     revision: number;
@@ -177,6 +192,8 @@ export type Run = Assignment & {
     visited: number[];
     visited_exits: number[];
     memory: { index: number; path: number }[];
+    fallen?: boolean;
+    tracks?: { direction: Direction; age: number }[];
     hero: Hero;
     can_open: boolean;
     encounter: Encounter | null;
@@ -221,7 +238,17 @@ function canManageSquad(run: Run, command: SquadCommand, userId?: number) {
         return command.squad === "SKIP" && squad.can_skip && !!userId && !!squad.turn_id
             && squad.turn_id !== userId && squad.order.includes(userId);
     }
+    const together = !squad.proposal && squad.members.some(member => member.id === userId);
     switch (command.squad) {
+        case "ELECT": return together && command.student_id !== squad.leader_id
+            && squad.members.some(member => member.id === command.student_id);
+        case "CONSENSUS": return together && !!squad.leader_id;
+        case "NOTE": return together && !!squad.leader_id && userId !== squad.leader_id && command.note.length <= 100;
+        case "OFFER": return together && !squad.gift && command.student_id !== userId && command.item_id > 0
+            && squad.members.some(member => member.id === command.student_id);
+        case "WITHDRAW": return together && squad.gift?.item_id === command.item_id && squad.gift.sender_id === userId;
+        case "REFUSE":
+        case "RECEIVE": return together && squad.gift?.item_id === command.item_id && squad.gift.recipient_id === userId;
         case "INVITE": return inviteCandidates(squad, userId).some(student => student.id === command.student_id);
         case "REVOKE": return squad.invited.some(student => student.id === command.student_id);
         case "ACCEPT":
@@ -277,18 +304,24 @@ export function potionEffect(potion: Potion) {
     return (potion.resource === "mana" ? text.restoreMana : text.heal).replace("{value}", String(potion.value));
 }
 
+export function spellCostError(spell: Spell, hero: Hero) {
+    if (usesBlood(spell.magic_effect) && !(hero.health > 1)) return text.needBlood;
+    if (!(spell.mana_cost > 0 && spell.mana_cost <= hero.mana)) return text.needMana;
+}
+
 export function spellBlocked(spell: Spell, hero: Hero, battle: Battle) {
     const effect = spell.magic_effect;
-    if (spellOnly(effect)) {
+    if (effect === "RAISE") return text.onlyAtBones;
+    if (effect && automaticSpell(effect)) {
         const friendly = battle.hero_effects ?? [];
         const hostile = battle.enemy_effects ?? [];
         if (effect === "LUCK" || effect === "CRIT") {
             if (friendly.includes("LUCK") || friendly.includes("CRIT")) return text.luckActive;
         } else if (effect === "JINX" || effect === "FUMBLE") {
             if (hostile.includes("JINX") || hostile.includes("FUMBLE")) return text.jinxActive;
-        } else if ((effect === "ECHO" ? friendly : hostile).includes(effect)) return text.magicActive;
+        } else if ((effect === "ECHO" || effect === "BONE" ? friendly : hostile).includes(effect)) return text.magicActive;
     }
-    if (!(spell.mana_cost > 0 && spell.mana_cost <= hero.mana)) return text.needMana;
+    return spellCostError(spell, hero);
 }
 
 export function effectText(value: number, effect: string) {
@@ -339,6 +372,9 @@ export function canPlay(run: Run, command: Command, userId?: number): boolean {
         item => item.item_id === command.item_id && item.hand_id === command.hand_id);
     if (run.encounter) return false;
     switch (command.action) {
+        case "RAISE": return !!run.started && !!run.fallen && !run.camping && !run.battle && !run.hero.skeleton_turns
+            && !!run.hero.spells?.some(spell => spell.id === command.item_id && spell.magic_effect === "RAISE"
+                && !spellCostError(spell, run.hero));
         case "PITCH": return !!run.started && !run.camping && !run.battle && !run.squad?.members.length && !!run.hero.tent_id
             && run.hero.tent_id === command.item_id;
         case "OPEN": return !run.camping && !run.squad?.proposal && run.cell === "CHEST" && run.can_open;

@@ -126,7 +126,7 @@ test("заклинание срабатывает по интеллекту, т�
         const spell = { ...item, category: "SPELL", ...categoryDefaults("SPELL"), size };
         assert.deepEqual(spell.allowed_stats, ["intellect"]);
         assert.deepEqual([spell.damage, spell.mana_cost, spell.effects], [1, 1, []]);
-        for (const magic_effect of ["", "POISON", "THUNDER", "FIRE", "COLD"]) {
+        for (const magic_effect of ["", "POISON", "THUNDER", "FIRE", "COLD", "DRAIN"]) {
             const editor = { mode: "copy", item: readItem({ ...spell, magic_effect, mana_cost: 4 }) };
             const draft = initialDraft(editor);
             assert.deepEqual(validateDraft(draft), {});
@@ -142,7 +142,7 @@ test("заклинание срабатывает по интеллекту, т�
 });
 
 test("эффекты без броска ограничены заклинаниями без урона", () => {
-    for (const magic_effect of ["ECHO", "CURSE", "WEAKNESS", "SILENCE", "LUCK", "CRIT", "JINX", "FUMBLE", "FEAR"]) {
+    for (const magic_effect of ["ECHO", "CURSE", "WEAKNESS", "SILENCE", "LUCK", "CRIT", "JINX", "FUMBLE", "FEAR", "BONE", "RAISE"]) {
         const scroll = { ...item, category: "SPELL", ...categoryDefaults("SPELL"), magic_effect, damage: 0 };
         assert.deepEqual(validateDraft(readItem(scroll)), {});
         assert.equal(normalizeDraft({ ...scroll, damage: 5 }).damage, 0);

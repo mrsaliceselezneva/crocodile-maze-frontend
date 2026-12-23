@@ -10,6 +10,14 @@ export function spellOnly(effect?: MagicEffect | ""): effect is SpecialSpell {
     return !!effect && !["FIRE", "COLD", "THUNDER", "POISON"].includes(effect);
 }
 
+export function automaticSpell(effect?: MagicEffect | "") {
+    return spellOnly(effect) && effect !== "DRAIN";
+}
+
+export function usesBlood(effect?: MagicEffect | "") {
+    return effect === "RAISE" || effect === "DRAIN" || effect === "BONE";
+}
+
 export function magicHint(effect: MagicEffect) {
     const reduction = effect === "COLD" || effect === "WEAKNESS" || effect === "SILENCE" || effect === "CURSE";
     return text.magicDescriptions[effect] + (reduction ? " " + text.noStacking : "");
@@ -89,7 +97,8 @@ export function validMagic({ category, magic_effect = "", mana_cost = 0 }: Pick<
 export function magicLabel({ magic_effect, mana_cost }: Pick<GameItem, "mana_cost" | "magic_effect">) {
     if (!mana_cost) return "";
     const cost = text.manaCost.replace("{value}", String(mana_cost));
-    return magic_effect ? text.magicEffects[magic_effect] + " · " + cost : cost;
+    return magic_effect ? text.magicEffects[magic_effect] + " · " + cost
+        + (usesBlood(magic_effect) ? " · " + text.bloodCost : "") : cost;
 }
 
 export function sizeHint({ category, size }: Pick<GameItem, "category" | "size">) {
@@ -111,7 +120,7 @@ export function validateItemFields(item: GameItem) {
     if (!item || typeof item.name !== "string"
         || !item.name.trim() || typeof item.description !== "string" || !validArmorPart(item)
         || !Object.keys(text.sizes).includes(item.size) || !Object.keys(text.actionTypes).includes(item.action_type)
-        || !validMagic(item) || (spellOnly(item.magic_effect) ? item.damage !== 0 :
+        || !validMagic(item) || (automaticSpell(item.magic_effect) ? item.damage !== 0 :
             hasDamage(item.category) ? !validStat(item.damage) : item.damage !== null)
         || (item.allowed_stats !== undefined && !validAllowedStats(item.allowed_stats, hasDamage(item.category)))
         || (item.category === "SPELL" && (item.allowed_stats?.length !== 1 || item.allowed_stats[0] !== "intellect"

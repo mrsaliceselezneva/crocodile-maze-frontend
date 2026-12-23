@@ -1,4 +1,4 @@
-import { gameCategories, hasDamage, hasDefense, spellOnly, type GameItem } from "../../components/ItemCard/item.ts";
+import { gameCategories, hasDamage, hasDefense, automaticSpell, type GameItem } from "../../components/ItemCard/item.ts";
 import { inventory as text, items } from "../../i18n/index.ts";
 
 export const hands = ["right_hand", "left_hand"] as const;
@@ -136,7 +136,7 @@ export function damageLabel(value: number) {
 }
 
 export function itemStat({ category, damage, defense, effects, magic_effect }: GameItem) {
-    if (spellOnly(magic_effect)) return items.noRoll;
+    if (automaticSpell(magic_effect)) return items.noRoll;
     if (hasDamage(category)) return damageLabel(damage ?? 0);
     if (hasDefense(category)) return text.defense.replace("{value}", String(defense));
     const effect = effects[0];

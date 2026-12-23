@@ -1,4 +1,5 @@
 import { mazes as text } from "../../../i18n/index.ts";
+import { doorSymbols, type DoorSymbol } from "../../../components/doorSymbols.ts";
 import type { Monster } from "../monsters/model.ts";
 import { isPerson, type Person } from "../person.ts";
 
@@ -25,6 +26,8 @@ export function isEncounter(cell: MazeObject | undefined): cell is Encounter {
 }
 
 export type MazeGrid = {
+    doors_enabled?: boolean;
+    doors?: { a: number; b: number; key: number; symbol: DoorSymbol }[];
     width: number;
     height: number;
     walls: number[];
@@ -97,6 +100,12 @@ export function readGrid<T extends MazeGrid>(grid: T, allowLegacyChests = false)
         || walls.some((bits, i) => !integer(bits, 0, 3) || ((i + 1) % width === 0 && (bits & 1))
             || (i >= width * (height - 1) && (bits & 2)))) throw new Error(text.invalid);
 
+    if ((grid.doors_enabled !== undefined && typeof grid.doors_enabled !== "boolean")
+        || (grid.doors !== undefined && (!Array.isArray(grid.doors) || grid.doors.some(d =>
+            !d || !Object.prototype.hasOwnProperty.call(doorSymbols, d.symbol)
+            || ![d.a, d.b, d.key].every(i => integer(i, 0, walls.length - 1)))))) {
+        throw new Error(text.invalid);
+    }
     const cells = new Set<number>();
     const unique = new Set<string>();
     for (const cell of objects) {
@@ -141,7 +150,7 @@ export function edgeAt({ width, height }: MazeGrid, index: number, side: Directi
 export function toggleWall(grid: MazeGrid, edge: Edge): MazeGrid {
     const walls = grid.walls.slice();
     walls[edge.index] ^= edge.bit;
-    return { ...grid, walls };
+    return { ...grid, walls, ...(grid.doors && { doors: [] }) };
 }
 
 export function setCell(grid: MazeGrid, index: number, type: CellType, monsterId?: number): MazeGrid {
@@ -153,13 +162,13 @@ export function setCell(grid: MazeGrid, index: number, type: CellType, monsterId
         if (current?.type === type && current.monster_id === monsterId) return grid;
         const objects = grid.objects.filter(c => c.index !== index);
         objects.push({ index, type, monster_id: monsterId });
-        return { ...grid, objects };
+        return { ...grid, objects, ...(grid.doors && { doors: [] }) };
     }
     if ((current?.type ?? "EMPTY") === type) return grid;
     const unique = type === "START" || type === "FINISH";
     const objects = grid.objects.filter(c => c.index !== index && !(unique && c.type === type));
     if (type !== "EMPTY") objects.push({ index, type });
-    return { ...grid, objects };
+    return { ...grid, objects, ...(grid.doors && { doors: [] }) };
 }
 
 // Пока карта открыта, шаблон могут превратить из обычного монстра в мимика и наоборот.
@@ -214,6 +223,7 @@ export function saveRequest(grid: MazeGrid, status: "DRAFT" | "READY", original?
         method: original ? "PUT" as const : "POST" as const,
         path: original ? "mazes/" + original.id : "mazes",
         body: { width, height, walls, objects, generation, min_path, status,
+            ...(grid.doors_enabled !== undefined && { doors_enabled: grid.doors_enabled }),
             ...(original && { revision: original.revision }) },
     };
 }

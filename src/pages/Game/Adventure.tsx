@@ -5,6 +5,8 @@ import Icon from "@/components/Controls/Icon";
 import BattleCards, { Speed } from "./BattleCards";
 import AttackArt from "./AttackArt";
 import ManeuverChances from "./ManeuverChances";
+import { Remains } from "./Traces";
+import { SkeletonStatus } from "./Necromancy";
 import type { MagicEffect } from "@/components/ItemCard/item";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import MonsterArt from "@/components/MonsterCard/MonsterArt";
@@ -50,7 +52,8 @@ function Vitals({ hero }: { hero: Hero }) {
     </span>;
 }
 
-export function Enemy({ enemy, battle, userId, assignment, position }: {
+export function Enemy({ enemy, battle, userId, assignment, position, fallen }: {
+    fallen?: boolean;
     enemy: Encounter; battle: Battle; userId: number; assignment: number; position: number;
 }) {
     const api = gameApi(useQueryClient(), userId);
@@ -60,6 +63,7 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
     const next = enemy.attacks[battle.attack_index];
     return <div className="game-enemy">
         <span className="battle-portrait">
+            {fallen && <Remains />}
             <span className="game-enemy__art">
                 <MonsterArt kind={enemy.kind} intelligence={enemy.intelligence} image={enemy.has_image ? image.url : null} />
             </span>
@@ -82,7 +86,8 @@ export function Enemy({ enemy, battle, userId, assignment, position }: {
                 <Speed speed={next.speed} />
                 <AttackArt effect={next.effect} />
                 <span className="battle-card__text">
-                    <strong>{next.effect === "COLD_DAMAGE" || next.effect === "POISON"
+                    <strong title={monsters.effects[next.effect]}>
+                        {next.effect === "COLD_DAMAGE" || next.effect === "POISON" || next.effect === "DRAIN"
                         ? text.shortEffects[next.effect] : monsters.effects[next.effect]}</strong>
                     <span>{effectText(next.value, next.effect)}</span>
                 </span>
@@ -141,6 +146,7 @@ export function Player({ hero, battle, userId, squad, skip, defenseResult, ...co
                 {activeDefense != null && <span className="battle-defense" data-success={activeDefense > 0}>
                     {activeDefense ? text.defendSuccess.replace("{value}", String(activeDefense)) : text.defendFailed}
                 </span>}
+                <SkeletonStatus remaining={hero.skeleton_turns} />
                 <StatusEffects effects={battle.hero_effects} />
             </div>
         </div>

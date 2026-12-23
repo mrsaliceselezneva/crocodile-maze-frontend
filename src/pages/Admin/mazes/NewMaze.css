@@ -176,7 +176,7 @@
 
 @container new-maze (max-width: 599px) {
     .new-maze .new-maze__objects { grid-template-columns: minmax(0, 1fr); }
-    .new-maze__mode + .new-maze__size label:last-child { grid-column: 1 / -1; }
+    .new-maze__mode + .new-maze__size .maze-field:last-of-type { grid-column: 1 / -1; }
     .new-maze__methods { gap: 16px; margin-bottom: 16px; }
     .new-maze__methods button { font-size: 14px; gap: 6px; padding-inline: 0; }
     .new-maze h2 { font-size: 21px; margin-bottom: 2px; }

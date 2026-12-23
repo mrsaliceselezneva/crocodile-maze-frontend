@@ -23,7 +23,7 @@
     },
     "effects": {
         "DAMAGE": "Удар", "DEFENSE": "Защита", "COLD_DAMAGE": "Урон холодом",
-        "FIRE": "Огонь", "POISON": "Отравление", "HEAL": "Лечение"
+        "FIRE": "Огонь", "POISON": "Отравление", "HEAL": "Лечение", "DRAIN": "Кража жизни"
     },
     "columns": { "name": "Название", "intelligence": "Поведение", "health": "Здоровье" },
     "sort": "Сортировка",
