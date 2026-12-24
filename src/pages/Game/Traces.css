@@ -1,9 +1,14 @@
 .game-remains, .game-tracks {
     position: absolute;
     pointer-events: none;
-    filter: drop-shadow(0 2px 2px #0e0907);
 }
+.game-remains { filter: drop-shadow(0 2px 2px #0e0907); }
 .passage__card .game-remains { left: 7%; bottom: 10%; width: 43%; }
-.game-tracks { width: 38%; left: 31%; bottom: 9%; }
-.game-remains + .game-tracks { left: 53%; }
+.passage__card .game-remains:has(+ .game-tracks) { width: 38%; }
+.game-tracks {
+    width: 84%;
+    left: 7.5%;
+    bottom: 8.5%;
+    filter: brightness(1.68) saturate(.9) contrast(1.12) drop-shadow(0 1px 1px #080501) drop-shadow(0 0 1.5px #090605);
+}
 .battle-portrait > .game-remains { width: 43%; top: 4%; left: -7%; transform: rotate(-12deg); }

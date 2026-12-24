@@ -76,6 +76,16 @@ test("экран ученика различает проход, сундук, �
     const marked = render({ cell: "EMPTY", fallen: true, facing: "RIGHT", tracks: [{ direction: "UP", age: 1 }] });
     assert.match(marked, /class="game-remains"/);
     assert.match(marked, /Свежие следы · Влево/);
+    assert.match(marked, /data-trail="LEFT" opacity="1"/);
+    assert.match(marked, /<image [^>]*href="[^"]*monster-track\.webp"/);
+    assert.doesNotMatch(mapped, /game-tracks|monster-track\.webp/);
+    const crossing = render({ cell: "EMPTY", facing: "LEFT", tracks: [
+        { direction: "LEFT", age: 1 }, { direction: "UP", age: 2 },
+        { direction: "RIGHT", age: 3 }, { direction: "DOWN", age: 4 },
+    ] });
+    const trails = [...crossing.matchAll(/data-trail="(\w+)" opacity="([\d.]+)"/g)];
+    assert.deepEqual(trails.map(([, dir]) => dir), ["UP", "RIGHT", "DOWN", "LEFT"]);
+    assert.ok(trails.every(([, , opacity], i) => +opacity > 0 && (!i || +opacity < +trails[i - 1][2])));
     const gates = render({
         steps: 4, facing: "RIGHT", directions: ["RIGHT"],
         locks: { keys: ["SUN"], found: "SUN", doors: [
