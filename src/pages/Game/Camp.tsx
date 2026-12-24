@@ -19,7 +19,7 @@ export default function Camp({ run, act, busy, error }: Props) {
             onClick={() => act({ action: "SAVE_CAMP" })}>{camp.yes}</button>
     </>}>
         <div className="maze-deck"><PassageArt run={run} /></div>
-        <p><Icon name="camp" /> {camp.healed}</p>
+        <p><Icon name="camp" /> {camp.recovery}</p>
         <p>{hint}</p>
         {error && <p className="maze-error" role="alert">{error.message}</p>}
     </Dialog>;

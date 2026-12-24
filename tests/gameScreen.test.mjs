@@ -397,7 +397,9 @@ test("экран ученика различает проход, сундук, �
         assertOverlay(dialog, "campfire");
         assert.match(dialog, /<img\b[^>]*left-straight-right\.png/);
         assert.match(html, /<dialog\b.*Сохраниться у костра\?/s);
-        assert.match(html, /Здоровье и мана восстановлены/);
+        assert.match(dialog, /Мана восстановлена/);
+        assert.match(dialog, /в 00:00 \(UTC\+4\) ты будешь на клетке костра, здоровье полностью восстановится даже без сохранения/);
+        assert.doesNotMatch(dialog, /Здоровье и мана восстановлены/);
         assert.match(html, /<button\b(?![^>]*disabled)[^>]*>Да<\/button>/);
         assert.match(html, /<button\b(?![^>]*disabled)[^>]*>Нет<\/button>/);
         assert.doesNotMatch(html, /Все лабиринты|Закрыть|data-direction=|Шаги закончились/);

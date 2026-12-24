@@ -5,7 +5,7 @@ import Icon from "@/components/Controls/Icon";
 import { account, common, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi, rewardsKey, studentStatsKey, updateRewardPoints } from "./api";
-import type { StudentStats, Upgrade } from "./model";
+import { queueInterval, type StudentStats, type Upgrade } from "./model";
 
 const labels = { ...items.stats, max_health: text.health, max_mana: items.effects.mana };
 const parameters: Upgrade[] = ["max_health", "max_mana", ...statKeys];
@@ -64,7 +64,7 @@ export default function StudentGrowth({ userId, assignmentId }: { userId: number
             updateRewardPoints(client, userId, stats.points);
             return stats;
         },
-        refetchInterval: 30000,
+        refetchInterval: () => queueInterval(),
     });
     const mutation = useMutation({
         mutationFn: ({ stat, revision }: { stat: Upgrade; revision: number }) => api.upgrade(stat, revision, assignmentId),
