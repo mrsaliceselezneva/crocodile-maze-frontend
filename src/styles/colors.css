@@ -19,4 +19,7 @@
     --color-accent-text: #b9d68f;
     --color-on-accent: #182011;
     --color-focus-ring: var(--color-accent);
+
+    --notice-border: #525b50;
+    --notice-background: linear-gradient(105deg, #2c342e, #1d2321);
 }

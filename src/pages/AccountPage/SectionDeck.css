@@ -155,14 +155,9 @@
     text-align: center;
 }
 
-.section-link.active .request-count {
+.section-link.active :is(.request-count, .post-count) {
     color: var(--color-on-primary);
     background: var(--color-primary);
-}
-
-.post-count {
-    color: #14283b;
-    background: #9dd9fc;
 }
 
 .section-toggle .request-count + .post-count {

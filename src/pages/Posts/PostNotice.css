@@ -7,11 +7,11 @@
     align-items: center;
     width: min(370px, calc(100vw - 24px));
     padding-right: 4px;
-    color: #eef4ed;
+    color: var(--color-text);
     border-radius: 17px;
-    border: 1px solid #536a74;
-    background: linear-gradient(110deg, #22353c, #1a2323 80%);
-    box-shadow: 0 8px 26px #05090770;
+    border: 1px solid var(--notice-border);
+    background: var(--notice-background);
+    box-shadow: 0 9px 24px #0007, inset 3px 0 var(--color-accent-text);
 }
 .post-notice a {
     flex: 1;
@@ -25,8 +25,8 @@
     border-radius: 17px;
     font: 600 15px/1.35 "Maze Sans", var(--sans);
 }
-.post-notice a svg { color: #9dd9fc; flex: none; font-size: 24px; }
-.post-notice a strong { display: block; font-size: 13px; margin-bottom: 3px; color: #9dd9fc; }
+.post-notice a svg { color: var(--color-accent-text); flex: none; font-size: 24px; }
+.post-notice a strong { display: block; font-size: 13px; margin-bottom: 3px; color: var(--color-accent-text); }
 .post-notice a span span {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -38,7 +38,7 @@
 .post-notice button {
     border: 0;
     background: none;
-    color: #d3dddb;
+    color: inherit;
     cursor: pointer;
     width: 44px;
     height: 44px;
@@ -46,4 +46,4 @@
     border-radius: 14px;
 }
 .post-notice button:hover { background: #ffffff10; }
-.post-notice :is(a, button):focus-visible { outline: 2px solid #9dd9fc; }
+.post-notice :is(a, button):focus-visible { outline: 2px solid var(--color-focus-ring); }

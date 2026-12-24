@@ -110,10 +110,10 @@
     flex-wrap: wrap;
     gap: 0 14px;
     padding: 3px 14px;
-    background: #192b31;
+    background: var(--notice-background);
     border-radius: 16px;
-    border: 1px solid #406071;
-    color: #b6e3ff;
+    border: 1px solid var(--notice-border);
+    color: var(--color-accent-text);
 }
 .post-unread a, .post-unread button {
     display: inline-flex;
@@ -129,18 +129,18 @@
     background: none;
 }
 .post-unread svg { flex: none; font-size: 19px; }
-.post-unread button { font-size: 14px; color: #d3dedc; font-weight: 500; }
+.post-unread button { font-size: 14px; color: var(--color-text); font-weight: 500; }
 .post-unread :is(button:enabled, a):hover { text-decoration: underline; }
 .post-unread button:disabled { opacity: .6; }
 .post-unread p { flex-basis: 100%; }
 .post-new {
     border-radius: 20px;
-    color: #14283b;
-    background: #9dd9fc;
+    color: var(--color-accent-soft);
+    background: var(--color-accent-text);
     font-weight: 750;
     padding: 2px 9px;
 }
-.post:has(.post-new) { border-color: #6099b7; }
+.post:has(.post-new) { border-color: var(--color-accent); }
 @media (max-width: 440px) {
     .post-unread { gap: 0 6px; padding: 2px 10px; }
     .post-unread :is(a, button) { font-size: 13px; gap: 5px; }
