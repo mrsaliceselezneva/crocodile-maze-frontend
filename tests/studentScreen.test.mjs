@@ -6,10 +6,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { createServer } from "vite";
 import { sessionQuery } from "../src/auth/session.ts";
-import { gameApi, rewardsKey } from "../src/pages/Game/api.ts";
+import { gameApi, rewardsKey, updateRewardPoints } from "../src/pages/Game/api.ts";
 
 const info = {
-    steps: 35, multiplier_tenths: 13, coins: 9, handle: "player", active: true,
+    steps: 35, multiplier_tenths: 13, coins: 9, points: 10, handle: "player", active: true,
     solved: 90, yesterday: 2, settled_day: "2025-01-03", streak: 10, record_days: 14, remainder_tenths: 7,
 };
 
@@ -26,6 +26,20 @@ test("баланс ученика загружается одним GET без �
     assert.equal(url, "/api/game/rewards/");
     assert.equal(options.method ?? "GET", "GET");
     assert.equal(options.headers.Authorization, "Bearer valid");
+});
+
+test("после улучшения меняется только остаток баллов своего героя, в том числе при трате последнего балла", t => {
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    client.setQueryData(rewardsKey(8), info);
+    client.setQueryData(rewardsKey(9), info);
+    for (const points of [5, 0]) {
+        updateRewardPoints(client, 8, points);
+        assert.deepEqual(client.getQueryData(rewardsKey(8)), { ...info, points });
+        assert.deepEqual(client.getQueryData(rewardsKey(9)), info);
+    }
+    updateRewardPoints(client, 11, 7);
+    assert.equal(client.getQueryData(rewardsKey(11)), undefined);
 });
 
 test("улучшение отправляет только выбранную характеристику и версию", async t => {
@@ -93,9 +107,11 @@ test("шапка, компактный баланс с улучшениями и
         return h(Rewards, { info: useRewards(userId, true), trigger: { expanded: false, disabled: false } });
     }
     const header = render(h(Wallet, { userId: 8 }));
-    assert.match(header, /Шаги 35 · Множитель ×1,3 · Золото 9/);
+    assert.match(header, /Шаги 35 · Множитель ×1,3 · Золото 9 · Баллы развития 10/);
+    assert.match(header, /title="Баллы развития"><svg.*?<\/svg>10<\/span>/);
     assert.match(header, /aria-controls="account-menu"/);
-    assert.doesNotMatch(render(h(Wallet, { userId: 9 })), /Шаги 35|Золото 9/);
+    assert.doesNotMatch(render(h(Wallet, { userId: 9 })), /Шаги 35|Золото 9|Баллы развития 10/);
+    assert.match(render(h(Rewards, { info: { ...info, points: 0 } })), /title="Баллы развития"><svg.*?<\/svg>0<\/span>/);
     assert.ok(growth({ health: 0 }).includes(">0/5<"));
     assert.ok(growth({ health: 11, health_limit: 13 }).includes(">11/13<"));
     assert.match(growth({ health: null }), /Макс. здоровье/);
@@ -111,8 +127,9 @@ test("шапка, компактный баланс с улучшениями и
     assert.ok(!summary.includes(">4/5<"));
     assert.doesNotMatch(summary, /dialog|Закрыть/);
     assert.equal(summary.match(/<button\b/g).length, 4);
-    assert.match(summary, /Шаги 35 · Множитель ×1,3 · Золото 9/);
-    assert.match(summary, /Баллы развития <strong>10/);
+    assert.match(summary, /Шаги 35 · Множитель ×1,3 · Золото 9 · Баллы развития 10/);
+    assert.match(summary, /title="Баллы развития"><svg.*?<\/svg>10<\/span>/);
+    assert.doesNotMatch(summary, /growth-points|>Баллы развития/);
     assert.match(summary, /Улучшить 1 → 2 · 5 баллов/);
     assert.match(summary, /Здоровье · Улучшить 5 → 6 · 6 баллов/);
     assert.doesNotMatch(summary, /\+2/);

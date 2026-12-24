@@ -18,10 +18,13 @@
 }
 
 button.student-wallet:hover { border-color: var(--color-accent-text); }
-.student-wallet span { display: inline-flex; align-items: center; gap: 5px; }
-.student-wallet svg { font-size: 1.2em; color: #f18a7e; }
-.student-wallet span:nth-child(2) { color: var(--color-accent-text); }
-.student-wallet span:last-child, .student-wallet span:last-child svg { color: #f3cd7d; }
+.wallet-pair { display: contents; }
+.wallet-pair > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.student-wallet svg { font-size: 1.2em; flex: none; }
+.wallet-steps svg { color: #f18a7e; }
+.wallet-bonus { color: var(--color-accent-text); }
+.student-wallet .wallet-coins { color: #f3cd7d; }
+.student-wallet .wallet-points { color: #b6dafe; }
 
 .student-wallet.reward-summary {
     background: #191f1c;
@@ -42,19 +45,9 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
     gap: 8px;
     font-variant-numeric: tabular-nums;
 }
-.growth-points, .growth-choice--max_health, .growth-choice--max_mana {
+.growth-choice--max_health, .growth-choice--max_mana {
     grid-column: 1 / -1;
 }
-.growth-points {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    background: #303e30;
-    border-radius: 10px;
-}
-.growth-points strong { color: var(--color-accent-text); font-size: 18px; }
 .growth-choice {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -131,7 +124,7 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
 
 @media (max-width: 760px) {
     .student-wallet { gap: 3px 8px; padding: 6px 9px; font-size: 15px; }
-    .student-wallet span { gap: 3px; }
+    .wallet-pair > span { gap: 3px; }
 }
 @media (max-width: 570px) {
     .student-wallet {
@@ -142,13 +135,24 @@ button.student-wallet:hover { border-color: var(--color-accent-text); }
     }
 }
 
-@media (max-width: 355px) {
-    button.student-wallet { padding-inline: 4px; gap: 2px 4px; font-size: 12px; }
+/* Если длинные числа не помещаются, переносим золото и баллы вместе. */
+@media (min-width: 375px) {
+    button.student-wallet .wallet-pair { display: inline-flex; align-items: center; gap: inherit; max-width: 100%; }
+}
+@media (max-width: 374px) {
+    button.student-wallet {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-items: center;
+        width: 112px;
+        padding: 4px;
+        gap: 2px 4px;
+        font-size: 13px;
+    }
 }
 
 @media (max-height: 620px) {
     .student-wallet.reward-summary { min-height: 36px; }
     .student-growth { margin: 4px 0 0; gap: 4px; padding-bottom: 6px; }
-    .growth-points { padding-block: 3px; }
     .growth-choice--max_health, .growth-choice--max_mana { padding-block: 0 4px; }
 }

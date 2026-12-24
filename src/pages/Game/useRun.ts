@@ -47,6 +47,10 @@ export default function useRun(userId: number, id: number, entering: boolean) {
     }
 
     function syncHero(before: Run | undefined, run: Run) {
+        // У напарника фоновый ответ после победы приходит без события VICTORY.
+        if (run.event === "VICTORY" || (before?.battle && !run.battle)) {
+            void client.invalidateQueries({ queryKey: balanceKey });
+        }
         if (run.event === "VICTORY" || !!before?.battle !== !!run.battle
             || before?.hero.mana !== run.hero.mana || before?.hero.health !== run.hero.health
             || before?.hero.max_mana !== run.hero.max_mana || before?.hero.max_health !== run.hero.max_health) {

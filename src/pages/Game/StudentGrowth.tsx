@@ -4,7 +4,7 @@ import { statKeys } from "@/components/combatStats";
 import Icon from "@/components/Controls/Icon";
 import { account, common, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
-import { gameApi, rewardsKey, studentStatsKey } from "./api";
+import { gameApi, rewardsKey, studentStatsKey, updateRewardPoints } from "./api";
 import type { StudentStats, Upgrade } from "./model";
 
 const labels = { ...items.stats, max_health: text.health, max_mana: items.effects.mana };
@@ -25,7 +25,6 @@ export function GrowthChoices({ stats, busy, onUpgrade }: {
     const manaLimit = stats.mana_limit ?? stats.max_mana;
     const mana = stats.mana == null ? manaLimit : `${stats.mana}/${manaLimit}`;
     return <section className="student-growth" aria-label={text.growth} aria-busy={busy}>
-        <div className="growth-points" role="status">{text.unspent} <strong>{stats.points}</strong></div>
         {parameters.map(stat => {
             const value = stats[stat];
             const hp = stat === "max_health";
@@ -58,7 +57,13 @@ export default function StudentGrowth({ userId, assignmentId }: { userId: number
     const queryKey = [...studentStatsKey(userId), assignmentId];
     const sending = useRef(false);
     const query = useQuery({
-        queryKey, retry: false, gcTime: 0, queryFn: ({ signal }) => api.stats(signal, assignmentId),
+        queryKey, retry: false, gcTime: 0,
+        queryFn: async ({ signal }) => {
+            const stats = await api.stats(signal, assignmentId);
+            signal.throwIfAborted();
+            updateRewardPoints(client, userId, stats.points);
+            return stats;
+        },
         refetchInterval: 30000,
     });
     const mutation = useMutation({
@@ -66,11 +71,17 @@ export default function StudentGrowth({ userId, assignmentId }: { userId: number
         retry: false, networkMode: "always",
         onMutate: () => client.cancelQueries({ queryKey }),
         onSuccess: async (stats, { stat }) => {
-            await client.cancelQueries({ queryKey });
+            await Promise.all([
+                client.cancelQueries({ queryKey }),
+                client.cancelQueries({ queryKey: rewardsKey(userId) }),
+            ]);
             client.setQueryData(queryKey, stats);
+            updateRewardPoints(client, userId, stats.points);
             const keys = [["game", userId]];
             if (stat === "strength" && stats.strength % 10 === 0) keys.push(["inventory", userId]);
-            if (stat === "dexterity" && stats.dexterity % 10 === 0) keys.push(rewardsKey(userId));
+            if (!client.getQueryData(rewardsKey(userId)) || (stat === "dexterity" && stats.dexterity % 10 === 0)) {
+                keys.push(rewardsKey(userId));
+            }
             await Promise.all(keys.map(queryKey => client.invalidateQueries({ queryKey })));
         },
         onError: () => client.invalidateQueries({ queryKey }),

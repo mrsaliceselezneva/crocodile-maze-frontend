@@ -33,6 +33,7 @@ export async function refreshStudentStats(client: QueryClient, userId: number) {
 export type Rewards = {
     steps: number;
     coins: number;
+    points: number;
     handle: string;
     solved: number;
     multiplier_tenths: number;
@@ -47,6 +48,13 @@ export type Rewards = {
     error: string;
     active: boolean;
 };
+
+// В профиле и шапке показываем один остаток, даже если изменился только баланс развития.
+export function updateRewardPoints(client: QueryClient, userId: number, points: number) {
+    client.setQueryData<Rewards>(rewardsKey(userId), current =>
+        current && current.points !== points ? { ...current, points } : undefined,
+    );
+}
 
 export function gameApi(client: QueryClient, userId: number) {
     function request<T>(path: string, signal?: AbortSignal, body?: object, query?: URLSearchParams): Promise<T> {
