@@ -1,0 +1,116 @@
+[data-magic="DRAIN"] { color: #ff9aab; }
+[data-magic="BONE"] { color: #f0d7a4; }
+
+.game-companion, .game-summon, .battle-companion .maze-button {
+    background: linear-gradient(110deg, #19312b, #1d2724);
+    border-color: #577d68;
+    color: #b6e4bb;
+}
+.game-companion { min-height: 46px; white-space: normal; }
+.game-companion small { color: #e1e6cc; font-size: 13px; font-weight: 400; }
+.game-companion > span { display: flex; flex: none; align-items: center; }
+.game-companion > span small { margin-left: 2px; }
+.game-companion > span svg + svg { margin-left: -5px; }
+.game-companion > :last-child { transform: rotate(-90deg); }
+
+.companion-dialog .maze-dialog__body { display: grid; grid-auto-rows: max-content; gap: 10px; }
+.companion-dialog p { margin: 0; }
+.companion-dialog a { text-decoration: none; }
+.game-summon {
+    text-align: left;
+    white-space: normal;
+    align-items: flex-start;
+    font-size: 13px;
+    color: var(--color-text);
+    font-weight: 400;
+}
+.game-summon strong, .game-summon strong > span, .battle-card__blood {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.game-summon strong {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 15px;
+    color: #b6e4bb;
+    margin-bottom: 3px;
+}
+.game-summon strong > span:first-child { color: #97d8ff; }
+.game-summon:disabled { opacity: .8; background: #191e1b; border-color: #414940; }
+.game-summon b { display: block; margin-top: 5px; }
+.game-summon b, .battle-card__blood, .battle-companion small { color: #ffa7ab; }
+
+.game-forge {
+    min-width: 0;
+    margin: 0;
+    padding: 5px 8px 8px;
+    border: 1px solid #526058;
+    border-radius: 12px;
+}
+.game-forge legend { font-weight: 650; color: #f7d697; padding: 0 6px; }
+.game-forge label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 4px 8px 4px 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.game-forge label:hover, .game-forge label:has(:checked) { background: #334637; }
+.game-forge input { accent-color: var(--color-accent); width: 17px; height: 17px; }
+.game-forge b { color: #cbdbbd; font-size: 12px; }
+.game-forge__warning { color: #ffb5a5; }
+.game-forge__result {
+    display: flex;
+    gap: 5px 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #16221d;
+    color: #d9edbe;
+}
+.game-forge__result span { white-space: nowrap; }
+.companion-dialog svg { vertical-align: middle; }
+
+.battle-companion {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    justify-content: center;
+    margin: 0 auto 6px;
+    font-variant-numeric: tabular-nums;
+}
+.battle-companion .maze-button { min-height: 42px; padding: 5px 10px; gap: 5px; }
+.battle-companion .battle-companion__status { border-color: transparent; background: none; box-shadow: none; }
+.battle-companion__status b { color: #f7d697; }
+.battle-companion [data-action="COMPANION_ATTACK"] { color: #ffc68e; }
+.battle-companion [data-action="COMPANION_GUARD"] { color: #9edcf8; }
+.battle-companion__mana { display: inline-flex; align-items: center; color: #97d8ff; }
+.battle-companion :is(.battle-card__blood, .battle-companion__mana) { gap: 1px; margin-left: 4px; font-size: 13px; }
+.battle-companion :is(.battle-card__blood, .battle-companion__mana) svg { font-size: 14px; }
+.battle-companion small { flex-basis: 100%; text-align: center; font-size: 12px; }
+
+@container arena (max-width: 455px) {
+    .battle-companion .maze-button { font-size: 13px; padding-inline: 7px; gap: 3px; }
+    .battle-companion:is([data-kind="SKELETON"], [data-kind="GOLEM"]) .battle-companion__label { display: none; }
+    .battle-companion :is(.battle-card__blood, .battle-companion__mana) { margin-left: 1px; }
+}
+@container arena (max-width: 330px) {
+    .battle-companion .maze-button { padding-inline: 5px; }
+    .battle-companion:not([data-kind="BANSHEE"]) .battle-companion__label { display: none; }
+}
+@container arena (max-width: 290px) {
+    .battle-companion[data-kind="SKELETON"] .battle-companion__status > span { display: none; }
+}
+@media (max-height: 640px) {
+    .battle-companion { margin-bottom: 0; }
+}
+@media (max-width: 355px) {
+    .game-summon { padding-inline: 8px; gap: 5px; }
+    .game-summon strong { gap: 5px; font-size: 14px; }
+}

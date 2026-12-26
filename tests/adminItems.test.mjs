@@ -142,8 +142,16 @@ test("заклинание срабатывает по интеллекту, т�
 });
 
 test("эффекты без броска ограничены заклинаниями без урона", () => {
-    for (const magic_effect of ["ECHO", "CURSE", "WEAKNESS", "SILENCE", "LUCK", "CRIT", "JINX", "FUMBLE", "FEAR", "BONE", "RAISE"]) {
-        const scroll = { ...item, category: "SPELL", ...categoryDefaults("SPELL"), magic_effect, damage: 0 };
+    for (const magic_effect of ["ECHO", "CURSE", "WEAKNESS", "SILENCE", "LUCK", "CRIT", "JINX", "FUMBLE", "FEAR",
+        "BONE", "RAISE", "ENT", "WOLF", "GOLEM", "BANSHEE", "FORGED"]) {
+        const summon = ["RAISE", "ENT", "WOLF", "GOLEM", "BANSHEE", "FORGED"].includes(magic_effect);
+        const scroll = { ...item, category: "SPELL", ...categoryDefaults("SPELL"), magic_effect, damage: 0,
+            mana_cost: magic_effect === "FORGED" ? 0 : summon ? 5 : 1 };
+        if (summon) {
+            for (const mana_cost of [1, 4, 6]) assert.ok(validateDraft({ ...scroll, mana_cost }).mana_cost);
+            const draft = initialDraft({ mode: "copy", item: readItem(scroll) });
+            assert.equal(normalizeDraft(draft).mana_cost, scroll.mana_cost);
+        }
         assert.deepEqual(validateDraft(readItem(scroll)), {});
         assert.equal(normalizeDraft({ ...scroll, damage: 5 }).damage, 0);
         assert.ok(validateDraft({ ...scroll, damage: 1 }).damage);

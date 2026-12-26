@@ -10,17 +10,17 @@ import entrance from "@/assets/maze/entrance.png";
 import { common, mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { gameApi } from "./api";
-import { byGroup, needsStart, nextMaze, queueInterval, type Assignment, type Queue } from "./model";
+import { byGroup, needsStart, nextMaze, queueInterval, restCost, type Assignment, type Queue } from "./model";
 import { Enemy, Journal, Player } from "./Adventure";
 import DiceThrow from "./DiceThrow";
 import Merchant from "./Merchant";
 import Invitations from "./Invitations";
 import useRun from "./useRun";
 import Passage, { MovementLock } from "./Passage";
-import { RaiseSkeleton } from "./Necromancy";
+import { Summons } from "./Companions";
 import Loot from "./Loot";
 import Camp from "./Camp";
-import SquadPanel, { Cellmates, SquadOrder } from "./SquadPanel";
+import SquadPanel, { Cellmates } from "./SquadPanel";
 import squadText from "@/i18n/ru/squads.json";
 import "./GamePage.css";
 
@@ -119,6 +119,7 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} squad={party}
         defenseResult={defenseResult} skip={() => play({ squad: "SKIP" })} {...controls} />;
     const journal = <Journal log={run.log} event={event} />;
+    const cost = restCost(run.hero.companion);
 
     return <div className="game-play" data-battle={fighting}>
         {dice}
@@ -130,9 +131,8 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
         <div className="game-turn" aria-busy={busy}>
             {error && <p className="game-panel" role="alert">{error.message}</p>}
             {fighting && run.encounter && run.battle ? <>
-                <Enemy enemy={run.encounter} battle={run.battle} userId={userId}
+                <Enemy squad={party} enemy={run.encounter} battle={run.battle} userId={userId}
                     assignment={id} position={run.position} fallen={run.fallen} />
-                {party && <SquadOrder squad={party} userId={userId} />}
                 {player}
                 {event === "FLEE" && <p role="status" className="game-note">{text.failedFlee}</p>}
                 {cellmates}
@@ -147,10 +147,11 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {!ended && run.shop && run.cell === "MERCHANT" && !squad?.proposal?.confirmed.includes(userId) &&
                     <Merchant shop={run.shop} userId={userId} assignment={id} votePending={!!squad?.proposal}
                         coins={run.hero.coins} log={run.log} error={error} {...controls} />}
-                {!ended && <RaiseSkeleton run={run} {...controls} />}
+                {!ended && <Summons run={run} {...controls} />}
                 <Passage run={run} busy={busy} userId={userId} onMove={direction => play({ direction })} />
                 {!ended && run.camping && <div className="game-panel game-rest" role="status">
-                    <strong>{run.rest_at ? text.resting : text.rested}</strong>
+                    <strong>{run.rest_at ? text.resting : cost ? text.companion.rested : text.rested}</strong>
+                    {run.rest_at && cost && <span>{cost}</span>}
                     <span>{text.covered}</span>
                 </div>}
                 {player}

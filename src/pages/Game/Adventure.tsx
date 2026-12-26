@@ -5,8 +5,9 @@ import Icon from "@/components/Controls/Icon";
 import BattleCards, { Speed } from "./BattleCards";
 import AttackArt from "./AttackArt";
 import ManeuverChances from "./ManeuverChances";
+import { SquadOrder } from "./SquadPanel";
 import { Remains } from "./Traces";
-import { SkeletonStatus } from "./Necromancy";
+import { BattleCompanion } from "./Companions";
 import type { MagicEffect } from "@/components/ItemCard/item";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import MonsterArt from "@/components/MonsterCard/MonsterArt";
@@ -52,7 +53,8 @@ function Vitals({ hero }: { hero: Hero }) {
     </span>;
 }
 
-export function Enemy({ enemy, battle, userId, assignment, position, fallen }: {
+export function Enemy({ enemy, battle, userId, assignment, position, fallen, squad }: {
+    squad?: Squad | null;
     fallen?: boolean;
     enemy: Encounter; battle: Battle; userId: number; assignment: number; position: number;
 }) {
@@ -62,6 +64,7 @@ export function Enemy({ enemy, battle, userId, assignment, position, fallen }: {
     const hearts = Math.ceil(3 * battle.health / enemy.health);
     const next = enemy.attacks[battle.attack_index];
     return <div className="game-enemy">
+        {squad && <SquadOrder squad={squad} userId={userId} enemy={enemy} image={enemy.has_image ? image.url : null} />}
         <span className="battle-portrait">
             {fallen && <Remains />}
             <span className="game-enemy__art">
@@ -146,10 +149,10 @@ export function Player({ hero, battle, userId, squad, skip, defenseResult, ...co
                 {activeDefense != null && <span className="battle-defense" data-success={activeDefense > 0}>
                     {activeDefense ? text.defendSuccess.replace("{value}", String(activeDefense)) : text.defendFailed}
                 </span>}
-                <SkeletonStatus remaining={hero.skeleton_turns} />
                 <StatusEffects effects={battle.hero_effects} />
             </div>
         </div>
+        <BattleCompanion hero={hero} act={controls.act} busy={controls.busy || waiting} />
         <BattleCards userId={userId} hero={hero} battle={battle} act={controls.act} busy={controls.busy || waiting} />
         <div className="battle-links">
             {!waiting && battle.defend_chance == null && battle.remaining === 1 && !battle.dodging &&

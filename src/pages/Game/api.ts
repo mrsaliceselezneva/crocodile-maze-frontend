@@ -69,6 +69,8 @@ export function gameApi(client: QueryClient, userId: number) {
             signal?.throwIfAborted();
             if (!response.ok || !data) {
                 const message = validationMessages(data?.detail)[0] || validationMessages(data?.item_id)[0]
+                    || validationMessages(data?.sword_id)[0] || validationMessages(data?.shield_id)[0]
+                    || validationMessages(data?.confirmed)[0]
                     || validationMessages(data?.offer_index)[0] || validationMessages(data?.discard_ids)[0]
                     || validationMessages(data?.student_id)[0] || validationMessages(data?.action)[0]
                     || validationMessages(data?.note)[0]
@@ -99,8 +101,11 @@ export function gameApi(client: QueryClient, userId: number) {
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,
-                ...(["PITCH", "RAISE", "USE", "ATTACK", "CAST", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
+                ...(["PITCH", "RAISE", "SUMMON", "USE", "ATTACK", "CAST", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
                     && { item_id: command.item_id }),
+                ...(command.action === "FORGE" && {
+                    item_id: command.item_id, sword_id: command.sword_id, shield_id: command.shield_id, confirmed: command.confirmed,
+                }),
                 ...(command.action === "TAKE" && { discard_ids: command.discard_ids }),
                 ...(command.action === "BUY" && { offer_index: command.offer_index }),
                 ...(command.action === "SWAP" && { hand_id: command.hand_id }),

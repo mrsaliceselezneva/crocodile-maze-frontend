@@ -43,7 +43,7 @@ export default function ItemCard({ item, badge, footer }: Props) {
                 {!automatic && attack.length > 0 && <p title={text.allowedStatsHint}>
                     {text.fields.allowed_stats} · <b>{statNames(attack)}</b>
                 </p>}
-                {!!item.mana_cost && <p className="item-card__magic"><b>{magicLabel(item)}</b>
+                {(!!item.mana_cost || item.magic_effect === "FORGED") && <p className="item-card__magic"><b>{magicLabel(item)}</b>
                     {item.magic_effect && <><br />{magicHint(item.magic_effect)}</>}
                 </p>}
                 {effects.length > 0 && (

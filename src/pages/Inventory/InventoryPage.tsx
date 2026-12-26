@@ -1,28 +1,16 @@
 import { useState, type DragEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import ItemArtwork from "@/components/ItemCard/ItemArtwork";
-import { actionHint, itemAction, magicLabel, sizeHint } from "@/components/ItemCard/item";
-import { Symbols } from "@/components/ItemCard/ItemMarks";
-import { common, inventory as text, items } from "@/i18n";
+import { common, inventory as text } from "@/i18n";
 import BagCells from "./BagCells";
+import CompanionMenu from "./CompanionMenu";
+import GearPiece from "./GearPiece";
 import MoveDialog from "./MoveDialog";
 import {
-    armorSlots, book, canMove, hands, isCell, itemStat, occupants, occupiedSlots, pockets, secondHalf, slotLabel,
+    armorSlots, book, canMove, hands, isCell, occupants, occupiedSlots, pockets, secondHalf, slotLabel,
     type Entry, type Slot,
 } from "./slots";
-import { useInventory, useInventoryPicture } from "./useInventory";
+import { useInventory } from "./useInventory";
 import "./InventoryPage.css";
-
-function Marks({ item }: Pick<Entry, "item">) {
-    return (
-        <span className="gear-marks">
-            <span title={sizeHint(item)}><Symbols kind="size" double={item.size === "LARGE"} /></span>
-            {item.category !== "SPELL" && <span title={actionHint(item)}>
-                <Symbols kind="action" double={itemAction(item) === "FULL"} />
-            </span>}
-        </span>
-    );
-}
 
 function Section({ title, note, children, triple, pages, capacity }: {
     title: string; note?: ReactNode; children: ReactNode; triple?: boolean; pages?: boolean; capacity?: number;
@@ -35,39 +23,10 @@ function Section({ title, note, children, triple, pages, capacity }: {
     );
 }
 
-type PieceProps = {
-    userId: number;
-    entry: Entry;
-    label: string;
-    disabled: boolean;
-    draggable: boolean;
-    onClick: () => void;
-    onDragStart: (event: DragEvent) => void;
-    onDragEnd: () => void;
-};
-
-function Piece({ entry, label, userId, ...controls }: PieceProps) {
-    const item = useInventoryPicture(userId, entry);
-    const stat = itemStat(item);
-    const magic = magicLabel(item);
-    const info = [label, item.name, stat, magic, items.sizes[item.size], actionHint(item)].filter(Boolean);
-    return (
-        <button type="button" className="gear-piece" data-rarity={item.rarity}
-            aria-label={info.join(" · ")} title={item.name} {...controls}>
-            <span className="gear-art"><ItemArtwork item={item} /></span>
-            <span className="gear-description">
-                <small>{label}</small>
-                <strong>{item.name}</strong>
-                <span className="gear-details"><b>{stat}</b><Marks item={item} /></span>
-                {magic && <span className="gear-magic">{magic}</span>}
-            </span>
-        </button>
-    );
-}
-
 export default function InventoryPage({ userId }: { userId: number }) {
     const assignment = useLocation().state?.assignment;
-    const { selected, inspect, move, discard, entries, capacity, inBattle, query, error, busy, announcement } = useInventory(userId);
+    const inventory = useInventory(userId);
+    const { selected, inspect, move, discard, entries, capacity, inBattle, query, error, busy, announcement } = inventory;
     const [drag, setDrag] = useState<Entry>();
     const [over, setOver] = useState<Slot>();
 
@@ -113,7 +72,7 @@ export default function InventoryPage({ userId }: { userId: number }) {
 
     function piece(entry: Entry, label: string) {
         return (
-            <Piece key={entry.id} userId={userId} entry={entry} label={label}
+            <GearPiece key={entry.id} userId={userId} entry={entry} label={label}
                 disabled={busy} draggable={!busy && !inBattle} onClick={() => inspect(entry.id)}
                 onDragStart={event => {
                     event.dataTransfer.setData("text/plain", entry.item.name);
@@ -160,6 +119,8 @@ export default function InventoryPage({ userId }: { userId: number }) {
                         ? <Link className="maze-button" to={"/game?run=" + assignment}>{text.backToBattle}</Link>
                         : <Link className="maze-button" to="/game">{text.toGame}</Link>}
                 </div>}
+                {inventory.companion && <CompanionMenu userId={userId} inventory={inventory}
+                    companion={inventory.companion} />}
                 <Section title={text.hands} note={<small className="inventory__hint">
                     {!entries.length ? text.emptyBag : inBattle ? text.viewHint : text.hint}
                 </small>}>
@@ -186,7 +147,7 @@ export default function InventoryPage({ userId }: { userId: number }) {
             </>}
             {selected && <MoveDialog key={selected.id + "-" + inBattle} userId={userId} entry={selected}
                 entries={entries} capacity={capacity} busy={busy} inBattle={inBattle} error={error} close={() => inspect()}
-                move={move} onDiscard={discard} />}
+                move={move} onDiscard={discard} companion={inventory.companion} transfer={inventory.transfer} />}
         </div>
     );
 }

@@ -1,0 +1,58 @@
+.companion-menu {
+    min-width: 0;
+    border: 1px solid #54634f;
+    border-radius: 16px;
+    background: linear-gradient(100deg, #283227, #1e2421);
+}
+
+.companion-menu summary {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    cursor: pointer;
+    padding: 11px 14px;
+    border-radius: inherit;
+    font-size: 18px;
+    color: var(--stat);
+}
+
+.companion-menu summary::-webkit-details-marker { display: none; }
+.companion-menu summary span { flex: 1; color: var(--color-on-surface, #f8f6ee); font: 650 22px/1.25 var(--serif); }
+.companion-menu summary b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.companion-menu[open] summary svg:last-child { transform: rotate(180deg); }
+.companion-menu__body { display: grid; gap: 14px; padding: 0 14px 14px; }
+.inventory .companion-menu header { flex-wrap: nowrap; }
+.companion-menu h3 { font: 650 18px/1.25 var(--serif); margin: 0; }
+.companion-menu .gear-empty { min-height: 60px; border-color: #65795c; text-align: center; }
+.companion-menu__add {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 9px;
+    border: 1px solid #65795c;
+    border-radius: 10px;
+    font: inherit;
+    color: var(--stat);
+    background: transparent;
+    cursor: pointer;
+}
+.companion-menu__add svg { font-size: 18px; flex: none; }
+.companion-menu__add:is(:hover,:focus-visible) { background: #badd8e12; color: var(--color-accent-text); }
+.inventory.companion-picker { gap: 10px; margin: 0; container: backpack / inline-size; }
+.companion-picker .gear-slot .gear-piece { flex-direction: row; gap: 8px; padding: 6px; }
+.companion-picker .gear-slot .gear-art { width: 76px; height: 76px; }
+.companion-picker .gear-slot .gear-marks { position: static; }
+.companion-picker .gear-slot .gear-description { text-align: left; }
+.companion-picker .gear-slot .gear-description small { padding: 0; }
+.companion-picker .gear-details { justify-content: space-between; flex-wrap: wrap; }
+
+@container backpack (max-width: 624px) {
+    .companion-menu summary { padding: 10px 8px; gap: 6px; }
+    .companion-menu summary span { font-size: 18px; }
+    .companion-menu summary b { font-size: 13px; }
+    .companion-menu__body { padding: 0 8px 10px; gap: 10px; font-size: 13px; }
+    .companion-menu h3 { font-size: 16px; }
+    .companion-menu__add { gap: 2px; padding-inline: 6px; }
+}

@@ -9,7 +9,8 @@ const seals = {
     FIRE: "#cf5731", COLD: "#3785ba", THUNDER: "#c1932f", POISON: "#587d34", "": "#675baa",
     ECHO: "#248d84", WEAKNESS: "#92634b", SILENCE: "#64547c", CURSE: "#9b437b",
     LUCK: "#468041", CRIT: "#cf9134", FUMBLE: "#973330", JINX: "#774578", FEAR: "#445674",
-    DRAIN: "#a83253", RAISE: "#26735c", BONE: "#87734e",
+    DRAIN: "#a83253", RAISE: "#26735c", BONE: "#87734e", ENT: "#668736", WOLF: "#4e709e",
+    GOLEM: "#6d8379", FORGED: "#bc6927", BANSHEE: "#9662af",
 };
 
 function Illustration({ category, size, armor_part, magic_effect }: Props["item"]) {

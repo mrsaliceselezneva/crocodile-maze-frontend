@@ -312,3 +312,42 @@ test("добыча из старого каталога не мешает отк
     assert.deepEqual(gear.map(({ item }) => [item.category, item.rarity]), [["WEAPON", "RARE"], ["", "RARE"]]);
     client.clear();
 });
+
+test("обмен со спутником использует отдельные запросы и не смешивает ячейки с вещами героя", async t => {
+    const items = [entry(1, "right_hand"), entry(2, "pocket_1", potion)];
+    const state = { kind: "SKELETON", items: [entry(1, "left_hand", shield)], pending_loot: false,
+        equip: [], pack: [2], take: [1] };
+    const packed = { items: [items[0]], companion: { ...state, items: [...state.items, entry(2, "bag_1", potion)],
+        pack: [], take: [1, 2] } };
+    const { client, calls } = api(t, Response.json({ items, companion: state }),
+        Response.json(packed), Response.json({ items, companion: state }));
+    assert.deepEqual(await inventoryRequest(client, 8), { items, companion: state });
+    assert.deepEqual(await inventoryRequest(client, 8, { id: 2, operation: "PACK" }), packed);
+    assert.deepEqual(await inventoryRequest(client, 8, { id: 2, operation: "TAKE" }), { items, companion: state });
+    assert.deepEqual(calls.slice(1).map(call => [call.url, call.method, JSON.parse(call.body)]), [
+        ["/api/inventory/companion/", "POST", { id: 2, operation: "PACK" }],
+        ["/api/inventory/companion/", "POST", { id: 2, operation: "TAKE" }],
+    ]);
+    client.clear();
+});
+
+test("спутнику недоступны лишние ячейки, обмен в бою и чужие предметы", async t => {
+    const items = [entry(1, "right_hand")];
+    const state = { kind: "ENT", items: [entry(1, "bag_1", staff)], pending_loot: false,
+        equip: [], pack: [], take: [1] };
+    const invalid = [
+        { companion: { ...state, items: [entry(1, "bag_2", staff)] } },
+        { companion: { ...state, items: [entry(1, "bag_3")] } },
+        { companion: { ...state, items: [entry(1, "right_hand")] } },
+        { companion: { ...state, items: [...state.items, entry(2, "bag_2")] } },
+        { companion: { ...state, equip: [1] } },
+        ...["WOLF", "GOLEM", "FORGED", "BANSHEE"].map(kind => ({ companion: { ...state, kind } })),
+        { companion: { ...state, pending_loot: true } },
+        { companion: { ...state, take: [12] } },
+        { companion: { ...state, pack: [12] } },
+        { companion: state, in_battle: true },
+    ];
+    const { client } = api(t, ...invalid.map(bad => Response.json({ items, ...bad })));
+    for (const _ of invalid) await assert.rejects(inventoryRequest(client, 8), { message: inventory.invalid });
+    client.clear();
+});

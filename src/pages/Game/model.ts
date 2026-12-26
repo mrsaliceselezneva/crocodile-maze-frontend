@@ -5,6 +5,7 @@ import type { MazeFinish } from "../../api/mazeFinish.ts";
 import text from "../../i18n/ru/game.json" with { type: "json" };
 import type { GameMonster } from "../../components/MonsterCard/monster.ts";
 import { automaticSpell, usesBlood, type GameItem, type MagicEffect } from "../../components/ItemCard/item.ts";
+import { isSummon, type CompanionKind } from "../../components/ItemCard/companion.ts";
 import type { CombatStats, Stat } from "../../components/combatStats.ts";
 import { damageLabel, type Cell, type Page, type Slot } from "../Inventory/slots.ts";
 
@@ -67,15 +68,19 @@ export type StudentStats = CombatStats & {
     revision: number;
 };
 export type Roll = {
-    side: "HERO" | "MONSTER"; face: number; stat: Stat; bonus: number; target: number; damage: number; dodged: boolean;
+    side: "HERO" | "MONSTER" | "COMPANION"; face: number; stat: Stat; bonus: number; target: number; damage: number; dodged: boolean;
     reduced?: number;
     absorbed?: number;
 };
 // До появления slot все доступные зелья лежали в карманах.
 export type Potion = Option & { slot?: Cell | "pocket_1" | "pocket_2"; resource?: "health" | "mana" };
 export type PotionGroup = Potion & { count: number; source: "bag" | "pocket" };
+export type HeroCompanion = { kind: CompanionKind; remaining: number; attack: number; defense: number; daily_cost: number };
+export type Material = { id: number; name: string; value: number };
+export type ForgeOptions = { swords: Material[]; shields: Material[] };
 export type Hero = CombatStats & {
-    skeleton_turns?: number;
+    companion?: HeroCompanion | null;
+    forge?: ForgeOptions | null;
     health: number;
     max_health: number;
     mana: number;
@@ -127,7 +132,7 @@ export type Squad = {
     signals?: { student_id: number; direction: Direction | "OPEN" | null; note: string }[];
     gift?: { sender_id: number; recipient_id: number; item_id: number; name: string; until: string } | null;
     steps?: number | null;
-    members: (Companion & { steps: number })[];
+    members: (Companion & { steps: number; avatar?: Avatar | null; companion_kind?: CompanionKind | null })[];
     cellmates?: Cellmate[];
     nearby: Companion[];
     invited_by: Companion | null;
@@ -163,8 +168,10 @@ export function refreshInterval(shop?: Shop | null, now = Date.now(), movementLo
 export type CardAction = { action: "DODGE" | "DEFEND" | "FLEE" }
     | { action: "ATTACK" | "GUARD" | "USE" | "CAST"; item_id: number }
     | { action: "SWAP"; item_id: number; hand_id: number };
-export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" }
-    | { action: "PITCH" | "RAISE"; item_id: number }
+export type CompanionAction = "COMPANION_ATTACK" | "COMPANION_GUARD";
+export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" | "DISMISS" | CompanionAction }
+    | { action: "PITCH" | "RAISE" | "SUMMON"; item_id: number }
+    | { action: "FORGE"; item_id: number; sword_id: number; shield_id: number; confirmed: true }
     | { action: "BUY"; item_id: number; offer_index: number }
     | { action: "LEAVE"; item_id: number }
     | { action: "TAKE"; item_id: number; discard_ids: number[] };
@@ -193,6 +200,7 @@ export type Run = Assignment & {
     visited_exits: number[];
     memory: { index: number; path: number }[];
     fallen?: boolean;
+    after_victory?: boolean;
     tracks?: { direction: Direction; age: number }[];
     hero: Hero;
     can_open: boolean;
@@ -305,13 +313,14 @@ export function potionEffect(potion: Potion) {
 }
 
 export function spellCostError(spell: Spell, hero: Hero) {
+    if (spell.magic_effect === "FORGED" && spell.mana_cost === 0) return;
     if (usesBlood(spell.magic_effect) && !(hero.health > 1)) return text.needBlood;
     if (!(spell.mana_cost > 0 && spell.mana_cost <= hero.mana)) return text.needMana;
 }
 
 export function spellBlocked(spell: Spell, hero: Hero, battle: Battle) {
     const effect = spell.magic_effect;
-    if (effect === "RAISE") return text.onlyAtBones;
+    if (isSummon(effect)) return effect === "RAISE" ? text.onlyAtBones : text.companion.onlyOutside;
     if (effect && automaticSpell(effect)) {
         const friendly = battle.hero_effects ?? [];
         const hostile = battle.enemy_effects ?? [];
@@ -328,6 +337,19 @@ export function effectText(value: number, effect: string) {
     if (effect === "HEAL") return text.heal.replace("{value}", String(value));
     if (effect === "DEFENSE") return text.block.replace("{value}", String(value));
     return damageLabel(value);
+}
+
+export function companionCanAct(hero: Hero, action: CompanionAction) {
+    const ally = hero.companion;
+    if (!ally || !(ally.remaining > 0) || (ally.kind === "SKELETON" && !(hero.health > 1))) return false;
+    if (action === "COMPANION_ATTACK") return ally.attack > 0;
+    return ally.kind !== "WOLF" && ally.kind !== "BANSHEE" && ally.defense > 0 && (ally.kind !== "GOLEM" || hero.mana > 0);
+}
+
+export function restCost(ally?: HeroCompanion | null) {
+    if (ally?.kind === "SKELETON") return text.companion.skeletonRest;
+    if (ally?.kind === "BANSHEE") return text.companion.bansheeRest.replace("{value}", String(ally.daily_cost));
+    if (ally?.kind === "FORGED") return text.companion.forgedRest;
 }
 
 // Баланс шагов ограничивает только перемещение. Состав действий определяет сервер.
@@ -356,6 +378,9 @@ export function canPlay(run: Run, command: Command, userId?: number): boolean {
     const remaining = run.battle?.remaining ?? 2;
     if (command.action === "USE") return remaining >= 1
         && run.hero.potions.some(p => p.id === command.item_id && !potionBlocked(run.hero, p));
+    if (command.action === "COMPANION_ATTACK" || command.action === "COMPANION_GUARD") {
+        return !!run.battle && !!run.encounter && companionCanAct(run.hero, command.action);
+    }
     if (command.action === "CAST") {
         const spell = run.hero.spells?.find(option => option.id === command.item_id);
         return !!run.battle && !!run.encounter && !!spell && !spellBlocked(spell, run.hero, run.battle);
@@ -372,9 +397,23 @@ export function canPlay(run: Run, command: Command, userId?: number): boolean {
         item => item.item_id === command.item_id && item.hand_id === command.hand_id);
     if (run.encounter) return false;
     switch (command.action) {
-        case "RAISE": return !!run.started && !!run.fallen && !run.camping && !run.battle && !run.hero.skeleton_turns
-            && !!run.hero.spells?.some(spell => spell.id === command.item_id && spell.magic_effect === "RAISE"
-                && !spellCostError(spell, run.hero));
+        case "DISMISS": return !!run.started && !run.battle && !!run.hero.companion;
+        case "RAISE":
+        case "SUMMON":
+        case "FORGE": {
+            if (!run.started || run.camping || run.battle || run.hero.companion) return false;
+            const spell = run.hero.spells?.find(spell => spell.id === command.item_id);
+            if (!spell || !isSummon(spell.magic_effect) || spellCostError(spell, run.hero)) return false;
+            if (spell.magic_effect === "RAISE") return command.action === "RAISE" && !!run.fallen;
+            if (spell.magic_effect === "FORGED") {
+                const forge = run.hero.forge;
+                return command.action === "FORGE" && command.confirmed === true
+                    && command.sword_id !== command.shield_id && spell.mana_cost === 0
+                    && !!forge?.swords.some(item => item.id === command.sword_id)
+                    && forge.shields.some(item => item.id === command.shield_id);
+            }
+            return command.action === "SUMMON" && (spell.magic_effect !== "BANSHEE" || run.after_victory === true);
+        }
         case "PITCH": return !!run.started && !run.camping && !run.battle && !run.squad?.members.length && !!run.hero.tent_id
             && run.hero.tent_id === command.item_id;
         case "OPEN": return !run.camping && !run.squad?.proposal && run.cell === "CHEST" && run.can_open;

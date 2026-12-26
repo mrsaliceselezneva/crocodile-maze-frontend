@@ -89,12 +89,13 @@ export function hasDamage(category: GameItem["category"]) {
 
 export function validMagic({ category, magic_effect = "", mana_cost = 0 }: Pick<GameItem, "category" | "magic_effect" | "mana_cost">) {
     if (typeof magic_effect !== "string" || !Object.prototype.hasOwnProperty.call(text.magicEffects, magic_effect)) return false;
-    if (category === "SPELL") return validStat(mana_cost);
+    if (category === "SPELL") return magic_effect === "FORGED" ? mana_cost === 0 : validStat(mana_cost);
     if (!magic_effect) return mana_cost === 0;
     return !spellOnly(magic_effect) && (category === "WEAPON" || hasDefense(category)) && validStat(mana_cost);
 }
 
 export function magicLabel({ magic_effect, mana_cost }: Pick<GameItem, "mana_cost" | "magic_effect">) {
+    if (magic_effect === "FORGED") return text.magicEffects.FORGED + " · " + text.freeForge;
     if (!mana_cost) return "";
     const cost = text.manaCost.replace("{value}", String(mana_cost));
     return magic_effect ? text.magicEffects[magic_effect] + " · " + cost

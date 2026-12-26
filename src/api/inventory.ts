@@ -1,14 +1,24 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { withUserAccess } from "../auth/session.ts";
+import { companionNames, type CompanionKind } from "../components/ItemCard/companion.ts";
 import { displayItem, gameCategories, validateItemFields } from "../components/ItemCard/item.ts";
 import { inventory as text, items } from "../i18n/index.ts";
 import { baseBagSlots, fits, fixedSlots, isCell, occupiedSlots, type Entry, type Slot } from "../pages/Inventory/slots.ts";
 import { authorizedRequest, validationMessages } from "./auth.ts";
 import { userImage } from "./userImage.ts";
 
-export type InventoryCommand = { id: number; slot: Entry["slot"]; discard?: false } | { id: number; discard: true };
+export type Transfer = { id: number; operation: "EQUIP" | "PACK" | "TAKE"; discard?: false };
+export type InventoryCommand = { id: number; slot: Entry["slot"]; discard?: false } | { id: number; discard: true } | Transfer;
+export type CompanionInventory = {
+    kind: CompanionKind | "";
+    items: Entry[];
+    pending_loot: boolean;
+    equip: number[];
+    pack: number[];
+    take: number[];
+};
 
-type Inventory = { items: Entry[]; in_battle?: boolean; bag_slots?: number };
+type Inventory = { items: Entry[]; in_battle?: boolean; bag_slots?: number; companion?: CompanionInventory };
 
 function readInventory(data: Inventory): Inventory {
     if (!Array.isArray(data?.items) || (data.in_battle !== undefined && typeof data.in_battle !== "boolean")) {
@@ -18,6 +28,28 @@ function readInventory(data: Inventory): Inventory {
     if (!Number.isSafeInteger(capacity) || capacity < baseBagSlots || capacity > baseBagSlots + Math.floor((2 ** 31 - 1) / 10)) {
         throw new Error(text.invalid);
     }
+    const hero = readEntries(entries, capacity);
+    const { companion } = data;
+    if (companion !== undefined) {
+        if (!companion || !Array.isArray(companion.items) || typeof companion.pending_loot !== "boolean" ||
+            !(companion.kind === "" || Object.keys(companionNames).includes(companion.kind))) throw new Error(text.invalid);
+        const held = readEntries(companion.items, 2);
+        const hasBag = companion.kind === "SKELETON" || companion.kind === "ENT";
+        const allowed = (options: number[], ids: Set<number>) => Array.isArray(options)
+            && options.every(id => ids.has(id)) && (!options.length || (!data.in_battle && !companion.pending_loot));
+        if (!allowed(companion.take, held) || !allowed(companion.pack, hero) || !allowed(companion.equip, hero)
+            || (companion.kind !== "SKELETON" && companion.equip.length)
+            || (!hasBag && (companion.pack.length || (companion.kind && held.size)))
+            || companion.items.some(entry => entry.destinations.length || entry.bag_ranges
+                || (!isCell(entry.slot) && (companion.kind === "ENT"
+                    || (entry.slot !== "right_hand" && entry.slot !== "left_hand"))))) {
+            throw new Error(text.invalid);
+        }
+    }
+    return data;
+}
+
+function readEntries(entries: Entry[], capacity: number) {
     const ids = new Set<number>();
     const occupied = new Set<Slot>();
     for (const entry of entries) {
@@ -44,17 +76,19 @@ function readInventory(data: Inventory): Inventory {
             occupied.add(slot);
         }
     }
-    return data;
+    return ids;
 }
 
 export function inventoryRequest(client: QueryClient, userId: number, command?: InventoryCommand, signal?: AbortSignal) {
     return withUserAccess(client, userId, async access => {
         const discard = command?.discard === true;
-        const response = await authorizedRequest(discard ? "discard" : command ? "move" : "", access, {
+        const transfer = command && "operation" in command;
+        const response = await authorizedRequest(transfer ? "companion" : discard ? "discard" : command ? "move" : "", access, {
             scope: "inventory", signal, allowMissing: true,
             ...(command && {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(command.discard ? { id: command.id } : { id: command.id, slot: command.slot }),
+                body: JSON.stringify(transfer ? { id: command.id, operation: command.operation }
+                    : command.discard ? { id: command.id } : { id: command.id, slot: command.slot }),
             }),
         });
         const data = await response.json().catch(() => null);
@@ -68,6 +102,6 @@ export function inventoryRequest(client: QueryClient, userId: number, command?: 
     });
 }
 
-export function inventoryImage(client: QueryClient, userId: number, id: number, signal: AbortSignal) {
-    return userImage(client, userId, "inventory", `${id}/image`, signal);
+export function inventoryImage(client: QueryClient, userId: number, id: number, signal: AbortSignal, companion = false) {
+    return userImage(client, userId, "inventory", `${companion ? "companion/" : ""}${id}/image`, signal);
 }

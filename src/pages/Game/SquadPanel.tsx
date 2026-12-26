@@ -3,13 +3,16 @@ import Confirm from "@/components/Controls/Confirm";
 import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
 import Steps from "@/components/Controls/Steps";
+import CompanionIcon from "@/components/ItemCard/CompanionIcon";
+import { companionNames } from "@/components/ItemCard/companion";
+import MonsterArt from "@/components/MonsterCard/MonsterArt";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, common } from "@/i18n";
 import game from "@/i18n/ru/game.json";
 import text from "@/i18n/ru/squads.json";
 import {
     canPlay, inviteCandidates, relativeDirection, squadSteps,
-    type Cellmate, type Direction, type Run, type Squad, type SquadCommand,
+    type Cellmate, type Direction, type Encounter, type Run, type Squad, type SquadCommand,
 } from "./model";
 import "./SquadPanel.css";
 import SquadCoordination from "./SquadCoordination";
@@ -188,14 +191,29 @@ export default function SquadPanel(props: Props & { facing: Direction; merchant:
     </section>;
 }
 
-export function SquadOrder({ squad, userId }: Pick<Props, "squad" | "userId">) {
+export function SquadOrder({ squad, userId, enemy, image }: Pick<Props, "squad" | "userId"> & {
+    enemy: Encounter; image: string | null;
+}) {
+    if (!squad.order.length) return null;
     return <ol className="squad-order" aria-label={text.order}>
         {squad.order.map(id => {
             const member = squad.members.find(person => person.id === id);
-            return member && <li key={id} aria-current={id === squad.turn_id ? "step" : undefined} title={member.username}>
-                {id === squad.turn_id && <Icon name="sword" />}
-                <span>{id === userId ? text.you : member.username}</span>
+            if (!member) return null;
+            const name = id === userId ? text.you : member.username;
+            const companion = member.companion_kind;
+            const label = companion ? name + " · " + companionNames[companion] : name;
+            return <li key={id} aria-current={id === squad.turn_id ? "step" : undefined}
+                title={label} aria-label={label}>
+                <DiceAvatar avatar={member.avatar} />
+                {companion && <span className="squad-order__ally" data-kind={companion}>
+                    <CompanionIcon kind={companion} />
+                </span>}
+                <span className="squad-order__name">{name}</span>
             </li>;
         })}
+        <li className="squad-order__enemy" title={enemy.name} aria-label={enemy.name}>
+            <MonsterArt kind={enemy.kind} intelligence={enemy.intelligence} image={image} />
+            <span className="squad-order__name">{enemy.name}</span>
+        </li>
     </ol>;
 }

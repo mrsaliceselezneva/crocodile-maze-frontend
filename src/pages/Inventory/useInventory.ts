@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { inventoryImage, inventoryRequest, type InventoryCommand } from "@/api/inventory";
+import { inventoryImage, inventoryRequest, type InventoryCommand, type Transfer } from "@/api/inventory";
 import { useItemPicture } from "@/components/ItemCard/useItemPicture";
 import { inventory as text } from "@/i18n";
 import { refreshStudentStats } from "../Game/api";
 import { baseBagSlots, canMove, slotLabel, type Entry, type Slot } from "./slots";
 
-export function useInventoryPicture(userId: number, entry: Entry) {
+export function useInventoryPicture(userId: number, entry: Entry, companion = false) {
     const client = useQueryClient();
-    const image = useItemPicture(["inventory-image", userId, entry.id], !!entry.item.image,
-        signal => inventoryImage(client, userId, entry.id, signal));
+    const image = useItemPicture([companion ? "companion-image" : "inventory-image", userId, entry.id], !!entry.item.image,
+        signal => inventoryImage(client, userId, entry.id, signal, companion));
     return { ...entry.item, image: image.url };
 }
 
@@ -41,6 +41,12 @@ export function useInventory(userId: number) {
             void client.invalidateQueries({ queryKey: gameKey });
             void refreshStudentStats(client, userId);
             select(undefined);
+            if ("operation" in command) {
+                const take = command.operation === "TAKE";
+                client.removeQueries({ queryKey: [take ? "companion-image" : "inventory-image", userId, command.id] });
+                announce(take ? text.companion.taken : text.companion.given);
+                return;
+            }
             if (command.discard) {
                 void client.invalidateQueries({ queryKey, refetchType: "none" });
                 client.removeQueries({ queryKey: ["inventory-image", userId, command.id] });
@@ -54,7 +60,7 @@ export function useInventory(userId: number) {
             }
         },
         onError: (_, command) => {
-            if (command.discard) void client.invalidateQueries({ queryKey: gameKey });
+            if (command.discard || "operation" in command) void client.invalidateQueries({ queryKey: gameKey });
             return client.invalidateQueries({ queryKey });
         },
         onSettled: () => { sending.current = false; },
@@ -66,10 +72,10 @@ export function useInventory(userId: number) {
         select(id);
     }
 
-    function submit(command: InventoryCommand) {
+    function submit(command: InventoryCommand, onSuccess?: () => void) {
         if (inBattle || sending.current || mutation.isPending) return;
         sending.current = true;
-        mutation.mutate(command);
+        mutation.mutate(command, { onSuccess });
     }
 
     function move(entry: Entry, slot: Slot) {
@@ -80,6 +86,11 @@ export function useInventory(userId: number) {
         if (entry === selected) submit({ id: entry.id, discard: true });
     }
 
-    return { entries, capacity, inBattle, selected, inspect, move, discard, query, announcement,
+    function transfer(command: Transfer, done?: () => void) {
+        submit(command, done);
+    }
+
+    return { entries, capacity, inBattle, selected, inspect, move, discard, query, announcement, transfer,
+        companion: query.data?.companion,
         busy: mutation.isPending, error: mutation.error };
 }

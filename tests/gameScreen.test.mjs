@@ -77,6 +77,11 @@ test("экран ученика различает проход, сундук, �
     const bones = /<img [^>]*class="game-remains"[^>]*fallen-adventurer\.webp"[^>]*alt="Здесь погиб путешественник/;
     assert.match(marked, bones);
     assert.match(render({ ...battle, fallen: true }), bones);
+    const summoned = render({ ...battle, fallen: true, hero: { ...hero, spells: ["ENT", "WOLF", "RAISE", "GOLEM", "FORGED", "BANSHEE"]
+        .map((magic_effect, id) => ({ magic_effect, mana_cost: 5, id })),
+        companion: { kind: "ENT", attack: 1, defense: 2, remaining: 2 } } });
+    assert.match(summoned, /COMPANION_ATTACK.*COMPANION_GUARD/);
+    assert.doesNotMatch(summoned, /data-action="CAST"|data-action="SUMMON"|data-action="RAISE"|data-action="DISMISS"/);
     assert.doesNotMatch(mapped, /game-remains|fallen-adventurer\.webp/);
     assert.match(marked, /Свежие следы · Влево/);
     assert.match(marked, /data-trail="LEFT" opacity="1"/);
@@ -233,8 +238,13 @@ test("экран ученика различает проход, сундук, �
     assert.match(voting, /class="passage__arrow" data-direction="LEFT" data-proposed="true"[^>]*disabled/);
     assert.doesNotMatch(voting, /Открыть сундук/);
     const othersTurn = { ...squad, order: [2, 1], turn_id: 2 };
-    const spectator = render({ ...battle, squad: othersTurn });
-    assert.match(spectator, /Порядок ходов в отряде.*aria-current="step".*fox.*Ты.*Раунд 3 · Ход @fox/);
+    const spectator = render({ ...battle, squad: { ...othersTurn, members: [squad.members[0], { ...fox, avatar, companion_kind: "SKELETON" }] } });
+    const order = spectator.match(/<ol class="squad-order".*?<\/ol>/s)[0];
+    assert.equal(order.match(/<li /g)?.length, 3);
+    assert.equal(order.match(/monster-motion/g)?.length, 1);
+    assert.match(order, /squad-order__ally" data-kind="SKELETON"/);
+    assert.match(order, /aria-current="step".*data-frame="vine".*fox.*Ты.*squad-order__enemy/s);
+    assert.match(spectator, /Порядок ходов в отряде.*aria-current="step".*fox.*Ты.*Раунд 3 · Ход @fox/s);
     assert.match(spectator, /data-action="DODGE" disabled/);
     assert.doesNotMatch(spectator, /battle-dodge/);
     assert.doesNotMatch(spectator, /Твой ход|data-action="END_TURN"|Выйти из отряда|Пропустить ход напарника/);

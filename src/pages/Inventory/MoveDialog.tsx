@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CompanionInventory, Transfer } from "@/api/inventory";
 import Confirm from "@/components/Controls/Confirm";
 import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
@@ -20,15 +21,21 @@ type Props = {
     close: () => void;
     move: (entry: Entry, slot: Slot) => void;
     onDiscard?: (entry: Entry) => void;
+    companion?: CompanionInventory;
+    transfer?: (command: Transfer) => void;
 };
 
-export default function MoveDialog({ userId, entry, entries, capacity, busy, inBattle, error, close, move, onDiscard }: Props) {
+export default function MoveDialog({ userId, entry, entries, capacity, busy, inBattle, error, close, move, onDiscard,
+    companion, transfer }: Props) {
     const item = useInventoryPicture(userId, entry);
     const [confirming, setConfirming] = useState<Entry>();
     const discard = !inBattle && onDiscard;
     const lastWeapon = item.category === "WEAPON"
         && !entries.some(other => other.id !== entry.id && other.item.category === "WEAPON");
     const available = inBattle ? [] : entry.destinations;
+    const give = !inBattle && transfer && companion && !companion.pending_loot;
+    const equip = give && companion.equip.includes(entry.id);
+    const pack = give && companion.pack.includes(entry.id);
     const free = !isCell(entry.slot) && firstFreeCell(entries, item, capacity);
     const large = item.size === "LARGE";
     const choices = [...hands, ...pockets, ...equipment, ...book].filter(slot =>
@@ -69,6 +76,15 @@ export default function MoveDialog({ userId, entry, entries, capacity, busy, inB
                 )}
             </>}>
             <ItemCard item={item} />
+            {(equip || pack) && <>
+                <p className="move-dialog__heading">{text.companion.title}</p>
+                <div className="move-options">
+                    {equip && <button className="maze-button" disabled={busy} type="button"
+                        onClick={() => transfer({ id: entry.id, operation: "EQUIP" })}>{text.companion.EQUIP}</button>}
+                    {pack && <button className="maze-button" disabled={busy} type="button"
+                        onClick={() => transfer({ id: entry.id, operation: "PACK" })}>{text.companion.PACK}</button>}
+                </div>
+            </>}
             {choices.length > 0 && <div className="move-options">{choices.map(choice)}</div>}
             {showBag && <>
                 <p className="move-dialog__heading">{text.bag}</p>
@@ -76,7 +92,8 @@ export default function MoveDialog({ userId, entry, entries, capacity, busy, inB
                     <BagCells count={large ? capacity - 1 : capacity} initial={initial}>{choice}</BagCells>
                 </div>
             </>}
-            {!showBag && !choices.length && <p className="move-dialog__heading">{inBattle ? text.battleRule : text.full}</p>}
+            {!showBag && !choices.length && !equip && !pack &&
+                <p className="move-dialog__heading">{inBattle ? text.battleRule : text.full}</p>}
         </Dialog>
         {discard && confirming === entry && <Confirm className="discard-confirm"
             title={text.discardTitle.replace("{name}", () => item.name)}

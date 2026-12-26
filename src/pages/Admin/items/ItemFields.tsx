@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { automaticSpell, hasDamage, hasDefense, magicHint, sizeHint, spellOnly } from "@/components/ItemCard/item";
+import { isSummon, summonMana } from "@/components/ItemCard/companion";
 import { items as text } from "@/i18n";
 import AllowedStats from "../catalog/AllowedStats";
 import { optionsFor } from "../options";
@@ -58,7 +59,9 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
         return (
             <Field name={name} label={fields[name]} error={errors[name]}>
                 <input {...input(name, fields[name])} type="number" inputMode="numeric"
-                    min={1} required value={value !== null && Number.isFinite(value) ? value : ""}
+                    readOnly={name === "mana_cost" && isSummon(magic_effect)}
+                    min={name === "mana_cost" && magic_effect === "FORGED" ? 0 : 1}
+                    required value={value !== null && Number.isFinite(value) ? value : ""}
                     onChange={event => onChange({ [name]: event.target.valueAsNumber })} />
             </Field>
         );
@@ -125,7 +128,8 @@ export default function ItemFields({ values, errors, disabled, imageField, onCha
                 <Field name="magic_effect" label={fields.magic_effect} error={errors.magic_effect}>
                     <Select id="item_magic_effect" label={fields.magic_effect} options={spell ? magic : enchantments} value={magic_effect ?? ""}
                         disabled={disabled} onChange={effect => onChange({
-                            magic_effect: effect, mana_cost: spell || effect ? values.mana_cost || 1 : 0,
+                            magic_effect: effect,
+                            mana_cost: isSummon(effect) ? summonMana(effect) : spell || effect ? values.mana_cost || 1 : 0,
                             ...(spell && { damage: automaticSpell(effect) ? 0 : values.damage || 1 }),
                         })} />
                 </Field>

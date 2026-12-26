@@ -9,8 +9,7 @@ import "./DiceThrow.css";
 function Die({ roll }: { roll: Roll }) {
     const [time, setTime] = useState(() => typeof matchMedia === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0);
     const values = useMemo(() => faceValues(roll.face), [roll.face]);
-    const hero = roll.side === "HERO";
-    const hue = roll.face === 20 ? 44 : hero ? 90 : 17;
+    const hue = roll.face === 20 ? 44 : roll.side === "HERO" ? 90 : roll.side === "COMPANION" ? 172 : 17;
     useEffect(() => {
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         const start = performance.now();
@@ -45,7 +44,7 @@ export default function DiceThrow({ rolls, victory, onDone, defenseResult }: Pro
     }, []);
     const roll = rolls[index];
     const last = index === rolls.length - 1;
-    const label = roll.side === "HERO" ? text.yourRoll : text.enemyRoll;
+    const label = roll.side === "HERO" ? text.yourRoll : roll.side === "COMPANION" ? text.companionRoll : text.enemyRoll;
     const result = roll.damage || roll.reduced || roll.absorbed
         ? effectText(roll.damage, "DAMAGE") : roll.dodged ? text.avoided : text.miss;
     const dialog = <dialog className="game-dice" ref={ref} aria-label={label}

@@ -4,6 +4,7 @@ import Icon from "@/components/Controls/Icon";
 import ItemArtwork from "@/components/ItemCard/ItemArtwork";
 import { Symbols } from "@/components/ItemCard/ItemMarks";
 import { automaticSpell, magicHint, magicLabel, usesBlood } from "@/components/ItemCard/item";
+import { isSummon } from "@/components/ItemCard/companion";
 import { inventory, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
 import { hands, slotLabel, type Entry } from "../Inventory/slots";
@@ -131,7 +132,7 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
     });
     held.sort((a, b) => Number(a.entry?.slot === "left_hand") - Number(b.entry?.slot === "left_hand"));
 
-    const spells: Card[] = (hero.spells ?? []).filter(spell => spell.magic_effect !== "RAISE").map(spell => {
+    const spells: Card[] = (hero.spells ?? []).filter(spell => !isSummon(spell.magic_effect)).map(spell => {
         const entry = find(spell.id);
         const enchant = enchantment(spell, hero.mana);
         const automatic = automaticSpell(spell.magic_effect);

@@ -3,6 +3,7 @@ import {
     automaticSpell, codePattern, displayItem, hasDamage, hasDefense, itemAction, spellOnly, validArmorPart, validateItemFields, validMagic, weaponStats,
 } from "../../../components/ItemCard/item.ts";
 import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
+import { isSummon, summonMana } from "../../../components/ItemCard/companion.ts";
 import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
 export { imageRequest } from "../catalog/requests.ts";
@@ -76,7 +77,7 @@ export function initialDraft(editor: Editor): Draft {
             ? editor.item.armor_part || "BODY" : editor.item.armor_part ?? "",
         allowed_stats: weaponStats(editor.item),
         magic_effect: editor.item.magic_effect ?? "",
-        mana_cost: editor.item.mana_cost ?? 0,
+        mana_cost: isSummon(editor.item.magic_effect) ? summonMana(editor.item.magic_effect) : editor.item.mana_cost ?? 0,
         effects: effects.map(effect => ({ ...effect })),
     };
 }
@@ -119,6 +120,9 @@ export function validateDraft(draft: Draft) {
     }
     if (!Object.prototype.hasOwnProperty.call(text.magicEffects, draft.magic_effect ?? "")
         || (draft.category !== "SPELL" && spellOnly(draft.magic_effect))) errors.magic_effect = text.effectHint;
+    else if (isSummon(draft.magic_effect) && draft.mana_cost !== summonMana(draft.magic_effect)) {
+        errors.mana_cost = draft.magic_effect === "FORGED" ? text.freeForge : text.summonCost;
+    }
     else if (!validMagic(draft)) errors.mana_cost = draft.magic_effect || draft.category === "SPELL" ? text.statRange : text.noMagicCost;
     if (hasDefense(draft.category) && !validStat(draft.defense)) errors.defense = text.statRange;
     const seen = new Set<string>();

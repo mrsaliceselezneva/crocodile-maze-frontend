@@ -68,3 +68,40 @@ test("большой рюкзак отдаёт только одну стран�
     const locked = render(t, MoveDialog, capacity, [moving], { entry: moving, inBattle: true });
     assert.doesNotMatch(locked, /data-destination|В рюкзак/);
 });
+
+test("рюкзак показывает экипировку скелета, вещи энта и возврат без спутника", t => {
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    const companion = { kind: "SKELETON", items: [entry(1, "right_hand", bow)], pending_loot: false,
+        equip: [], pack: [1], take: [1] };
+    function backpack(extra, in_battle = false) {
+        client.setQueryData(["inventory", 8], { items: [entry(1, "pocket_1", sword)], in_battle,
+            companion: { ...companion, ...extra } });
+        return renderToStaticMarkup(h(QueryClientProvider, { client },
+            h(MemoryRouter, null, h(Inventory, { userId: 8 }))));
+    }
+    const equipped = backpack({});
+    assert.match(equipped, /Компаньон · Скелет/);
+    assert.match(equipped, /Обе руки · Лук/);
+    assert.match(equipped, /Положить в рюкзак/);
+    assert.doesNotMatch(equipped, /Дать в руки/);
+    const fighting = backpack({ pack: [], take: [] }, true);
+    assert.match(fighting, /Обмен с компаньоном доступен только вне боя/);
+    assert.doesNotMatch(fighting, /Положить в рюкзак|Дать в руки/);
+    const ent = backpack({ kind: "ENT", items: [entry(2, "bag_1", bow)], pack: [], take: [2] });
+    assert.match(ent, /Компаньон · Энт/);
+    assert.match(ent, /Ячейки 1–2 · Лук/);
+    assert.match(ent, />2\/2</);
+    const wolf = backpack({ kind: "WOLF", items: [], pack: [], take: [] });
+    assert.match(wolf, /Компаньон · Волк/);
+    assert.doesNotMatch(wolf, /Рюкзак компаньона|Дать в руки/);
+    for (const kind of ["GOLEM", "FORGED", "BANSHEE"]) {
+        const view = backpack({ kind, items: [], pack: [], take: [] });
+        assert.match(view, /Компаньон · /);
+        assert.doesNotMatch(view, /Рюкзак компаньона|Дать в руки|Положить в рюкзак|Выбери предмет, чтобы забрать/);
+    }
+    const left = backpack({ kind: "", pack: [] });
+    assert.match(left, /Вещи компаньона/);
+    assert.match(left, /Забери вещи/);
+    assert.match(left, /Обе руки · Лук/);
+});

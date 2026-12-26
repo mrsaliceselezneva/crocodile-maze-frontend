@@ -430,7 +430,9 @@ test("команды сохраняют позицию, нулевой и отр
     client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
     const commands = [open, hit, potion, buy, buyLarge, { ...buy, offer_index: 3, item_id: 1 },
         take, leave, swap, guard, end, saveCamp, skipCamp, cast, { ...buy, item_id: -7, offer_index: 6 },
-        { action: "DODGE" }, { action: "DEFEND" }, { action: "FLEE" }, { action: "RAISE", item_id: 24 }];
+        { action: "DODGE" }, { action: "DEFEND" }, { action: "FLEE" }, { action: "RAISE", item_id: 24 },
+        { action: "SUMMON", item_id: 25 }, { action: "DISMISS" }, { action: "COMPANION_ATTACK" }, { action: "COMPANION_GUARD" },
+        { action: "FORGE", item_id: 26, sword_id: 127, shield_id: 128, confirmed: true }];
     const payloads = [];
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "/api/game/12/action/");
@@ -443,7 +445,8 @@ test("команды сохраняют позицию, нулевой и отр
     });
     const api = gameApi(client, 42);
     for (const [revision, command] of commands.entries()) {
-        const run = await api.action(12, { item_id: 1, offer_index: 1, price: 2, coins: 900, ...command }, revision);
+        const run = await api.action(12, { item_id: 1, offer_index: 1, price: 2, coins: 900,
+            sword_id: 11, shield_id: 12, confirmed: false, ...command }, revision);
         assert.equal(run.revision, revision + 1);
         assert.deepEqual(run.log, ["Событие"]);
         assert.deepEqual(payloads[revision], { ...command, revision });
