@@ -11,7 +11,7 @@ import { defaultPageSize, pageCount, readPageSize } from "@/pagination";
 import CreatorCell from "../CreatorCell";
 import MazeActions from "./MazeActions";
 import { changeMaze, type MazeChange } from "./requests";
-import { readSummary, type MazeAction, type MazeStatus, type MazeSummary } from "./model";
+import { canEditMaze, readSummary, type MazeAction, type MazeStatus, type MazeSummary } from "./model";
 import "./MazeList.css";
 
 type Props = { userId: number; onOpen: (id: number | "new", edit?: boolean) => void };
@@ -24,12 +24,23 @@ type RowProps = {
 const statuses = Object.keys(text.filters) as MazeStatus[];
 const badgeIcons = { DRAFT: "edit", READY: "check", IN_USE: "lock" } as const;
 
-export function MazeBadge({ status }: { status: MazeStatus }) {
+function MazeBadge({ status }: { status: MazeStatus }) {
     return (
         <span className="maze-badge" data-status={status}>
             <Icon name={badgeIcons[status]} />{text.status[status]}
         </span>
     );
+}
+
+export function MazeViewActions({ maze, edit }: { maze: MazeSummary; edit: () => void }) {
+    return <>
+        <MazeBadge status={maze.status} />
+        {canEditMaze(maze) && (
+            <button className="maze-button maze-button--primary" type="button" onClick={edit}>
+                <Icon name="edit" />{text.edit}
+            </button>
+        )}
+    </>;
 }
 
 function MazeRow({ row, busy, onOpen, onAction }: RowProps) {

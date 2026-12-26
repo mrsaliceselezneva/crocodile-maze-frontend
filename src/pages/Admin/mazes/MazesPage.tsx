@@ -12,14 +12,14 @@ import { creatorName } from "../person";
 import { CellPanel, Parameters } from "./BoardPanel";
 import GroupMaze from "./GroupMaze";
 import MazeBoard, { Tool } from "./MazeBoard";
-import MazeList, { MazeBadge } from "./MazeList";
+import MazeList, { MazeViewActions } from "./MazeList";
 import NewMaze from "./NewMaze";
 import { canEditMaze, readMaze, readyError, saveRequest, type MazeGrid, type SavedMaze } from "./model";
 import "../AdminLayout.css";
 import "./MazesPage.css";
 
 type Props = { header: HTMLElement; userId: number; dirty: RefObject<boolean> };
-type Navigation = { back: () => void; saved: (maze: SavedMaze) => void };
+type Navigation = { back: () => void; edit: () => void; saved: (maze: SavedMaze) => void };
 
 function Back({ onClick }: { onClick: () => void }) {
     return <button className="maze-button maze-back" type="button" onClick={onClick} aria-label={text.back} title={text.back}>
@@ -27,7 +27,7 @@ function Back({ onClick }: { onClick: () => void }) {
     </button>;
 }
 
-function Editor({ initial, editing, header, userId, dirty, back, saved }: Props & Navigation & {
+function Editor({ initial, editing, header, userId, dirty, back, edit, saved }: Props & Navigation & {
     initial: MazeGrid | SavedMaze;
     editing?: boolean;
 }) {
@@ -110,7 +110,7 @@ function Editor({ initial, editing, header, userId, dirty, back, saved }: Props 
             {createPortal(<h1 className={original ? "maze-code" : undefined}>{original?.code ?? text.new}</h1>, header)}
             <div className="maze-toolbar">
                 <Back onClick={back} />
-                {locked ? <MazeBadge status={original.status} /> : <>
+                {locked ? <MazeViewActions maze={original} edit={edit} /> : <>
                     <button className="maze-button" type="button"
                         disabled={save.isPending || (!changed && original?.status !== "READY")}
                         onClick={() => submit("DRAFT")}><Icon name="save" />{text.save}</button>
@@ -192,7 +192,8 @@ function MazeScreen(props: Props) {
         if (grid) {
             const key = existing && createdId.current !== id ? id : "new";
             const editing = url.has("edit") ? url.get("edit") === "1" : undefined;
-            return <Editor key={key} {...props} initial={grid} editing={editing} back={back} saved={saved} />;
+            return <Editor key={key} {...props} initial={grid} editing={editing} back={back}
+                edit={() => open(id, true)} saved={saved} />;
         }
         return (
             <>

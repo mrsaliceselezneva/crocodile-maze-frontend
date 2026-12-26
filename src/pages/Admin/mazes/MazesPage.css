@@ -37,6 +37,7 @@
     .account--overlay .maze-toolbar .maze-button { padding-inline: 8px; gap: 6px; }
 }
 @media (max-width: 410px) {
+    .maze-toolbar:has(.maze-button--primary) .maze-badge { display: none; }
     .maze-toolbar .maze-button:not(.maze-back) svg { display: none; }
     .account--overlay .maze-toolbar { gap: 5px; }
 }

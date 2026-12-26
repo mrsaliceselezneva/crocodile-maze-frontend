@@ -74,7 +74,10 @@ test("экран ученика различает проход, сундук, �
     assert.match(mapped, /translate\(40 -40\) rotate\(90\)/);
     assert.equal(mapped.match(/mini-map__room/g).length, 1);
     const marked = render({ cell: "EMPTY", fallen: true, facing: "RIGHT", tracks: [{ direction: "UP", age: 1 }] });
-    assert.match(marked, /class="game-remains"/);
+    const bones = /<img [^>]*class="game-remains"[^>]*fallen-adventurer\.webp"[^>]*alt="Здесь погиб путешественник/;
+    assert.match(marked, bones);
+    assert.match(render({ ...battle, fallen: true }), bones);
+    assert.doesNotMatch(mapped, /game-remains|fallen-adventurer\.webp/);
     assert.match(marked, /Свежие следы · Влево/);
     assert.match(marked, /data-trail="LEFT" opacity="1"/);
     assert.match(marked, /<image [^>]*href="[^"]*monster-track\.webp"/);

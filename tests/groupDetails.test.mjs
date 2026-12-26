@@ -18,6 +18,18 @@ before(async () => {
 });
 after(() => vite?.close());
 
+test("из просмотра можно редактировать свою готовую карту и черновик, но не выданную или чужую карту", async () => {
+    const { MazeViewActions } = await vite.ssrLoadModule("/src/pages/Admin/mazes/MazeList.tsx");
+    for (const status of ["READY", "DRAFT", "IN_USE"]) {
+        for (const can_edit of [true, false]) {
+            const html = renderToStaticMarkup(h(MazeViewActions, { maze: { status, can_edit }, edit: () => {} }));
+            assert.ok(html.includes('data-status="' + status + '"'));
+            if (can_edit && status !== "IN_USE") assert.match(html, /<button [^>]+>.*Редактировать<\/button>/);
+            else assert.doesNotMatch(html, /<button/);
+        }
+    }
+});
+
 test("разрешение на отряды есть у учителя и администратора, для новой группы оно выключено", async () => {
     const { default: GroupDialogs } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDialogs.tsx");
     for (const teacher of [true, false]) {

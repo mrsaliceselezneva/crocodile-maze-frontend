@@ -2,9 +2,9 @@
     position: absolute;
     pointer-events: none;
 }
-.game-remains { filter: drop-shadow(0 2px 2px #0e0907); }
-.passage__card .game-remains { left: 7%; bottom: 10%; width: 43%; }
-.passage__card .game-remains:has(+ .game-tracks) { width: 38%; }
+.game-remains { height: auto; filter: drop-shadow(0 2px 2px #0e0907); }
+.passage__card .game-remains { left: 10%; bottom: 8%; width: 56%; }
+.passage__card .game-remains:has(+ .game-tracks) { left: 7%; width: 39%; }
 .game-tracks {
     width: 84%;
     left: 7.5%;
