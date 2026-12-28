@@ -5,7 +5,7 @@ import { mazes as text } from "@/i18n";
 import { mazeActions, type MazeAction, type MazeSummary } from "./model";
 import "./MazeActions.css";
 
-const icons = { view: "eye", edit: "edit", copy: "copy", remove: "trash" } as const;
+const icons = { view: "eye", edit: "edit", rename: "edit", copy: "copy", remove: "trash" } as const;
 
 type Props = {
     row: MazeSummary;

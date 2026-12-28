@@ -9,6 +9,9 @@ export class BusyCellError extends Error {}
 
 export const rewardsKey = (userId: number) => ["solutions", userId];
 export const studentStatsKey = (userId: number) => ["student-stats", userId];
+// После смены роли id личной карты может совпасть с номером назначения группы.
+export const gameScope = (userId: number, personal: boolean) =>
+    personal ? ["game", userId, "personal"] : ["game", userId];
 
 // При закрытии страницы используем только текущий токен. Повтор с новой ревизией мог бы отменить другой ход.
 export async function cancelPendingMove(client: QueryClient, userId: number, run: Run) {

@@ -55,10 +55,10 @@ test("ручное создание позволяет сохранить неп
     });
 });
 
-test("у используемой карты в меню остаются только просмотр и копирование", () => {
-    assert.deepEqual(mazeActions.IN_USE, ["view", "copy"]);
+test("используемую карту можно переименовать, просмотреть и скопировать", () => {
+    assert.deepEqual(mazeActions.IN_USE, ["view", "rename", "copy"]);
     for (const status of ["DRAFT", "READY"]) {
-        assert.deepEqual(mazeActions[status], ["view", "edit", "copy", "remove"]);
+        assert.deepEqual(mazeActions[status], ["view", "edit", "rename", "copy", "remove"]);
     }
 });
 

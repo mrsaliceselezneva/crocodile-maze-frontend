@@ -13,19 +13,21 @@ const info = {
     solved: 90, yesterday: 2, settled_day: "2025-01-03", streak: 10, record_days: 14, remainder_tenths: 7,
 };
 
-test("баланс ученика загружается одним GET без ручного запуска начислений", async t => {
+test("каждый игрок загружает свой баланс и серию одним GET без ручного запуска начислений", async t => {
     const client = new QueryClient();
     t.after(() => client.clear());
-    client.setQueryData(sessionQuery.queryKey, { user: { id: 8, role: "STUDENT" }, access: "valid" });
     const fetch = t.mock.method(globalThis, "fetch", async () => Response.json(info));
-    const api = gameApi(client, 8);
-    assert.equal("sync" in api, false);
-    assert.deepEqual(await api.rewards(new AbortController().signal), info);
-    assert.equal(fetch.mock.callCount(), 1);
-    const [url, options] = fetch.mock.calls[0].arguments;
-    assert.equal(url, "/api/game/rewards/");
-    assert.equal(options.method ?? "GET", "GET");
-    assert.equal(options.headers.Authorization, "Bearer valid");
+    for (const role of ["STUDENT", "TEACHER", "ADMIN"]) {
+        client.setQueryData(sessionQuery.queryKey, { user: { id: 8, role }, access: role });
+        const api = gameApi(client, 8);
+        assert.equal("sync" in api, false);
+        assert.deepEqual(await api.rewards(new AbortController().signal), info);
+        const [url, options] = fetch.mock.calls.at(-1).arguments;
+        assert.equal(url, "/api/game/rewards/");
+        assert.equal(options.method ?? "GET", "GET");
+        assert.equal(options.headers.Authorization, "Bearer " + role);
+    }
+    assert.equal(fetch.mock.callCount(), 3);
 });
 
 test("после улучшения меняется только остаток баллов своего героя, в том числе при трате последнего балла", t => {
@@ -213,13 +215,16 @@ test("шапка, компактный баланс с улучшениями и
     client.setQueryData(["inventory", 8], {
         in_battle: true, items: [{ id: 4, item: shield, slot: "left_hand", destinations: [] }],
     });
-    const locked = render(h(MemoryRouter, null, h(Inventory, { userId: 8 })));
+    const locked = render(h(MemoryRouter, null, h(Inventory, { userId: 8, gamePath: "/game" })));
     assert.match(locked, /Левая рука · Страж · Защита 3/);
     assert.match(locked, /только для просмотра/);
     assert.match(locked, /за 1 действие/);
-    assert.match(locked, /href="\/game"/);
-    const fromFight = render(h(MemoryRouter, { initialEntries: [{ pathname: "/backpack", state: { assignment: 4 } }] },
-        h(Inventory, { userId: 8 })));
-    assert.match(fromFight, /href="\/game\?run=4"[^>]*>Вернуться в бой/);
+    for (const gamePath of ["/game", "/play"]) {
+        const bag = h(Inventory, { userId: 8, gamePath });
+        assert.ok(render(h(MemoryRouter, null, bag)).includes('href="' + gamePath + '"'));
+        const fromFight = render(h(MemoryRouter, { initialEntries: [{ pathname: "/backpack", state: { assignment: 4 } }] }, bag));
+        assert.ok(fromFight.includes('href="' + gamePath + '?run=4"'));
+        assert.match(fromFight, />Вернуться в бой/);
+    }
     assert.doesNotMatch(locked, /draggable="true"|чтобы переместить его/);
 });

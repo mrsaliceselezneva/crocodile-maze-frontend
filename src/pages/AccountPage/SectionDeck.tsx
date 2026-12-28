@@ -20,11 +20,12 @@ type Props = {
     unreadPosts?: number;
     latestTitle?: string;
     postTarget?: { id: number; page: number };
+    assignmentId?: number;
 };
 
 export default function SectionDeck({
     links, current, expanded, toggleRef, onToggle, onSelect, pendingCount, pendingSection,
-    unreadPosts = 0, latestTitle, postTarget,
+    unreadPosts = 0, latestTitle, postTarget, assignmentId,
 }: Props) {
     const front = current.icon ? current : links[0];
     const label = expanded ? account.menu.collapse : account.menu.expand;
@@ -62,7 +63,8 @@ export default function SectionDeck({
                     <NavLink
                         key={path}
                         to={path}
-                        state={icon === "home" && postTarget ? { postTarget } : undefined}
+                        state={icon === "home" && postTarget ? { postTarget }
+                            : icon === "bag" && assignmentId ? { assignment: assignmentId } : undefined}
                         className="section-link"
                         style={{ "--index": index } as CSSProperties}
                         data-front={path === front.path || undefined}
@@ -70,8 +72,10 @@ export default function SectionDeck({
                         title={icon === "home" ? posts : undefined}
                         onClick={onSelect}
                     >
-                        {icon === "home" || icon === "catalog"
-                            ? <span className="account-icon account-icon--line"><Icon name={icon === "home" ? icon : "archive"} /></span>
+                        {icon === "home" || icon === "catalog" || icon === "play"
+                            ? <span className="account-icon account-icon--line">
+                                <Icon name={icon === "catalog" ? "archive" : icon === "play" ? "sword" : icon} />
+                            </span>
                             : <span className={`account-icon account-icon--${icon}`} aria-hidden="true" />}
                         <span className="section-link__title">{title}</span>
                         {expanded && icon === pendingSection && requestsBadge}

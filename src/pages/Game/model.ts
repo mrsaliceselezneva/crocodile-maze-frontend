@@ -30,6 +30,7 @@ export type Assignment = MazeFinish & {
     group_id: number;
     group_name: string;
     code: string;
+    name?: string;
     width: number;
     height: number;
     started: boolean;

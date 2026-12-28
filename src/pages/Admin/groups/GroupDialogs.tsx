@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { mazeLabel, mazeNameLimit } from "@/api/mazeName";
 import Confirm from "@/components/Controls/Confirm";
 import Dialog from "@/components/Controls/Dialog";
 import Icon from "@/components/Controls/Icon";
@@ -192,7 +193,7 @@ function Picker({ userId, teacher, group, kind, busy, error, onClose, onSave }: 
             </>}>
             {maps && <p className="group-hint">{text.order}</p>}
             <div className="group-tools">
-                <Search label={maps ? text.searchMaze : account.requests.search} maxLength={maps ? 64 : 301}
+                <Search label={maps ? text.searchMaze : account.requests.search} maxLength={maps ? mazeNameLimit : 301}
                     value={filter.search} onChange={search => setFilter({ ...filter, search, page: 1 })} />
                 <Pagination page={filter.page} size={filter.size} total={total}
                     onChange={(page, size) => setFilter({ ...filter, page, size })} />
@@ -254,7 +255,7 @@ export default function GroupDialogs(props: Props) {
 
     const student = dialog.action === "removeStudent";
     const question = student ? text.removeStudentQuestion.replace("{name}", () => fullName(dialog.student))
-        : text.removeMazeQuestion.replace("{code}", () => dialog.maze.code);
+        : text.removeMazeQuestion.replace("{code}", () => mazeLabel(dialog.maze));
     return (
         <Confirm className="group-remove" title={question} disabled={busy} onClose={onClose}
             description={student ? text.removeStudentHint : text.removeMazeHint} label={text[dialog.action]}

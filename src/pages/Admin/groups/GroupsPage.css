@@ -209,6 +209,7 @@
 .group-squads:has(:disabled) { opacity: .68; cursor: default; }
 .group-squads + .group-hint { margin: 0 0 0 27px; }
 .group-choice > span:not(.dice-avatar) { color: #c4c9bf; overflow-wrap: anywhere; }
+.group-choice strong { min-width: 0; overflow-wrap: anywhere; }
 .group-choice small { margin-left: auto; white-space: nowrap; }
 .group-picker__selected {
     display: flex;

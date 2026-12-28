@@ -13,7 +13,7 @@ import AccountLogo from "./AccountLogo";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
 import { useRegistrationRequests } from "./useRegistrationRequests";
-import { pagesFor, type AccountPageInfo } from "./routes";
+import { gamePath, pagesFor, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
 import "./RegistrationRequests.css";
 
@@ -100,9 +100,11 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const [mazeHeader, setMazeHeader] = useState<HTMLDivElement | null>(null);
     const unsavedMaze = useRef(false);
     const groups = manager && page.icon === "team";
-    const studentGame = user.role === "STUDENT" && page.path === "/game";
+    const playPath = gamePath(user.role);
+    const playing = page.path === playPath;
     const [params] = useSearchParams();
-    const run = studentGame ? Number(params.get("run")) : 0;
+    const run = playing ? Number(params.get("run")) : 0;
+    const assignmentId = Number.isSafeInteger(run) && run > 0 ? run : undefined;
     const management = users || items || monsters || groups || manageMazes;
     const home = page.path === "/" && !guest;
     const backpack = page.path === "/backpack";
@@ -129,6 +131,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         toggleRef={toggle}
                         onToggle={() => setExpanded(open => !open)}
                         onSelect={closeOverlay}
+                        assignmentId={assignmentId}
                         pendingCount={count ?? 0}
                         pendingSection={user.role === "STUDENT" ? "maze" : "users"}
                         unreadPosts={unread?.ids.length}
@@ -136,10 +139,11 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         postTarget={latest ? { id: latest.id, page: latest.page } : undefined}
                     />
                 )}
-                <AccountLogo student={user.role === "STUDENT"} onOpen={closeOverlay} />
+                <AccountLogo role={user.role} onOpen={closeOverlay} />
                 {manageMazes ? <div ref={setMazeHeader} className="maze-heading" /> : <h1>{page.title}</h1>}
                 <AccountMenu
-                    assignmentId={Number.isSafeInteger(run) && run > 0 ? run : undefined}
+                    assignmentId={assignmentId}
+                    showBalance={!management}
                     key={user.id}
                     user={user}
                     checking={checking}
@@ -154,7 +158,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
             {latest && !home && !run && !manageMazes &&
                 <PostNotice key={user.id + "/" + latest.id} userId={user.id} latest={latest} covered={overlayOpen} />}
-            <main className={backpack ? "account__inventory" : management || studentGame || home ? "account__requests" : "account__stage"} inert={overlayOpen}>
+            <main className={backpack ? "account__inventory" : management || playing || home ? "account__requests" : "account__stage"} inert={overlayOpen}>
                 {page.path === "/dragon" ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         <Dragon key={user.id} userId={user.id} />
@@ -168,13 +172,13 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
                         {mazeHeader && <MazesPage key={user.role + user.id} userId={user.id} header={mazeHeader} dirty={unsavedMaze} />}
                     </Suspense>
-                ) : studentGame ? (
+                ) : playing ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
-                        <GamePage key={user.id} userId={user.id} />
+                        <GamePage key={user.id} userId={user.id} personal={manager} />
                     </Suspense>
-                ) : backpack ? (
+                ) : backpack && playPath ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>
-                        <InventoryPage key={user.id} userId={user.id} />
+                        <InventoryPage key={user.id} userId={user.id} gamePath={playPath} />
                     </Suspense>
                 ) : management ? (
                     <Suspense fallback={<p role="status">{common.loading}</p>}>

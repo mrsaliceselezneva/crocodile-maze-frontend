@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { mazeLabel } from "@/api/mazeName";
 import GameTime from "@/components/Controls/GameTime";
 import Icon from "@/components/Controls/Icon";
 import Pagination from "@/components/Controls/Pagination";
@@ -41,7 +42,7 @@ function StudentProgress({ course, studentId, selected }: {
     if (!selected) return (
         <>
             <strong>{completed} {text.of} {course.length}</strong>
-            <small>{map ? map.code : text[state]}</small>
+            <small>{map ? mazeLabel(map) : text[state]}</small>
         </>
     );
     return (
@@ -72,7 +73,7 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
             .some(name => name.toLowerCase().includes(term))));
     const waiting = useLocalPage(group.invitations);
     const options = [{ value: undefined, label: text.allMazes },
-        ...newestFirst.map(row => ({ value: row.id, label: row.number + ". " + row.code }))];
+        ...newestFirst.map(row => ({ value: row.id, label: row.number + ". " + mazeLabel(row) }))];
 
     return (
         <>
@@ -91,7 +92,7 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
                     <div className="admin-panel">
                         <table className="group-maps">
                             <thead><tr>
-                                <th>{text.number}</th><th>{mazes.code}</th><th>{mazes.size}</th>
+                                <th>{text.number}</th><th>{mazes.nameColumn}</th><th>{mazes.size}</th>
                                 <th>{text.finishCount}</th><th>{text.winners}</th><th aria-label={text.removeMaze} />
                             </tr></thead>
                             <tbody>
@@ -100,7 +101,7 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
                                         <td>{map.number}</td>
                                         <th scope="row">
                                             <Link to={mapLink(group.id, map)} title={text.viewPositions}>
-                                                {map.code}
+                                                {mazeLabel(map)}
                                             </Link>
                                             {map.closed ? <small>{text.closed}</small> : map.closes_at &&
                                                 <small>{text.closes} <GameTime at={map.closes_at} /></small>}
@@ -108,7 +109,7 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
                                         <td>{map.width} × {map.height}</td>
                                         <td>
                                             <button type="button" className="maze-button group-result"
-                                                title={text.progress} aria-label={text.progress + " · " + map.code}
+                                                title={text.progress} aria-label={text.progress + " · " + mazeLabel(map)}
                                                 onClick={() => {
                                                     setTarget(map.id);
                                                     roster.current?.scrollIntoView({ block: "start" });
@@ -126,7 +127,7 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
                                         <td>
                                             <button className="maze-button maze-button--icon maze-button--quiet"
                                                 type="button" title={text.removeMaze} disabled={busy}
-                                                aria-label={text.removeMaze + " · " + map.code}
+                                                aria-label={text.removeMaze + " · " + mazeLabel(map)}
                                                 onClick={() => edit({ action: "removeMaze", groupId: group.id, maze: map })}>
                                                 <Icon name="trash" />
                                             </button>

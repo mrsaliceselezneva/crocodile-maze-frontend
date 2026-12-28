@@ -57,10 +57,18 @@ test("экран ученика различает проход, сундук, �
             movement_locked_until: null, facing: "UP", ...state,
         };
         const client = new QueryClient();
-        client.setQueryData(["game", 1, "list"], { steps: run.steps, results: [run], ...queue });
-        client.setQueryData(["game", 1, 1], run);
+        const personal = url.startsWith("/play");
+        const scope = personal ? ["game", 1, "personal"] : ["game", 1];
+        client.setQueryData([...scope, "list"], { steps: run.steps, results: [run], ...queue });
+        client.setQueryData([...scope, 1], run);
+        if (personal) {
+            client.setQueryData(["game", 1, "list"], { results: [{ ...run, code: "GROUP-ONLY" }] });
+            client.setQueryData(["invitations", 1], [{
+                id: 2, group_name: "Лицей", teacher: { first_name: "Анна", last_name: "Иванова", username: "owl" },
+            }]);
+        }
         const html = renderToStaticMarkup(h(QueryClientProvider, { client },
-            h(MemoryRouter, { initialEntries: [url] }, h(Game, { userId: 1 }))));
+            h(MemoryRouter, { initialEntries: [url] }, h(Game, { userId: 1, personal }))));
         client.clear();
         return html;
     }
@@ -119,6 +127,22 @@ test("экран ученика различает проход, сундук, �
     const waiting = render(winner, { results: [winner, { ...next, locked: true }] });
     assert.match(waiting, /Победитель<\/strong> · owl/);
     const shared = { ...deadline, winner: null, winners: ["fox", "owl", "lynx"] };
+    const personal = { ...shared, group_id: 0, group_name: "Личное прохождение" };
+    const personalList = render(personal, {}, "/play");
+    assert.match(personalList, /Личное прохождение/);
+    assert.match(personalList, /MZ-0001/);
+    assert.match(personalList, /aria-label="Продолжить"/);
+    assert.match(render({ ...personal, started: false, moves: 0 }, {}, "/play"), />Начать</);
+    assert.match(render({}, { results: [] }, "/play"), /доступные тебе готовые лабиринты/);
+    const individual = render({ ...personal, steps: 5, squad: {
+        members: [], invited: [], nearby: [], cellmates: [{ id: 3, username: "owl" }],
+    } }, {}, "/play?run=1");
+    assert.match(individual, /data-direction="UP"/);
+    const complete = render({ ...winner, ...personal }, {}, "/play?run=1");
+    assert.match(complete, /Лабиринт пройден!/);
+    for (const html of [personalList, individual, complete]) {
+        assert.doesNotMatch(html, /GROUP-ONLY|Приглашения в группы|Лицей|Победител|Лабиринт открыт до|Собрать отряд|owl|squad-cell/);
+    }
     for (const html of [render(shared), render({ ...winner, ...shared }), render(shared, {}, "/game")]) {
         assert.match(html, /Победители<\/strong> · fox, owl, lynx/);
         assert.match(html, /Лабиринт открыт до/);
@@ -525,15 +549,17 @@ test("редактор и обе карточки показывают ради�
     }
 });
 
-test("крокодил ведёт на страницу сокровищницы только у ученика", async t => {
+test("крокодил открывает сокровищницу ученику, учителю и администратору, у гостя остаётся картинкой", async t => {
     const Logo = await (await components(t))("/src/pages/AccountPage/AccountLogo.tsx");
-    const plain = renderToStaticMarkup(h(Logo, { onOpen() {} }));
-    const student = renderToStaticMarkup(h(MemoryRouter, null, h(Logo, { student: true, onOpen() {} })));
+    const plain = renderToStaticMarkup(h(Logo, { role: "GUEST", onOpen() {} }));
     assert.match(plain, /<span class="account-logo">/);
     assert.doesNotMatch(plain, /<button|<a /);
-    assert.match(student, /<a [^>]+aria-label="Дракон и серия решений"/);
-    assert.match(student, /href="\/dragon"/);
-    assert.doesNotMatch(student, /dialog|hoard__|dragon\.png/);
+    for (const role of ["STUDENT", "TEACHER", "ADMIN"]) {
+        const html = renderToStaticMarkup(h(MemoryRouter, null, h(Logo, { role, onOpen() {} })));
+        assert.match(html, /<a [^>]+aria-label="Дракон и серия решений"/);
+        assert.match(html, /href="\/dragon"/);
+        assert.doesNotMatch(html, /dialog|hoard__|dragon\.png/);
+    }
 });
 
 test("в сокровищнице живой дракон появляется за рекорд, осыпь монет зависит только от серии", async t => {
@@ -558,6 +584,7 @@ test("в сокровищнице живой дракон появляется �
     }
     client.setQueryData(["solutions", 9], { streak: 7, record_days: 184 });
     const guardian = renderToStaticMarkup(h(QueryClientProvider, { client }, h(Dragon, { userId: 9 })));
+    assert.match(renderToStaticMarkup(h(QueryClientProvider, { client }, h(Dragon, { userId: 10 }))), /role="status"/);
     assert.match(guardian, /Страж сокровищ/);
     assert.match(guardian, /184 дня/);
     assert.match(guardian, /Рекорд<\/dt><dd>184 дня/);
@@ -568,7 +595,7 @@ test("в сокровищнице живой дракон появляется �
     client.clear();
 });
 
-test("правила закреплены, админ управляет всеми постами, ученик видит переход в игру", async t => {
+test("правила ведут в игру своей роли и сохраняют инструменты администратора", async t => {
     const component = await components(t);
     const Posts = await component("/src/pages/Posts/Posts.tsx");
     const rules = { id: 1, revision: 2, title: "Правила лабиринта", body: "Добро пожаловать!\n\nЛечение\nОдно действие.",
@@ -599,6 +626,7 @@ test("правила закреплены, админ управляет все�
         }
         assert.equal(html.includes("Новый пост"), role === "ADMIN");
         assert.equal(html.includes('href="/game"'), role === "STUDENT");
+        assert.equal(html.includes('href="/play"'), role !== "STUDENT");
         client.clear();
     }
     const client = new QueryClient();

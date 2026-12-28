@@ -48,7 +48,8 @@
     background: #452b26;
 }
 .post-rules { background: linear-gradient(110deg, #253027, #1a231e 70%); }
-.post-byline > .maze-button { flex: none; text-decoration: none; }
+.post-byline a.maze-button { flex: none; text-decoration: none; }
+.post-play-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .post-toggle {
     display: flex;
     align-items: center;
@@ -93,6 +94,7 @@
     .post-rules .post-meta { display: contents; }
     .post-rules .post-pin { justify-self: start; }
     .post-rules .post-meta time { grid-column: 1 / -1; }
+    .post-play-actions { grid-column: 1 / -1; justify-content: space-between; }
     .post-rules .post-byline > :is(.maze-button, .post-actions) { grid-area: 1 / 2 / span 2; }
     .post-content h3 { font-size: 18px; }
     .post-feed nav .maze-button { flex: 1; white-space: normal; }

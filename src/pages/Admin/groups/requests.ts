@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { adminRequest, type AdminPage } from "../../../api/admin.ts";
+import { mazeLabel } from "../../../api/mazeName.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
 import { readSummary, type MazeSummary } from "../mazes/model.ts";
 import { creatorHandle } from "../person.ts";
@@ -80,7 +81,7 @@ export async function candidates(
     const results = page.results.map(readSummary).map(maze => {
         if (maze.status === "DRAFT" || (mine && !maze.can_edit)) throw new Error(text.invalid);
         const size = maze.width + " × " + maze.height;
-        return { id: maze.id, title: maze.code, subtitle: maze.creator ? size + " · " + creatorHandle(maze.creator) : size };
+        return { id: maze.id, title: mazeLabel(maze), subtitle: maze.creator ? size + " · " + creatorHandle(maze.creator) : size };
     });
     return { count: page.count, results };
 }

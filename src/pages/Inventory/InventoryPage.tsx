@@ -23,7 +23,7 @@ function Section({ title, note, children, triple, pages, capacity }: {
     );
 }
 
-export default function InventoryPage({ userId }: { userId: number }) {
+export default function InventoryPage({ userId, gamePath }: { userId: number; gamePath: string }) {
     const assignment = useLocation().state?.assignment;
     const inventory = useInventory(userId);
     const { selected, inspect, move, discard, entries, capacity, inBattle, query, error, busy, announcement } = inventory;
@@ -116,8 +116,8 @@ export default function InventoryPage({ userId }: { userId: number }) {
                 {inBattle && <div className="inventory__battle" role="status">
                     <p>{text.battleRule}</p>
                     {Number.isSafeInteger(assignment) && assignment > 0
-                        ? <Link className="maze-button" to={"/game?run=" + assignment}>{text.backToBattle}</Link>
-                        : <Link className="maze-button" to="/game">{text.toGame}</Link>}
+                        ? <Link className="maze-button" to={gamePath + "?run=" + assignment}>{text.backToBattle}</Link>
+                        : <Link className="maze-button" to={gamePath}>{text.toGame}</Link>}
                 </div>}
                 {inventory.companion && <CompanionMenu userId={userId} inventory={inventory}
                     companion={inventory.companion} />}

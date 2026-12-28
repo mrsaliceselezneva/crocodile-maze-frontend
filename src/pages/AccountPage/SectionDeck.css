@@ -1,5 +1,5 @@
 .account__nav {
-    --rows: 7;
+    --rows: 8;
     --step: calc(var(--side) + 10px);
     --arrow: 40px;
     --folded: var(--side);
@@ -11,6 +11,12 @@
     height: 0;
     isolation: isolate;
     pointer-events: none;
+}
+
+/* В колоде администратора восемь разделов. На рабочем экране держим их в одной колонке. */
+.account:not(.account--overlay) .account__nav:has(.section-link:nth-child(8)) {
+    --side: clamp(55px, (100dvh - 236px) / 8, 74px);
+    --step: calc(var(--side) + clamp(4px, 100dvh - 710px, 10px));
 }
 
 .section-toggle {
@@ -206,6 +212,10 @@
 
 @media (max-height: 620px) {
     .account--overlay .account__nav { --rows: 4; }
+}
+
+@media (min-height: 621px) and (max-height: 810px) {
+    .account--overlay .account__nav:has(.section-link:nth-child(8)) { --rows: 4; }
 }
 
 @media (max-height: 370px) {

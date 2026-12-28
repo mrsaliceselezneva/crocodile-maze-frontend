@@ -1,14 +1,15 @@
 import { mazes as text } from "../../../i18n/index.ts";
+import { validMazeName } from "../../../api/mazeName.ts";
 import { doorSymbols, type DoorSymbol } from "../../../components/doorSymbols.ts";
 import type { Monster } from "../monsters/model.ts";
 import { isPerson, type Person } from "../person.ts";
 
 export type MazeStatus = keyof typeof text.status;
-const editableActions = ["view", "edit", "copy", "remove"] as const;
+const editableActions = ["view", "edit", "rename", "copy", "remove"] as const;
 export const mazeActions = {
     DRAFT: editableActions,
     READY: editableActions,
-    IN_USE: ["view", "copy"],
+    IN_USE: ["view", "rename", "copy"],
 } as const satisfies Record<MazeStatus, readonly string[]>;
 export type MazeAction = typeof mazeActions[MazeStatus][number];
 
@@ -26,6 +27,7 @@ export function isEncounter(cell: MazeObject | undefined): cell is Encounter {
 }
 
 export type MazeGrid = {
+    name?: string;
     doors_enabled?: boolean;
     doors?: { a: number; b: number; key: number; symbol: DoorSymbol }[];
     width: number;
@@ -39,6 +41,7 @@ type MonsterCount = { monster_id: number; name: string; count: number };
 export type MazeSummary = {
     id: number;
     code: string;
+    name?: string;
     creator?: Person | null;
     can_edit: boolean;
     revision: number;
@@ -81,6 +84,7 @@ function validCounts(rows: MonsterCount[]) {
 
 export function readSummary(maze: MazeSummary) {
     if (!maze || !integer(maze.id, 1) || !integer(maze.revision, 1) || typeof maze.code !== "string" || !maze.code
+        || !validMazeName(maze.name)
         || (maze.creator != null && !isPerson(maze.creator))
         || typeof maze.can_edit !== "boolean" || !integer(maze.width, 2, 200) || !integer(maze.height, 2, 200)
         || !Object.prototype.hasOwnProperty.call(text.status, maze.status)
@@ -155,6 +159,10 @@ export function toggleWall(grid: MazeGrid, edge: Edge): MazeGrid {
 
 export function setCell(grid: MazeGrid, index: number, type: CellType, monsterId?: number): MazeGrid {
     const current = grid.objects.find(cell => cell.index === index);
+    const unique = type === "START" || type === "FINISH";
+    const resetDoors = unique || current?.type === "START" || current?.type === "FINISH"
+        || grid.doors?.some(door => door.key === index);
+    const doors = grid.doors && resetDoors ? { doors: [] } : {};
     if (type === "MONSTER" || type === "CHEST") {
         if (monsterId === undefined || !integer(monsterId, 1)) {
             throw new Error(type === "CHEST" ? text.chooseMimic : text.noMonsters);
@@ -162,13 +170,12 @@ export function setCell(grid: MazeGrid, index: number, type: CellType, monsterId
         if (current?.type === type && current.monster_id === monsterId) return grid;
         const objects = grid.objects.filter(c => c.index !== index);
         objects.push({ index, type, monster_id: monsterId });
-        return { ...grid, objects, ...(grid.doors && { doors: [] }) };
+        return { ...grid, objects, ...doors };
     }
     if ((current?.type ?? "EMPTY") === type) return grid;
-    const unique = type === "START" || type === "FINISH";
     const objects = grid.objects.filter(c => c.index !== index && !(unique && c.type === type));
     if (type !== "EMPTY") objects.push({ index, type });
-    return { ...grid, objects, ...(grid.doors && { doors: [] }) };
+    return { ...grid, objects, ...doors };
 }
 
 // Пока карта открыта, шаблон могут превратить из обычного монстра в мимика и наоборот.
@@ -189,7 +196,7 @@ export function bindChests(grid: MazeGrid, mimicId: number): MazeGrid {
         ? { index: cell.index, type: "CHEST" as const, monster_id: mimicId } : cell) };
 }
 
-export function readyError(grid: MazeGrid) {
+function reachable(grid: MazeGrid) {
     const start = grid.objects.find(c => c.type === "START");
     const finish = grid.objects.find(c => c.type === "FINISH");
     if (!start) return text.noStart;
@@ -202,7 +209,8 @@ export function readyError(grid: MazeGrid) {
     const directions = Object.keys(steps) as Direction[];
     for (let i = 0; i < queue.length; i++) {
         const index = queue[i];
-        if (index === finish.index) return;
+        // В финишную клетку можно зайти, но пройти через неё нельзя.
+        if (index === finish.index) continue;
         for (const side of directions) {
             const edge = edgeAt(grid, index, side);
             const next = index + steps[side];
@@ -212,17 +220,42 @@ export function readyError(grid: MazeGrid) {
             }
         }
     }
-    return text.unreachable;
+    return seen[finish.index] ? seen : text.unreachable;
+}
+
+export function readyError(grid: MazeGrid) {
+    const result = reachable(grid);
+    return typeof result === "string" ? result : undefined;
+}
+
+export function placementSpace(grid: MazeGrid) {
+    const cells = reachable(grid);
+    if (typeof cells === "string") return { error: cells };
+    if (grid.objects.some(unboundChest)) return { error: text.unboundChests };
+    const keys = grid.doors_enabled ? grid.doors?.map(door => door.key) ?? [] : [];
+    for (const { index } of grid.objects) cells[index] = 0;
+    for (const key of keys) cells[key] = 0;
+    const count = cells.reduce((sum, open) => sum + open, 0);
+    return count ? { cells, count, keys } : { error: text.noSpace };
+}
+
+export function addObjects(grid: MazeGrid, cells: Uint8Array, added: MazeObject[], total: number) {
+    if (!Array.isArray(added) || added.length !== total || added.some(cell => !cell || !cells[cell.index])) {
+        throw new Error(text.invalid);
+    }
+    return readGrid({ ...grid, objects: [...grid.objects, ...added] });
 }
 
 export function saveRequest(grid: MazeGrid, status: "DRAFT" | "READY", original?: MazeSummary) {
     if (original && !canEditMaze(original)) throw new Error(original.can_edit ? text.readOnly : text.viewOnly);
+    if (!validMazeName(grid.name)) throw new Error(text.nameLimit);
     if (grid.objects.some(unboundChest)) throw new Error(text.unboundChests);
     const { width, height, walls, objects, generation, min_path } = grid;
     return {
         method: original ? "PUT" as const : "POST" as const,
         path: original ? "mazes/" + original.id : "mazes",
         body: { width, height, walls, objects, generation, min_path, status,
+            ...(grid.name !== undefined && { name: grid.name.trim() }),
             ...(grid.doors_enabled !== undefined && { doors_enabled: grid.doors_enabled }),
             ...(original && { revision: original.revision }) },
     };

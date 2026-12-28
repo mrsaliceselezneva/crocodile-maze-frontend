@@ -33,6 +33,7 @@
 .game-order { color: var(--color-accent-text); }
 
 .game-group h2 { margin-bottom: 12px; }
+.game-group > p.game-note { margin: 0 0 16px; }
 .game-group h2 svg { color: var(--color-accent-text); font-size: 22px; flex: none; }
 .game-group ol { list-style: none; margin: 0; padding: 0; overflow: hidden; }
 .game-group li {
@@ -194,8 +195,8 @@
     .game-play:has(.game-result) aside { grid-row: 1; }
     .game-play:has(.game-result) .game-turn { display: none; }
     .game-tools > button span { display: none; }
-    .game-tools h2 { font-size: 19px; }
-    .game-tools h2 span { max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .game-tools h2 { flex: 1; min-width: 0; font-size: 19px; }
+    .game-tools h2 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .game-group li { gap: 8px; padding: 14px 12px; grid-template-columns: 32px minmax(0, 1fr) auto; }
     .game-group li > :last-child { grid-column: 3; grid-row: 1 / span 2; max-width: 128px; }
     .game-group li > :nth-child(3) { grid-column: 2; }

@@ -5,6 +5,7 @@ import Icon from "@/components/Controls/Icon";
 import Select from "@/components/Controls/Select";
 import { account, admin, common, mazes as text, monsters as monsterText } from "@/i18n";
 import { creatorName } from "../person";
+import AddObjects from "./AddObjects";
 import MazeMonsterCard from "./MazeMonsterCard";
 import NoMimics from "./NoMimics";
 import { DoorList, DoorOption } from "./DoorOption";
@@ -32,6 +33,7 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
     const cell = grid.objects.find(c => c.index === selected);
     const current = cell?.type ?? "EMPTY";
     const monsters = useMazeMonsters(userId);
+    const [adding, setAdding] = useState(false);
     const [picker, setPicker] = useState<"cell" | "unbound">();
     const catalog = monsters.data ?? [];
     const monster = monsterForCell(cell, catalog);
@@ -56,6 +58,9 @@ export function CellPanel({ userId, grid, selected, change }: Props) {
 
     return (
         <>
+            <button className="maze-button board-add-objects" type="button" aria-haspopup="dialog"
+                onClick={() => setAdding(true)}><Icon name="wand" />{text.addObjects}</button>
+            {adding && <AddObjects userId={userId} grid={grid} change={change} onClose={() => setAdding(false)} />}
             <DoorOption enabled={!!grid.doors_enabled} change={enabled => change({ ...grid, doors_enabled: enabled })} />
             <DoorList grid={grid} />
             <h2>{text.cellType}<span aria-live="polite">{coordinates(selected, grid.width)}</span></h2>

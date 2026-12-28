@@ -1,8 +1,26 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { adminRequest } from "../../../api/admin.ts";
+import { validMazeName } from "../../../api/mazeName.ts";
 import { mazes as text, monsters } from "../../../i18n/index.ts";
 import { readMonster, type Monster } from "../monsters/model.ts";
-import { monsterForCell, readSummary, type Encounter, type MazeSummary } from "./model.ts";
+import { monsterForCell, readMaze, readSummary, type Encounter, type MazeSummary, type SavedMaze } from "./model.ts";
+
+export async function renameMaze(client: QueryClient, userId: number, row: MazeSummary, name: string) {
+    if (!row.can_edit) throw new Error(text.viewOnly);
+    if (!validMazeName(name)) throw new Error(text.nameLimit);
+    const updated = readMaze(await adminRequest<SavedMaze>(client, userId, "mazes/" + row.id + "/rename", {
+        method: "POST", body: { name: name.trim(), revision: row.revision },
+    }));
+    if (updated.id !== row.id || updated.code !== row.code) throw new Error(text.invalid);
+    return updated;
+}
+
+export function refreshMaze(client: QueryClient, userId: number, maze: SavedMaze) {
+    client.setQueryData(["admin-maze", userId, maze.id], maze);
+    void client.invalidateQueries({ queryKey: ["admin-mazes", userId] });
+    void client.invalidateQueries({ queryKey: ["admin-group", userId] });
+    void client.invalidateQueries({ queryKey: ["game", userId] });
+}
 
 export async function inspectMonster(client: QueryClient, userId: number, cell: Encounter, signal?: AbortSignal) {
     if (!cell.monster_id) return null;

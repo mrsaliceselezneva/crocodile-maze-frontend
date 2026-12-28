@@ -11,6 +11,7 @@ import { fullName } from "../groups/model";
 import { encounterOwner, fetchPositions, groupGrid, positionStatus, studentsByCell, type GroupMap, type Player } from "../groups/positions";
 import { Parameters } from "./BoardPanel";
 import MazeBoard, { Tool } from "./MazeBoard";
+import { MazeHeading } from "./MazeName";
 import { coordinates, type SavedMaze } from "./model";
 import "./GroupMaze.css";
 
@@ -95,7 +96,7 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
     }
 
     return <>
-        {createPortal(<h1 className="maze-code">{maze.code}</h1>, header)}
+        {createPortal(<MazeHeading userId={userId} maze={maze} name={maze.name} />, header)}
         <div className="maze-toolbar positions-bar">
             <Link to={"/groups?group=" + map.groupId} replace className="maze-button maze-back">
                 <Icon name="back" />{text.toGroup}

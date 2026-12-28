@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { winnerHandles } from "@/api/mazeFinish";
+import { mazeLabel } from "@/api/mazeName";
 import Dialog from "@/components/Controls/Dialog";
 import GameTime from "@/components/Controls/GameTime";
 import Icon from "@/components/Controls/Icon";
@@ -9,7 +10,7 @@ import TorchArt from "@/components/TorchArt/TorchArt";
 import entrance from "@/assets/maze/entrance.png";
 import { common, mazes } from "@/i18n";
 import text from "@/i18n/ru/game.json";
-import { gameApi } from "./api";
+import { gameApi, gameScope } from "./api";
 import { byGroup, needsStart, nextMaze, queueInterval, restCost, type Assignment, type Queue } from "./model";
 import { Enemy, Journal, Player } from "./Adventure";
 import DiceThrow from "./DiceThrow";
@@ -37,15 +38,21 @@ function Result({ maze }: { maze: Assignment }) {
     </p>;
 }
 
-function Groups({ queue, open }: { queue: Queue; open: Open }) {
+type MazeListProps = { queue: Queue; open: Open; personal: boolean };
+
+function MazeList({ queue, open, personal }: MazeListProps) {
     if (!queue.results.length) return <div className="game-empty">
         <div className="maze-deck"><TorchArt className="maze-deck__art" src={entrance} alt="" /></div>
-        <h2>{text.empty}</h2><p>{text.noAssignments}</p>
+        <h2>{text.empty}</h2><p>{personal ? text.noPersonalMaps : text.noAssignments}</p>
     </div>;
-    return <>{byGroup(queue.results).map(group => (
+    const groups = personal ? [queue.results] : byGroup(queue.results);
+    return <>{groups.map(group => (
         <section key={group[0].group_id} className="game-group">
-            <h2><Icon name="users" /> {group[0].group_name}</h2>
-            <ol className="game-panel" aria-label={text.queue}>
+            {personal ? <>
+                <h2><Icon name="sword" /> {text.personal}</h2>
+                <p className="game-note">{text.personalHint}</p>
+            </> : <h2><Icon name="users" /> {group[0].group_name}</h2>}
+            <ol className="game-panel" aria-label={personal ? text.personal : text.queue}>
                 {group.map((maze, index) => {
                     const done = !!maze.finished_at;
                     const active = !maze.locked && !done && !maze.closed;
@@ -53,13 +60,13 @@ function Groups({ queue, open }: { queue: Queue; open: Open }) {
                         <span className="game-order">{done ? <Icon name="check" /> : maze.locked
                             ? <Icon name="lock" /> : index + 1}</span>
                         <div>
-                            <h3>{maze.code} <span className="game-note">{maze.width} × {maze.height}</span></h3>
-                            <Result maze={maze} />
+                            <h3>{mazeLabel(maze)} <span className="game-note">{maze.width} × {maze.height}</span></h3>
+                            {!personal && <Result maze={maze} />}
                         </div>
                         <span className="game-note">{active && !maze.started
                             ? <>{text.startSteps} · +{Math.floor(Math.sqrt(Math.min(maze.width, maze.height)))}</>
                             : maze.moves > 0 && <>{text.moves} · {maze.moves}</>}</span>
-                        {maze.locked ? <span className="game-note">{text.locked}</span> :
+                        {maze.locked ? <span className="game-note">{personal ? text.unavailable : text.locked}</span> :
                             <button type="button" className={active ? "maze-button maze-button--accent" : "maze-button"}
                                 aria-label={active && maze.started ? text.continue : undefined}
                                 onClick={() => open(maze.id)}>
@@ -80,8 +87,9 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
     </div>;
 }
 
-function Play({ id, userId, queue, open }: { id: number; userId: number; queue: Queue; open: Open }) {
-    const { query, play, busy, error, event, rolls, defenseResult, warning, dismiss } = useRun(userId, id, needsStart(queue, id));
+function Play({ id, userId, queue, open, personal }: MazeListProps & { id: number; userId: number }) {
+    const { query, play, busy, error, event, rolls, defenseResult, warning, dismiss } =
+        useRun(userId, id, needsStart(queue, id), personal);
     const [seen, setSeen] = useState<number>();
     const run = query.data;
     if (query.error) return <Failure error={query.error} retry={() => void query.refetch()} />;
@@ -110,10 +118,10 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     if (run.camp_pending && !ended && !run.encounter && run.cell === "CAMP") {
         return <Camp run={run} error={error} {...controls} />;
     }
-    const next = nextMaze(run, queue.results);
+    const next = !personal && nextMaze(run, queue.results);
     const fighting = !!run.encounter && !ended;
-    const squad = !ended && !run.camping && !run.movement_locked_until ? run.squad : null;
-    const cellmates = !ended && run.started && !!run.squad?.cellmates?.length
+    const squad = !personal && !ended && !run.camping && !run.movement_locked_until ? run.squad : null;
+    const cellmates = !personal && !ended && run.started && !!run.squad?.cellmates?.length
         && <Cellmates key={`cellmates-${run.position}`} run={run} userId={userId} manage={play} busy={busy} />;
     const party = squad?.members.length ? squad : null;
     const player = !ended && <Player hero={run.hero} battle={run.battle} userId={userId} squad={party}
@@ -158,10 +166,10 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
                 {!run.camping && journal}
             </>}
         </div>
-        {(ended || run.won_at || winnerHandles(run).length > 0) && <aside>
+        {(ended || (!personal && (run.won_at || winnerHandles(run).length > 0))) && <aside>
             {ended && <section className="game-panel game-result" role="status">
                 <h2><Icon name="finish" /> {run.finished_at ? text.completed : text.late}</h2>
-                <Result maze={run} />
+                {!personal && <Result maze={run} />}
                 {next ? <button className="maze-button maze-button--accent" onClick={() => open(next.id)}>
                     {text.next}<Icon name="forward" />
                 </button> : <button className="maze-button" onClick={() => open()}>{text.back}</button>}
@@ -171,13 +179,13 @@ function Play({ id, userId, queue, open }: { id: number; userId: number; queue: 
     </div>;
 }
 
-export default function GamePage({ userId }: { userId: number }) {
+export default function GamePage({ userId, personal = false }: { userId: number; personal?: boolean }) {
     const [params, setParams] = useSearchParams();
     const requested = Number(params.get("run"));
     const client = useQueryClient();
     const api = gameApi(client, userId);
     const list = useQuery({
-        queryKey: ["game", userId, "list"], retry: false, refetchInterval: () => queueInterval(),
+        queryKey: [...gameScope(userId, personal), "list"], retry: false, refetchInterval: () => queueInterval(),
         queryFn: ({ signal }) => api.queue(signal),
     });
     const queue = list.data;
@@ -196,14 +204,16 @@ export default function GamePage({ userId }: { userId: number }) {
             <button type="button" className="maze-button" onClick={() => open()} aria-label={text.back}>
                 <Icon name="back" /><span>{mazes.back}</span>
             </button>
-            {current && <h2>{current.code} <span className="game-note">{current.group_name}</span></h2>}
+            {current && <h2 title={current.name || undefined}>{mazeLabel(current)}
+                <span className="game-note">{personal ? text.personal : current.group_name}</span>
+            </h2>}
         </div>}
-        {!(id > 0) && <Invitations userId={userId} />}
+        {!personal && !(id > 0) && <Invitations userId={userId} />}
         {list.isPending && <p role="status">{common.loading}</p>}
         {list.error && <Failure error={list.error} retry={() => void list.refetch()} />}
         {queue && !list.error && (id > 0 ? !current || current.locked
-            ? <p role="alert">{current?.locked ? text.locked : text.unavailable}</p>
-            : <Play key={id} id={id} userId={userId} queue={queue} open={open} />
-            : <Groups queue={queue} open={open} />)}
+            ? <p role="alert">{!personal && current?.locked ? text.locked : text.unavailable}</p>
+            : <Play key={id} id={id} userId={userId} queue={queue} open={open} personal={personal} />
+            : <MazeList queue={queue} open={open} personal={personal} />)}
     </div>;
 }

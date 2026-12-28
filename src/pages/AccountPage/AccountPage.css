@@ -241,21 +241,21 @@ html:has(.account__shade) {
 }
 
 @media (max-width: 625px) {
-    .account--overlay .account__header:has(.student-wallet) h1 { font-size: 22px; }
+    .account--overlay .account__header:has(button.student-wallet) h1 { font-size: 22px; }
 }
 
 @media (max-width: 570px) {
-    .account--overlay:has(.student-wallet) { row-gap: 16px; }
+    .account--overlay:has(button.student-wallet) { row-gap: 16px; }
 
-    .account--overlay .account__header:has(.student-wallet) {
+    .account--overlay .account__header:has(button.student-wallet) {
         display: grid;
         grid-template-columns: auto auto minmax(0, 1fr);
         gap: 8px;
     }
 
-    .account__header:has(.student-wallet) .account-logo { width: clamp(60px, 17vw, 78px); }
+    .account__header:has(button.student-wallet) .account-logo { width: clamp(60px, 17vw, 78px); }
 
-    .account--overlay .account__header:has(.student-wallet) h1 {
+    .account--overlay .account__header:has(button.student-wallet) h1 {
         grid-area: 2 / 1 / 3 / -1;
         text-align: center;
         pointer-events: none;
@@ -263,11 +263,11 @@ html:has(.account__shade) {
 }
 
 @media (max-width: 384px) {
-    body:has(.account--overlay .student-wallet) { min-width: 0; }
+    body:has(.account--overlay button.student-wallet) { min-width: 0; }
 
-    .account__header:has(.student-wallet) .account-logo { width: 52px; }
-    .account__header:has(.student-wallet) .account-logo img { width: 40px; }
-    .account__header .account-profile:has(.student-wallet) { gap: 5px; }
+    .account__header:has(button.student-wallet) .account-logo { width: 52px; }
+    .account__header:has(button.student-wallet) .account-logo img { width: 40px; }
+    .account__header .account-profile:has(button.student-wallet) { gap: 5px; }
 }
 
 @media (max-width: 390px) {

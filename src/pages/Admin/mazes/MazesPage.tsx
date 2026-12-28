@@ -13,6 +13,8 @@ import { CellPanel, Parameters } from "./BoardPanel";
 import GroupMaze from "./GroupMaze";
 import MazeBoard, { Tool } from "./MazeBoard";
 import MazeList, { MazeViewActions } from "./MazeList";
+import { MazeHeading } from "./MazeName";
+import { refreshMaze } from "./requests";
 import NewMaze from "./NewMaze";
 import { canEditMaze, readMaze, readyError, saveRequest, type MazeGrid, type SavedMaze } from "./model";
 import "../AdminLayout.css";
@@ -107,7 +109,14 @@ function Editor({ initial, editing, header, userId, dirty, back, edit, saved }: 
 
     return (
         <>
-            {createPortal(<h1 className={original ? "maze-code" : undefined}>{original?.code ?? text.new}</h1>, header)}
+            {createPortal(<MazeHeading userId={userId} maze={original} name={grid.name} disabled={save.isPending}
+                onChange={locked ? undefined : name => change({ ...grid, name })}
+                onSaved={updated => {
+                    setOriginal(updated);
+                    setGrid(updated);
+                    setPast([]);
+                    setFuture([]);
+                }} />, header)}
             <div className="maze-toolbar">
                 <Back onClick={back} />
                 {locked ? <MazeViewActions maze={original} edit={edit} /> : <>
@@ -177,8 +186,7 @@ function MazeScreen(props: Props) {
 
     const back = () => open();
     function saved(maze: SavedMaze) {
-        client.setQueryData(["admin-maze", userId, maze.id], maze);
-        void client.invalidateQueries({ queryKey: ["admin-mazes", userId] });
+        refreshMaze(client, userId, maze);
         if (maze.id !== id) createdId.current = maze.id;
         if (maze.id !== id || url.has("edit")) open(maze.id);
     }

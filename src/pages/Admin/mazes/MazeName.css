@@ -1,0 +1,19 @@
+.maze-name-field { grid-column: 1 / -1; }
+.maze-name-field .maze-input { width: 100%; min-width: 0; }
+.maze-name-heading { display: flex; align-items: center; gap: 10px; }
+.maze-name-heading h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.maze-name-heading small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #c4c9bf;
+    font: 550 clamp(13px, 1.5vw, 18px)/1.3 "Maze Sans", var(--sans);
+}
+.maze-name-heading .maze-button { flex: none; }
+.maze-name-dialog { --dialog-width: 450px; }
+.maze-name-dialog fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.maze-name-dialog form > p { margin: 10px 0 0; font-size: 14px; }
+@media (max-width: 530px) {
+    .maze-name-heading { gap: 5px; }
+    .maze-name-heading .maze-button { min-width: 36px; min-height: 36px; width: 36px; padding: 0; }
+}

@@ -89,6 +89,17 @@
 .maze-list thead { color: #c4c9bf; font-size: 15px; }
 .maze-list thead th { height: 62px; font-weight: 550; }
 .maze-list tbody th { font-size: 23px; text-align: left; }
+.maze-list tbody th small {
+    display: block;
+    max-width: 24ch;
+    margin-top: 4px;
+    color: #c4c9bf;
+    font-size: 15px;
+    line-height: 1.3;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+.maze-list > .maze-search { width: min(100%, 390px); }
 .maze-list td.creator-cell { max-width: 21ch; font-size: 15px; }
 .maze-list tbody tr { cursor: pointer; }
 .maze-list tbody tr[data-status="IN_USE"] { color: #b6bdb5; }
@@ -133,6 +144,7 @@
     .maze-list tbody tr + tr { border-top: 1px solid #39423d; }
     .maze-list tbody tr > :is(th, td) { padding: 0; height: auto; border: 0; }
     .maze-list tbody th { grid-area: 1 / 1 / 2 / 4; }
+    .maze-list tbody th small { font-size: 14px; max-width: none; }
     .maze-list td:nth-child(2) { grid-area: 2 / 1 / 3 / 4; color: #c4c9bf; }
     .maze-list td.creator-cell { grid-area: 3 / 1 / 4 / 7; max-width: none; color: #c4c9bf; font-size: 13px; }
     .maze-list td.creator-cell > span { display: inline; }

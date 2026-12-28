@@ -1,15 +1,15 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sameWinners } from "@/api/mazeFinish";
-import { BusyCellError, cancelPendingMove, gameApi, refreshStudentStats, rewardsKey, type Rewards } from "./api";
+import { BusyCellError, cancelPendingMove, gameApi, gameScope, refreshStudentStats, rewardsKey, type Rewards } from "./api";
 import { canPlay, queueAfterRun, runInterval, type Action, type Command, type Queue, type Run } from "./model";
 
 export type Controls = { busy: boolean; act: (action: Action) => void };
 
-export default function useRun(userId: number, id: number, entering: boolean) {
+export default function useRun(userId: number, id: number, entering: boolean, personal: boolean) {
     const client = useQueryClient();
     const api = gameApi(client, userId);
-    const gameKey = ["game", userId];
+    const gameKey = gameScope(userId, personal);
     const key = [...gameKey, id];
     const queueKey = [...gameKey, "list"];
     const balanceKey = rewardsKey(userId);
@@ -18,6 +18,7 @@ export default function useRun(userId: number, id: number, entering: boolean) {
     const away = useRef(false);
 
     useEffect(() => {
+        if (personal) return;
         function resume() { away.current = false; }
         function cancelVote() {
             if (away.current) return;
@@ -36,7 +37,7 @@ export default function useRun(userId: number, id: number, entering: boolean) {
             window.removeEventListener("pageshow", resume);
             if (mounted) cancelVote();
         };
-    }, [client, id, userId]);
+    }, [client, id, userId, personal]);
 
     function updateSummary(run: Run) {
         const balance = client.setQueryData<Rewards>(balanceKey, data => data && {
@@ -126,6 +127,7 @@ export default function useRun(userId: number, id: number, entering: boolean) {
 
     const run = query.data;
     function play(command: Command) {
+        if (personal && "squad" in command) return;
         if (sending.current || !run || !canPlay(run, command, userId)) return;
         // Клавиатура, свайпы и кнопки делят одну блокировку ещё до следующей отрисовки.
         sending.current = true;

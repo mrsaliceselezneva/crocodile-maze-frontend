@@ -1,4 +1,5 @@
 import type { Avatar } from "../../../api/avatar.ts";
+import { validMazeName } from "../../../api/mazeName.ts";
 import { winnerHandles, type MazeFinish } from "../../../api/mazeFinish.ts";
 import text from "../../../i18n/ru/groups.json" with { type: "json" };
 import { isPerson, type Person } from "../person.ts";
@@ -24,6 +25,7 @@ export type Assignment = MazeFinish & {
     id: number;
     maze_id: number;
     code: string;
+    name?: string;
     width: number;
     height: number;
     path_length: number;
@@ -92,7 +94,8 @@ export function readGroup(group: Group, expectedId?: number) {
     const mazes = new Set<number>();
     for (const map of group.assignments) {
         if (!map || !integer(map.id, 1) || !integer(map.maze_id, 1) || mazes.has(map.maze_id)
-            || typeof map.code !== "string" || !map.code || !integer(map.width, 2) || !integer(map.height, 2)
+            || typeof map.code !== "string" || !map.code || !validMazeName(map.name)
+            || !integer(map.width, 2) || !integer(map.height, 2)
             || !integer(map.path_length, 1) || !Array.isArray(map.progress) || !timestamp(map.won_at)
             || !timestamp(map.closes_at) || typeof map.closed !== "boolean" || (map.closed && !map.closes_at)
             || (map.won_at === null) !== (map.closes_at === null)

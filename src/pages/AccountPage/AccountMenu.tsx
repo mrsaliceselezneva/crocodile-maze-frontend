@@ -18,12 +18,13 @@ type Props = {
     onLogout: () => Promise<void>;
     onPin: () => void;
     covered: boolean;
+    showBalance: boolean;
     assignmentId?: number;
 };
 
-export default function AccountMenu({ user, checking, onLogout, onPin, covered, assignmentId }: Props) {
-    const student = user.role === "STUDENT";
-    const balance = useRewards(user.id, student);
+export default function AccountMenu({ user, checking, onLogout, onPin, covered, showBalance, assignmentId }: Props) {
+    const player = user.role !== "GUEST";
+    const balance = useRewards(user.id, player);
     const [mode, setMode] = useState<"closed" | "preview" | "pinned">("closed");
     const [leaving, setLeaving] = useState(false);
     const [error, setError] = useState("");
@@ -106,7 +107,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered, 
             onPointerLeave={leave}
         >
             {newYear && <NewYear />}
-            {student && <Rewards info={balance} trigger={{ expanded: visible, disabled: covered, toggle: openBalance }} />}
+            {player && showBalance && <Rewards info={balance} trigger={{ expanded: visible, disabled: covered, toggle: openBalance }} />}
             <button
                 ref={avatar}
                 type="button"
@@ -131,7 +132,7 @@ export default function AccountMenu({ user, checking, onLogout, onPin, covered, 
                     <strong><CodeforcesHandle username={user.username} /></strong>
                 </div>
                 <div className="account-menu__body">
-                    {visible && student && <>
+                    {visible && player && <>
                         <CodeforcesStatus userId={user.id} username={user.username} />
                         <Rewards info={balance} />
                         <StudentGrowth key={assignmentId} userId={user.id} assignmentId={assignmentId} />
