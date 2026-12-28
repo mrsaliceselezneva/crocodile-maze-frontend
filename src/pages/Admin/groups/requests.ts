@@ -90,10 +90,10 @@ export type Change =
     | { action: "create"; name: string; teacherId?: number | null; allowSquads?: boolean }
     | { action: "rename"; groupId: number; name?: string; teacherId?: number | null; allowSquads?: boolean }
     | { action: "deleteGroup"; groupId: number }
-    | { action: "invite"; groupId: number; username: string }
+    | { action: "invite" | "addPlayer"; groupId: number; username: string }
     | { action: "revoke"; groupId: number; id: number }
     | { action: PickKind; groupId: number; ids: number[] }
-    | { action: "removeStudent" | "removeMaze"; groupId: number; id: number }
+    | { action: "removeStudent" | "removeMaze" | "removePlayer"; groupId: number; id: number }
     | { action: "grant"; groupId: number; studentId: number; resource: Resource; amount: number; requestId: string };
 
 export type Grant = Extract<Change, { action: "grant" }>;
@@ -126,11 +126,16 @@ export function groupRequest(change: Change) {
         }
         case "deleteGroup":
             return { path, method: "DELETE" as const };
-        case "invite": {
+        case "invite":
+        case "addPlayer": {
+            const player = change.action === "addPlayer";
             const username = change.username.trim().replace(/^@+/, "").trim();
-            if (!username || username.length > 150) throw new Error(text.invalidHandle);
-            return { path: path + "/invitations", method: "POST" as const, body: { username } };
+            if (!username || username.length > 150) throw new Error(player ? text.invalidPlayer : text.invalidHandle);
+            return { path: path + (player ? "/players" : "/invitations"), method: "POST" as const, body: { username } };
         }
+        case "removePlayer":
+            if (!Number.isSafeInteger(change.id) || change.id < 1) throw new Error(text.invalid);
+            return { path: path + "/players/" + change.id, method: "DELETE" as const };
         case "revoke":
             return { path: path + "/invitations/" + change.id, method: "DELETE" as const };
         case "students":

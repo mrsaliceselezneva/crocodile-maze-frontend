@@ -29,6 +29,7 @@ export type Assignment = MazeFinish & {
     id: number;
     group_id: number;
     group_name: string;
+    can_manage?: boolean;
     code: string;
     name?: string;
     width: number;
@@ -272,6 +273,16 @@ function canManageSquad(run: Run, command: SquadCommand, userId?: number) {
 
 export type Queue = { loot_assignment_id?: number; camp_assignment_id?: number; steps: number; results: Assignment[] };
 
+export function activeRun(queue: Queue | undefined, requested?: number, group?: number) {
+    const pending = queue?.loot_assignment_id ?? queue?.camp_assignment_id;
+    const id = pending ?? requested;
+    const current = queue?.results.find(row => row.id === id);
+    // Добыча или костёр могут вернуть игрока в другую группу. Без доступа к карточке возвращаемся к списку.
+    const groupId = group && current?.can_manage !== false
+        ? current?.group_id ?? (id === requested ? group : undefined) : undefined;
+    return { id, pending, current, groupId };
+}
+
 export function queueAfterRun(queue: Queue, run: Run): Queue {
     const { id, started, moves, steps, finished_at, winner, winners, closed, won_at, closes_at } = run;
     return {
@@ -280,7 +291,8 @@ export function queueAfterRun(queue: Queue, run: Run): Queue {
         camp_assignment_id: run.camp_pending ? id : queue.camp_assignment_id !== id ? queue.camp_assignment_id : undefined,
         steps,
         results: queue.results.map(row => row.id === id
-            ? { ...row, started, moves, finished_at, winner, winners, closed, won_at, closes_at } : row),
+            ? { ...row, started, moves, finished_at, winner, winners, closed, won_at, closes_at,
+                ...(run.can_manage !== undefined && { can_manage: run.can_manage }) } : row),
     };
 }
 

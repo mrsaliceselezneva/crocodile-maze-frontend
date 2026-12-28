@@ -13,7 +13,7 @@ import AccountLogo from "./AccountLogo";
 import AccountMenu from "./AccountMenu";
 import SectionDeck from "./SectionDeck";
 import { useRegistrationRequests } from "./useRegistrationRequests";
-import { gamePath, pagesFor, type AccountPageInfo } from "./routes";
+import { gamePath, pagesFor, routeId, type AccountPageInfo } from "./routes";
 import "./AccountPage.css";
 import "./RegistrationRequests.css";
 
@@ -99,12 +99,12 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
     const manageMazes = manager && page.path === "/game";
     const [mazeHeader, setMazeHeader] = useState<HTMLDivElement | null>(null);
     const unsavedMaze = useRef(false);
-    const groups = manager && page.icon === "team";
     const playPath = gamePath(user.role);
-    const playing = page.path === playPath;
     const [params] = useSearchParams();
-    const run = playing ? Number(params.get("run")) : 0;
-    const assignmentId = Number.isSafeInteger(run) && run > 0 ? run : undefined;
+    const assignmentId = page.path === playPath ? routeId(params.get("run")) : undefined;
+    const playing = page.path === playPath && (!manager || !!assignmentId);
+    const groups = manager && page.icon === "team" && !playing;
+    const groupId = manager && assignmentId ? routeId(params.get("group")) : undefined;
     const management = users || items || monsters || groups || manageMazes;
     const home = page.path === "/" && !guest;
     const backpack = page.path === "/backpack";
@@ -132,6 +132,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                         onToggle={() => setExpanded(open => !open)}
                         onSelect={closeOverlay}
                         assignmentId={assignmentId}
+                        groupId={groupId}
                         pendingCount={count ?? 0}
                         pendingSection={user.role === "STUDENT" ? "maze" : "users"}
                         unreadPosts={unread?.ids.length}
@@ -140,7 +141,8 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                     />
                 )}
                 <AccountLogo role={user.role} onOpen={closeOverlay} />
-                {manageMazes ? <div ref={setMazeHeader} className="maze-heading" /> : <h1>{page.title}</h1>}
+                {manageMazes ? <div ref={setMazeHeader} className="maze-heading" />
+                    : <h1>{playing ? account.sections.maze : page.title}</h1>}
                 <AccountMenu
                     assignmentId={assignmentId}
                     showBalance={!management}
@@ -156,7 +158,7 @@ export default function AccountPage({ page, user, onLogout, checking, onCheck }:
                 />
             </header>
             {overlayOpen && <div className="account__shade" aria-hidden="true" onClick={closeOverlay} />}
-            {latest && !home && !run && !manageMazes &&
+            {latest && !home && !assignmentId && !manageMazes &&
                 <PostNotice key={user.id + "/" + latest.id} userId={user.id} latest={latest} covered={overlayOpen} />}
             <main className={backpack ? "account__inventory" : management || playing || home ? "account__requests" : "account__stage"} inert={overlayOpen}>
                 {page.path === "/dragon" ? (

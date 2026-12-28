@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { account } from "../src/i18n/index.ts";
-import { destination, gamePath, pagesFor } from "../src/pages/AccountPage/routes.ts";
+import { destination, gameParams, gamePath, pagesFor, routeId } from "../src/pages/AccountPage/routes.ts";
 
 test("управление остаётся внутри игровых разделов и доступно только администратору", () => {
     const pages = pagesFor("ADMIN");
     assert.deepEqual(pages.filter(page => page.icon).map(page => page.path),
-        ["/", "/play", "/game", "/users", "/groups", "/items", "/monsters", "/backpack"]);
+        ["/", "/game", "/users", "/groups", "/items", "/monsters", "/backpack"]);
     assert.equal(pages.find(page => page.path === "/users").title, "Пользователи");
     for (const path of ["/users?role=TEACHER&page=2", "/users?tab=pending", "/items?rarity=RARE"]) {
         assert.equal(destination(path), path);
@@ -53,15 +53,16 @@ test("гостю доступны только профиль и статус з
     assert.equal(destination("/profile#status", pages), "/profile#status");
 });
 
-test("личная игра и рюкзак доступны учителю и администратору отдельно от редактора", () => {
-    const personal = "/play?run=4";
+test("личная игра учителя и администратора открывается из группы, редактор остаётся в лабиринтах", () => {
+    const personal = "/groups?group=3&run=4";
     assert.equal(destination(personal), personal);
     for (const role of ["ADMIN", "TEACHER"]) {
         const pages = pagesFor(role);
-        assert.equal(gamePath(role), "/play");
+        assert.equal(gamePath(role), "/groups");
         assert.equal(destination(personal, pages), personal);
         assert.equal(destination("/backpack", pages), "/backpack");
-        assert.equal(pages.find(page => page.path === "/play").title, account.sections.play);
+        assert.equal(destination("/play?run=4", pages), "/");
+        assert.equal(destination("/groups?run=4", pages), "/groups?run=4");
         assert.equal(pages.find(page => page.path === "/game").title, account.sections.mazes);
     }
     assert.equal(gamePath("STUDENT"), "/game");
@@ -70,9 +71,21 @@ test("личная игра и рюкзак доступны учителю и �
     assert.equal(destination(personal, pagesFor("GUEST")), "/profile");
 });
 
+test("ссылка на назначение сохраняет группу только при её наличии", () => {
+    assert.equal(String(gameParams(4, 3)), "group=3&run=4");
+    assert.equal(String(gameParams(undefined, 3)), "group=3");
+    assert.equal(String(gameParams(4)), "run=4");
+    assert.equal(String(gameParams()), "");
+    assert.equal(routeId("4"), 4);
+    assert.equal(routeId(4), 4);
+    for (const invalid of [null, "", "xyz", 0, -1, 1.5, "1e3", "0x9", "9007199254740992"]) {
+        assert.equal(routeId(invalid), undefined);
+    }
+});
+
 test("доступ к личной игре не даёт учителю прав администратора", () => {
     const pages = pagesFor("TEACHER");
-    assert.deepEqual(pages.map(page => page.path), ["/", "/play", "/game", "/groups", "/backpack", "/dragon"]);
+    assert.deepEqual(pages.map(page => page.path), ["/", "/game", "/groups", "/backpack", "/dragon"]);
     for (const path of ["/game?maze=4&edit=1", "/game?maze=new", "/groups?group=3"]) {
         assert.equal(destination(path, pages), path);
     }
@@ -109,7 +122,7 @@ test("у администратора и ученика свои разделы 
     const student = pagesFor("STUDENT");
     const menu = pages => pages.filter(page => page.icon).map(page => page.title);
     const titles = account.sections;
-    assert.deepEqual(menu(admin), [titles.home, titles.play, titles.mazes, titles.users, titles.groups, titles.items,
+    assert.deepEqual(menu(admin), [titles.home, titles.mazes, titles.users, titles.groups, titles.items,
         titles.monsters, titles.backpack]);
     assert.deepEqual(menu(student), [titles.home, titles.maze, titles.backpack]);
     assert.equal(destination("/backpack", student), "/backpack");

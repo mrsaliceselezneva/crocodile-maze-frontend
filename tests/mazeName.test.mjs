@@ -120,8 +120,7 @@ test("создание, заголовок, поиск, группа и экра
         const scope = personal ? ["game", 2, "personal"] : ["game", 2];
         client.setQueryData([...scope, "list"], { results: [maze], steps: 1 });
         const game = h(GamePage, { userId: 2, personal });
-        const path = personal ? "/play" : "/game";
-        assert.match(render(game, path), /MZ-0008 · Сады/);
-        assert.match(render(game, path + "?run=8"), /MZ-0008 · Сады/);
+        if (!personal) assert.match(render(game, "/game"), /MZ-0008 · Сады/);
+        assert.match(render(game, personal ? "/groups?group=1&run=8" : "/game?run=8"), /MZ-0008 · Сады/);
     }
 });

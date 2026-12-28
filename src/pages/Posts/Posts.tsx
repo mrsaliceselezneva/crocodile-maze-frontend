@@ -9,7 +9,6 @@ import Icon from "@/components/Controls/Icon";
 import { common } from "@/i18n";
 import text from "@/i18n/ru/posts.json";
 import { defaultPageSize, pageCount } from "@/pagination";
-import { gamePath } from "../AccountPage/routes";
 import { applyChange, parseRules, type Change, type Page } from "./model";
 import { unreadQuery, type UnreadPosts } from "./unreadQuery";
 import { usePostReading } from "./usePostReading";
@@ -37,17 +36,16 @@ function Byline({ post, tools, unread }: { post: Post; tools?: ReactNode; unread
     </div>;
 }
 
-function Article({ post, playPath, tools, preview = false, unread = false }: {
-    post: Post; playPath?: string; tools?: ReactNode; preview?: boolean; unread?: boolean;
+function Article({ post, student, tools, preview = false, unread = false }: {
+    post: Post; student: boolean; tools?: ReactNode; preview?: boolean; unread?: boolean;
 }) {
     const [expanded, setExpanded] = useState(preview || !post.is_rules);
     const bodyId = useId();
     const rules = post.is_rules && parseRules(post.body);
-    const game = post.is_rules && playPath &&
-        <Link to={playPath} className="maze-button maze-button--accent">{text.game}<Icon name="forward" /></Link>;
+    const game = post.is_rules && student &&
+        <Link to="/game" className="maze-button maze-button--accent">{text.game}<Icon name="forward" /></Link>;
     return <article className={post.is_rules ? "post post-rules" : "post"} id={preview ? undefined : "post-" + post.id}>
-        <Byline post={post} tools={game && tools
-            ? <div className="post-play-actions">{game}{tools}</div> : game || tools} unread={unread} />
+        <Byline post={post} tools={game || tools} unread={unread} />
         <h2 data-new-post={unread ? post.id : undefined}>{preview ? post.title :
             <button type="button" className="post-toggle" aria-expanded={expanded} aria-controls={bodyId}
                 onClick={() => setExpanded(current => !current)}>
@@ -111,7 +109,7 @@ function PostEditor({ original, busy, error, close, save }: DialogProps & {
             </div>
             {rules && <details className="post-preview">
                 <summary>{text.preview}</summary>
-                <Article post={{ ...original, title, body }} preview />
+                <Article post={{ ...original, title, body }} student={false} preview />
             </details>}
         </form>
     </Dialog>;
@@ -224,7 +222,7 @@ export default function Posts({ user, unread, target, covered }: FeedProps) {
         </p>}
         {data && !data.results.length && <p>{text.empty}</p>}
         {data?.results.map(post =>
-            <Article key={post.id} post={post} playPath={gamePath(user.role)} tools={tools(post)}
+            <Article key={post.id} post={post} student={user.role === "STUDENT"} tools={tools(post)}
                 unread={!post.is_rules && unread?.ids.includes(post.id)} />)}
         {data && (page > 1 || data.count > defaultPageSize) && <nav aria-label={common.pagination}>
             <button type="button" className="maze-button" disabled={page === 1}

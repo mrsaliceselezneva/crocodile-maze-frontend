@@ -56,6 +56,24 @@
 .group-maps tr > :nth-child(3) { width: 112px; }
 .group-maps tr > :nth-child(4) { width: 172px; }
 .group-maps th a { text-decoration-color: #b9d68f66; font-size: 16px; }
+.group-maps .group-play-cell { width: 168px; }
+.group-play { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
+.group-play .maze-button { padding-inline: 9px; gap: 5px; text-decoration: none; }
+.group-play .maze-button:is(:hover, :focus-visible) { border-color: var(--color-accent); }
+.group-play .maze-button--accent:is(:hover, :focus-visible) { background: #cae7a1; }
+.group-play small { color: #b9c3b5; font-size: 13px; }
+.group-games { overflow-wrap: anywhere; }
+.group-games h4 { margin: 0; padding: 12px 16px; font-size: 18px; }
+.group-games ol { margin: 0; padding: 0; list-style: none; }
+.group-games li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 16px;
+    border-top: 1px solid #39423d;
+}
+.group-games li strong { flex: 1; }
+.group-games .group-play { flex-direction: row-reverse; }
 .group-winners { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 9px; }
 .group-winners svg { color: #f7d697; align-self: center; flex: none; }
 .group-winners a { min-width: 0; max-width: 100%; }
@@ -235,6 +253,7 @@
     .groups-page tr > :last-child { width: 58px; }
     .group-maps tr > :first-child { width: 46px; }
     .group-maps tr > :nth-child(4) { width: 137px; }
+    .group-maps .group-play-cell { width: 150px; }
     .group-students tr > :nth-child(3) { width: 242px; }
     .maze-button.group-balance { padding-inline: 6px; gap: 4px; }
 }
@@ -269,6 +288,7 @@
     .group-maps td:nth-child(4) { grid-area: 2 / 2; }
     .group-maps td:nth-child(5) { grid-area: 3 / 1 / 4 / -1; }
     .group-maps td:nth-child(5):not(:has(time)) { display: none; }
+    .group-maps .group-play-cell { grid-area: 4 / 2 / 5 / -1; }
     .group-maps td:last-child { grid-area: 1 / 4 / 3; }
     .group-students tbody tr { grid-template-columns: minmax(0, 1fr) auto 40px; }
     .group-students th { grid-area: 1 / 1 / 2 / 3; }
@@ -290,6 +310,7 @@
     .group-maps td, .group-maps .group-result { font-size: 13px; }
     .group-maps th a { font-size: 14px; }
     .group-maps td:nth-child(4) .group-result { white-space: normal; gap: 4px; padding-inline: 5px; }
+    .group-games .group-play { flex-direction: column; align-items: end; }
 }
 
 @media (max-width: 560px) {

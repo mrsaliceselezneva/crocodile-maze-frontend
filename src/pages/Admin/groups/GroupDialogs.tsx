@@ -10,6 +10,7 @@ import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { account, common } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { defaultPageSize } from "@/pagination";
+import { creatorName, type Person } from "../person";
 import { useSearchDelay } from "../useSearchDelay";
 import { batchLimit, fullName, toggleChoice, type Assignment, type Candidate, type Group, type GroupRow, type Invitation,
     type PickKind, type Resource, type Student } from "./model";
@@ -21,6 +22,8 @@ export type GroupDialog =
     | { action: "rename"; row: GroupRow; chooseTeacher?: boolean }
     | { action: "deleteGroup"; row: GroupRow }
     | { action: "invite"; groupId: number }
+    | { action: "addPlayer"; groupId: number }
+    | { action: "removePlayer"; groupId: number; player: Person }
     | { action: "history"; groupId: number; student: Student; resource?: Resource }
     | { action: "revoke"; groupId: number; invitation: Invitation }
     | { action: PickKind; group: Group }
@@ -131,24 +134,27 @@ function NameDialog({ dialog, userId, teacher, busy, error, onClose, onSave }: P
     );
 }
 
-function InviteDialog({ groupId, busy, error, onClose, onSave }: Props & { groupId: number }) {
+function HandleDialog({ command, busy, error, onClose, onSave }: Props & {
+    command: Extract<GroupDialog, { action: "invite" | "addPlayer" }>;
+}) {
     const [value, setValue] = useState("");
+    const player = command.action === "addPlayer";
     const disabled = busy || !value.trim().replace(/^@+/, "").trim();
-    return <Dialog title={text.inviteStudent} busy={busy} onClose={onClose} footer={<>
+    return <Dialog title={player ? text.addPlayer : text.inviteStudent} busy={busy} onClose={onClose} footer={<>
         <button type="button" className="maze-button" disabled={busy} onClick={onClose}>{account.requests.cancel}</button>
         <button type="submit" className="maze-button maze-button--accent" form="group-invite" disabled={disabled}>
-            {text.invite}
+            {player ? text.add : text.invite}
         </button>
     </>}>
         <form id="group-invite" onSubmit={event => {
             event.preventDefault();
-            if (!disabled) onSave({ action: "invite", groupId, username: value });
+            if (!disabled) onSave({ ...command, username: value });
         }}>
-            <label className="maze-field">{text.inviteHandle}
+            <label className="maze-field">{player ? text.playerHandle : text.inviteHandle}
                 <input className="maze-input" maxLength={151} required value={value} disabled={busy}
                     autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={event => setValue(event.target.value)} />
             </label>
-            <p className="group-hint">{text.inviteHint}</p>
+            <p className="group-hint">{player ? text.playerHint : text.inviteHint}</p>
             {error && <p className="maze-error" role="alert">{error}</p>}
         </form>
     </Dialog>;
@@ -239,7 +245,15 @@ export default function GroupDialogs(props: Props) {
         <GrantHistory userId={props.userId} groupId={dialog.groupId} student={dialog.student}
             initialResource={dialog.resource} onClose={onClose} />;
     if (dialog.action === "create" || dialog.action === "rename") return <NameDialog {...props} />;
-    if (dialog.action === "invite") return <InviteDialog {...props} groupId={dialog.groupId} />;
+    if (dialog.action === "invite" || dialog.action === "addPlayer") return <HandleDialog {...props} command={dialog} />;
+    if (dialog.action === "removePlayer") {
+        return <Confirm className="group-remove" disabled={busy} onClose={onClose}
+            title={text.removePlayerQuestion.replace("{name}", () => creatorName(dialog.player))}
+            description={text.removePlayerHint} label={text.removePlayer}
+            onConfirm={() => onSave({ action: "removePlayer", groupId: dialog.groupId, id: dialog.player.id })}>
+            {error && <p className="maze-error" role="alert">{error}</p>}
+        </Confirm>;
+    }
     if (dialog.action === "deleteGroup" || dialog.action === "revoke") {
         const remove = dialog.action === "deleteGroup";
         const title = remove ? text.deleteQuestion.replace("{name}", () => dialog.row.name)

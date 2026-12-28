@@ -35,7 +35,7 @@ function CompanionDetails({ ally }: { ally: HeroCompanion }) {
     </>;
 }
 
-export function Summons({ run, busy, act }: Controls & { run: Run }) {
+export function Summons({ run, busy, act, groupId }: Controls & { run: Run; groupId?: number }) {
     const [open, setOpen] = useState<"menu" | "forge">();
     const { hero } = run;
     if (!run.started || run.battle || run.encounter) return null;
@@ -54,7 +54,8 @@ export function Summons({ run, busy, act }: Controls & { run: Run }) {
             {open && <Dialog className="companion-dialog" title={companionNames[kind]} onClose={close} busy={busy} footer={<>
                 <button type="button" className="maze-button" disabled={busy} data-action="DISMISS"
                     onClick={() => { close(); act({ action: "DISMISS" }); }}>{text.dismiss}</button>
-                {carriesItems(kind) && <Link className="maze-button maze-button--accent" to="/backpack">{game.bag}</Link>}
+                {carriesItems(kind) && <Link className="maze-button maze-button--accent" to="/backpack"
+                    state={{ assignment: run.id, groupId }}>{game.bag}</Link>}
             </>}>
                 <CompanionDetails ally={ally} />
                 <p>{kind === "FORGED" ? text.dismissForged : text.dismissHint}</p>

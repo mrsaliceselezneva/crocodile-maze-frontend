@@ -9,7 +9,7 @@ export class BusyCellError extends Error {}
 
 export const rewardsKey = (userId: number) => ["solutions", userId];
 export const studentStatsKey = (userId: number) => ["student-stats", userId];
-// После смены роли id личной карты может совпасть с номером назначения группы.
+// У одного назначения разные прохождения для ученика и для взрослого после смены роли.
 export const gameScope = (userId: number, personal: boolean) =>
     personal ? ["game", userId, "personal"] : ["game", userId];
 

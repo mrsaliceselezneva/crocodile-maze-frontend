@@ -90,6 +90,65 @@ test("в списках и карточках виден создатель, в 
     assert.match(render(h(Parameters, { maze: { ...maze, creator: undefined } }), "/game"), /Неизвестен/);
 });
 
+test("личная игра взрослого открывается по назначению, отдельно от карты учеников и их финишей", async t => {
+    const { default: GroupsPage } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupsPage.tsx");
+    const { ToastContext } = await vite.ssrLoadModule("/src/components/Controls/useToast.ts");
+    const { gameScope } = await vite.ssrLoadModule("/src/pages/Game/api.ts");
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    const map = { id: 71, maze_id: 4, code: "MZ-0004", name: "Север", width: 6, height: 4, progress: [],
+        closed: false, winner: null, closes_at: null, won_at: null };
+    const player = { id: 99, username: "gold", first_name: "Лев", last_name: "Тестов" };
+    const group = { id: 12, name: "8Б", teacher: null, invitations: [], student_count: 0, maze_count: 1,
+        students: [], assignments: [map], players: [player] };
+    client.setQueryData(["admin-group", 3, 12], group);
+    const key = [...gameScope(3, true), "list"];
+    const own = { ...map, group_id: 12, group_name: "8Б", can_manage: true, moves: 0, started: false, locked: false };
+    const render = (url, teacher = true) => renderToStaticMarkup(h(QueryClientProvider, { client },
+        h(ToastContext.Provider, { value: () => {} }, h(MemoryRouter, { initialEntries: [url] },
+            h(GroupsPage, { userId: 3, teacher })))));
+    const detail = "/groups?group=12";
+    for (const teacher of [true, false]) {
+        for (const [state, label] of [[{}, game.start], [{ started: true }, game.continue],
+            [{ moves: 14, finished_at: "2026-12-20T10:30:00Z" }, game.done]]) {
+            client.setQueryData(key, { results: [{ ...own, ...state }] });
+            const html = render(detail, teacher);
+            assert.ok(html.includes('aria-label="' + label + ' · MZ-0004 · Север"'));
+            assert.ok(html.includes('href="/groups?group=12&amp;run=71"'));
+            assert.ok(html.includes('href="/game?maze=4&amp;edit=0&amp;group=12&amp;assignment=71"'));
+            assert.match(html, /0 из 0/);
+            if (state.moves) assert.match(html, /Ходов · 14/);
+            assert.match(html, /Взрослые игроки.*Добавить игрока.*Лев Тестов.*Убрать доступ · gold/);
+            assert.ok(html.includes(groups.playersHint));
+        }
+    }
+    for (const state of [{ locked: true }, { closed: true }, { group_id: 51 }, { id: 4 }]) {
+        client.setQueryData(key, { results: [{ ...own, ...state }] });
+        assert.doesNotMatch(render(detail), /run=/);
+    }
+    client.setQueryData(["admin-groups", 3, { page: 1, size: defaultPageSize, search: "" }], { count: 0, results: [] });
+    client.setQueryData(key, { results: [own, { ...own, group_id: 51, group_name: "9В", id: 102, can_manage: false }] });
+    const list = render("/groups");
+    assert.match(list, /Группы для игры.*9В.*MZ-0004 · Север/);
+    assert.ok(list.includes('href="/groups?run=102"'));
+    assert.doesNotMatch(list, /group=51|run=71|Групп пока нет|Добавить игрока/);
+    assert.equal(client.getQueryState(["admin-group", 3, 51]), undefined);
+});
+
+test("добавление взрослого по хендлу и снятие доступа отличаются от приглашений ученикам", async () => {
+    const { default: GroupDialogs } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDialogs.tsx");
+    const player = { id: 44, username: "guide", first_name: "Анна", last_name: "Миронова" };
+    for (const teacher of [true, false]) {
+        const dialog = action => renderToStaticMarkup(h(GroupDialogs, {
+            teacher, dialog: { action, groupId: 12, player }, busy: false, error: "",
+        }));
+        assert.ok(dialog("addPlayer").includes(groups.playerHandle));
+        assert.ok(dialog("addPlayer").includes(groups.playerHint));
+        assert.ok(dialog("invite").includes(groups.inviteHandle));
+        assert.match(dialog("removePlayer"), /Анна Миронова @guide.*Убрать доступ/);
+    }
+});
+
 test("скрытый или удалённый победитель остаётся с датой финиша без ссылки на профиль", async () => {
     const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
     const assignment = { id: 7, maze_id: 4, code: "MZ-0004", width: 5, height: 7, progress: [],

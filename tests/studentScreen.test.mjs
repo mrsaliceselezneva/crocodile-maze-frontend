@@ -219,12 +219,21 @@ test("шапка, компактный баланс с улучшениями и
     assert.match(locked, /Левая рука · Страж · Защита 3/);
     assert.match(locked, /только для просмотра/);
     assert.match(locked, /за 1 действие/);
-    for (const gamePath of ["/game", "/play"]) {
+    for (const gamePath of ["/game", "/groups"]) {
         const bag = h(Inventory, { userId: 8, gamePath });
         assert.ok(render(h(MemoryRouter, null, bag)).includes('href="' + gamePath + '"'));
         const fromFight = render(h(MemoryRouter, { initialEntries: [{ pathname: "/backpack", state: { assignment: 4 } }] }, bag));
         assert.ok(fromFight.includes('href="' + gamePath + '?run=4"'));
         assert.match(fromFight, />Вернуться в бой/);
+        const fromGroup = render(h(MemoryRouter, { initialEntries: [
+            { pathname: "/backpack", state: { assignment: 4, groupId: 2 } },
+        ] }, bag));
+        assert.ok(fromGroup.includes(gamePath === "/groups" ? 'href="/groups?group=2&amp;run=4"' : 'href="/game?run=4"'));
     }
+    client.setQueryData(["inventory", 8], { in_battle: false, items: [] });
+    const fromMaze = render(h(MemoryRouter, { initialEntries: [
+        { pathname: "/backpack", state: { assignment: 4, groupId: 2 } },
+    ] }, h(Inventory, { userId: 8, gamePath: "/groups" })));
+    assert.match(fromMaze, /href="\/groups\?group=2&amp;run=4"[^>]*>К лабиринту</);
     assert.doesNotMatch(locked, /draggable="true"|чтобы переместить его/);
 });

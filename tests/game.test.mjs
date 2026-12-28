@@ -4,9 +4,42 @@ import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
 import { sameWinners, winnerHandles } from "../src/api/mazeFinish.ts";
 import {
-    byGroup, canPlay, groupPotions, mapDirection, needsStart, nextMaze, passageIndex, queueAfterRun, queueInterval, refreshInterval, swipe,
+    activeRun, byGroup, canPlay, groupPotions, mapDirection, needsStart, nextMaze, passageIndex, queueAfterRun,
+    queueInterval, refreshInterval, swipe,
 } from "../src/pages/Game/model.ts";
 import { gameApi, refreshStudentStats, rewardsKey, studentStatsKey } from "../src/pages/Game/api.ts";
+
+test("список и прохождение сохраняют номер назначения и право управления группой", async t => {
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "TEACHER" }, access: "token" });
+    const games = [true, false].map((can_manage, i) => ({ id: i + 15, group_id: i + 1, can_manage }));
+    t.mock.method(globalThis, "fetch", async url => Response.json(url === "/api/game/"
+        ? { results: games, steps: 1 } : games.find(game => url === "/api/game/" + game.id + "/")));
+    const api = gameApi(client, 42);
+    const { signal } = new AbortController();
+    const queue = await api.queue(signal);
+    assert.deepEqual(queue.results, games);
+    for (const game of games) assert.deepEqual(await api.game(game.id, signal), game);
+});
+
+test("при возврате к добыче или костру меняется и группа для выхода из игры", () => {
+    const one = { id: 11, group_id: 2, can_manage: true };
+    const two = { id: 20, group_id: 4, can_manage: true };
+    const queue = { results: [one, two] };
+    assert.equal(activeRun(queue, 11, 2).groupId, 2);
+    assert.equal(activeRun(queue, 11).groupId, undefined);
+    assert.equal(activeRun(queue, 20, 2).groupId, 4);
+    for (const key of ["loot_assignment_id", "camp_assignment_id"]) {
+        const pending = { ...queue, [key]: 20 };
+        assert.deepEqual(activeRun(pending, 11, 2), { id: 20, pending: 20, current: two, groupId: 4 });
+        assert.equal(activeRun(pending, 11).groupId, undefined);
+        assert.equal(activeRun({ ...pending, results: [one] }, 11, 2).groupId, undefined);
+        const invited = queueAfterRun(pending, { ...two, can_manage: false, hero: {}, camp_pending: true });
+        assert.equal(invited.results[1].can_manage, false);
+        assert.equal(activeRun(invited, 11, 2).groupId, undefined);
+    }
+});
 
 test("общий финиш переносит победителей в очередь целиком, не меняя другие назначения", () => {
     const blank = { id: 2, winner: null, winners: [], finished_at: null, closed: false };

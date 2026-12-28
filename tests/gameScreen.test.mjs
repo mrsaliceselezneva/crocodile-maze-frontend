@@ -57,7 +57,7 @@ test("экран ученика различает проход, сундук, �
             movement_locked_until: null, facing: "UP", ...state,
         };
         const client = new QueryClient();
-        const personal = url.startsWith("/play");
+        const personal = url.startsWith("/groups");
         const scope = personal ? ["game", 1, "personal"] : ["game", 1];
         client.setQueryData([...scope, "list"], { steps: run.steps, results: [run], ...queue });
         client.setQueryData([...scope, 1], run);
@@ -127,21 +127,23 @@ test("экран ученика различает проход, сундук, �
     const waiting = render(winner, { results: [winner, { ...next, locked: true }] });
     assert.match(waiting, /Победитель<\/strong> · owl/);
     const shared = { ...deadline, winner: null, winners: ["fox", "owl", "lynx"] };
-    const personal = { ...shared, group_id: 0, group_name: "Личное прохождение" };
-    const personalList = render(personal, {}, "/play");
-    assert.match(personalList, /Личное прохождение/);
-    assert.match(personalList, /MZ-0001/);
-    assert.match(personalList, /aria-label="Продолжить"/);
-    assert.match(render({ ...personal, started: false, moves: 0 }, {}, "/play"), />Начать</);
-    assert.match(render({}, { results: [] }, "/play"), /доступные тебе готовые лабиринты/);
+    const personal = { ...shared, group_id: 7, group_name: "Туристы", can_manage: true };
+    const personalList = render(personal, {}, "/groups");
+    assert.doesNotMatch(personalList, /MZ-0001|Продолжить|Начать|game-group/);
     const individual = render({ ...personal, steps: 5, squad: {
         members: [], invited: [], nearby: [], cellmates: [{ id: 3, username: "owl" }],
-    } }, {}, "/play?run=1");
+    } }, {}, "/groups?group=7&run=1");
     assert.match(individual, /data-direction="UP"/);
-    const complete = render({ ...winner, ...personal }, {}, "/play?run=1");
+    assert.match(individual, /MZ-0001.*Туристы · Личное прохождение/);
+    assert.match(individual, /aria-label="К группе"/);
+    assert.match(individual, /Лабиринт открыт до <time dateTime="2026-12-23T20:00:00Z"/i);
+    const complete = render({ ...winner, ...personal }, {}, "/groups?run=1");
     assert.match(complete, /Лабиринт пройден!/);
+    assert.doesNotMatch(complete, /Лабиринт открыт до/);
+    assert.match(complete, /Лабиринт пройден!.*>К группам<\/button>/);
+    assert.match(render({ ...winner, ...personal }, {}, "/groups?group=7&run=1"), /Лабиринт пройден!.*>К группе<\/button>/);
     for (const html of [personalList, individual, complete]) {
-        assert.doesNotMatch(html, /GROUP-ONLY|Приглашения в группы|Лицей|Победител|Лабиринт открыт до|Собрать отряд|owl|squad-cell/);
+        assert.doesNotMatch(html, /GROUP-ONLY|Приглашения в группы|Лицей|Победител|Собрать отряд|owl|squad-cell/);
     }
     for (const html of [render(shared), render({ ...winner, ...shared }), render(shared, {}, "/game")]) {
         assert.match(html, /Победители<\/strong> · fox, owl, lynx/);
@@ -595,7 +597,7 @@ test("в сокровищнице живой дракон появляется �
     client.clear();
 });
 
-test("правила ведут в игру своей роли и сохраняют инструменты администратора", async t => {
+test("переход из правил доступен только ученику, администратор может редактировать пост", async t => {
     const component = await components(t);
     const Posts = await component("/src/pages/Posts/Posts.tsx");
     const rules = { id: 1, revision: 2, title: "Правила лабиринта", body: "Добро пожаловать!\n\nЛечение\nОдно действие.",
@@ -626,7 +628,7 @@ test("правила ведут в игру своей роли и сохран�
         }
         assert.equal(html.includes("Новый пост"), role === "ADMIN");
         assert.equal(html.includes('href="/game"'), role === "STUDENT");
-        assert.equal(html.includes('href="/play"'), role !== "STUDENT");
+        assert.doesNotMatch(html, /href="\/(play|groups)/);
         client.clear();
     }
     const client = new QueryClient();

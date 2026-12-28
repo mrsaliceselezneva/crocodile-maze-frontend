@@ -31,7 +31,12 @@ export type Assignment = MazeFinish & {
     path_length: number;
     progress: Progress[];
 };
-export type Group = GroupRow & { students: Student[]; assignments: Assignment[]; invitations: Invitation[] };
+export type Group = GroupRow & {
+    students: Student[];
+    assignments: Assignment[];
+    invitations: Invitation[];
+    players?: Person[];
+};
 export type PickKind = "students" | "mazes";
 export type Candidate = { id: number; title: string; subtitle: string; avatar?: Avatar | null };
 export type Filter = { page: number; size: number; search: string };
@@ -83,6 +88,8 @@ export function readGroup(group: Group, expectedId?: number) {
     }
     if (!Array.isArray(group.invitations) || group.invitations.some(invite =>
         !invite || !integer(invite.id, 1) || !isPerson(invite.student))) throw new Error(text.invalid);
+    if (group.players !== undefined && (!Array.isArray(group.players) || !group.players.every(isPerson)
+        || new Set(group.players.map(player => player.id)).size !== group.players.length)) throw new Error(text.invalid);
     const students = new Set<number>();
     for (const student of group.students) {
         if (!isPerson(student) || students.has(student.id) || student.steps > maxSteps

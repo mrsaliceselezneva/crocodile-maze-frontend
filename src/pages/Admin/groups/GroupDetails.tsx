@@ -11,7 +11,9 @@ import { account, adminUsers, mazes } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { defaultPageSize, pageCount } from "@/pagination";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
+import type { Assignment as Game } from "../../Game/model";
 import type { GroupDialog } from "./GroupDialogs";
+import { PlayLink } from "./GroupGames";
 import StudentBalances, { type GrantHandler } from "./StudentBalances";
 import { mapLink } from "./positions";
 import { courseFor, fullName, studentResult, type Course, type Group } from "./model";
@@ -19,6 +21,7 @@ import { courseFor, fullName, studentResult, type Course, type Group } from "./m
 type Props = {
     userId: number;
     group: Group;
+    games?: Game[];
     teacher: boolean;
     busy: boolean;
     edit: (dialog: GroupDialog) => void;
@@ -58,7 +61,7 @@ function StudentProgress({ course, studentId, selected }: {
     );
 }
 
-export default function GroupDetails({ userId, group, teacher, busy, edit, grant }: Props) {
+export default function GroupDetails({ userId, group, games = [], teacher, busy, edit, grant }: Props) {
     const roster = useRef<HTMLElement>(null);
     const [filter, setFilter] = useState("");
     const [target, setTarget] = useState<number>();
@@ -72,6 +75,9 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
         !term || [fullName(student), student.last_name + " " + student.first_name, student.username]
             .some(name => name.toLowerCase().includes(term))));
     const waiting = useLocalPage(group.invitations);
+    const players = useLocalPage(group.players ?? []);
+    const byAssignment = new Map(games.filter(game => game.group_id === group.id)
+        .map(game => [game.id, game]));
     const options = [{ value: undefined, label: text.allMazes },
         ...newestFirst.map(row => ({ value: row.id, label: row.number + ". " + mazeLabel(row) }))];
 
@@ -93,7 +99,9 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
                         <table className="group-maps">
                             <thead><tr>
                                 <th>{text.number}</th><th>{mazes.nameColumn}</th><th>{mazes.size}</th>
-                                <th>{text.finishCount}</th><th>{text.winners}</th><th aria-label={text.removeMaze} />
+                                <th>{text.finishCount}</th><th>{text.winners}</th>
+                                {byAssignment.size > 0 && <th className="group-play-cell">{text.myGame}</th>}
+                                <th aria-label={text.removeMaze} />
                             </tr></thead>
                             <tbody>
                                 {maps.rows.map(map => (
@@ -124,6 +132,9 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
                                             </div> : text.unavailableWinner}
                                             <small><GameTime at={map.won_at} /></small>
                                         </> : "—"}</td>
+                                        {byAssignment.size > 0 && <td className="group-play-cell">
+                                            <PlayLink game={byAssignment.get(map.id)} />
+                                        </td>}
                                         <td>
                                             <button className="maze-button maze-button--icon maze-button--quiet"
                                                 type="button" title={text.removeMaze} disabled={busy}
@@ -212,6 +223,28 @@ export default function GroupDetails({ userId, group, teacher, busy, edit, grant
                     </li>)}
                 </ul>
             </section>}
+            <section className="group-section" aria-label={text.players}>
+                <div className="group-tools">
+                    <h3>{text.players}</h3>
+                    <button className="maze-button maze-button--primary" type="button" disabled={busy}
+                        aria-haspopup="dialog" onClick={() => edit({ action: "addPlayer", groupId: group.id })}>
+                        <Icon name="addUser" />{text.addPlayer}
+                    </button>
+                    {players.pages}
+                </div>
+                <p className="group-hint">{text.playersHint}</p>
+                {players.rows.length > 0 && <ul className="admin-panel group-invites">
+                    {players.rows.map(player => <li key={player.id}>
+                        <span><strong>{fullName(player)}</strong>
+                            <CodeforcesHandle username={player.username} /></span>
+                        <button className="maze-button maze-button--quiet maze-button--icon" type="button"
+                            title={text.removePlayer} disabled={busy} aria-label={text.removePlayer + " · " + player.username}
+                            onClick={() => edit({ action: "removePlayer", groupId: group.id, player })}>
+                            <Icon name="close" />
+                        </button>
+                    </li>)}
+                </ul>}
+            </section>
         </>
     );
 }

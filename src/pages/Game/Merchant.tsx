@@ -46,7 +46,9 @@ export function MarketGrid({ shop, ...controls }: Omit<Props, "error" | "log">) 
     </div>;
 }
 
-export default function Merchant({ shop, error, log, votePending, ...controls }: Props & { votePending: boolean }) {
+export default function Merchant({ shop, error, log, votePending, personal, ...controls }: Props & {
+    votePending: boolean; personal: boolean;
+}) {
     const [open, setOpen] = useState(false);
     return <>
         <button type="button" className="maze-button maze-button--accent game-interact" disabled={controls.busy}
@@ -61,7 +63,7 @@ export default function Merchant({ shop, error, log, votePending, ...controls }:
             </>}>
             <div className="game-market__tools">
                 {votePending && <p role="status">{squadText.merchantWait}</p>}
-                <p>{text.shopRefresh}</p>
+                <p>{personal ? text.personalShop : text.shopRefresh}</p>
                 {error ? <p className="maze-error" role="alert">{error.message}</p>
                     : log.length > 0 && <p role="status">{log[log.length - 1]}</p>}
             </div>

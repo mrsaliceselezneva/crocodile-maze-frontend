@@ -33,6 +33,30 @@ test("создание и переименование группы сохран
     for (const name of ["    ", "a".repeat(151)]) assert.throws(() => groupRequest({ action: "create", name }));
 });
 
+test("доступ взрослому выдаётся по хендлу и снимается по id, не меняя состав учеников", async t => {
+    const player = { id: 91, username: "Player", first_name: "Лев", last_name: "Лис" };
+    const added = { ...group, players: [player] };
+    const removed = { ...group, players: [] };
+    const { client, calls } = api(t, added, removed, added, removed);
+    const add = { action: "addPlayer", groupId: 12, username: "  @Player  " };
+    const remove = { action: "removePlayer", groupId: 12, id: 91 };
+    for (const role of ["ADMIN", "TEACHER"]) {
+        client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role }, access: "token" });
+        assert.deepEqual(await changeGroup(client, 1, add), added);
+        assert.equal(calls.at(-1).url, "/api/admin/groups/12/players/");
+        assert.equal(calls.at(-1).method, "POST");
+        assert.deepEqual(JSON.parse(calls.at(-1).body), { username: "Player" });
+        assert.deepEqual(await changeGroup(client, 1, remove), removed);
+        assert.equal(calls.at(-1).url, "/api/admin/groups/12/players/91/");
+        assert.equal(calls.at(-1).method, "DELETE");
+    }
+    for (const username of ["", " @ ", "a".repeat(151)]) assert.throws(() => groupRequest({ ...add, username }));
+    for (const id of [0, -1, 1.5]) assert.throws(() => groupRequest({ ...remove, id }));
+    for (const players of [null, {}, [null], [player, player], [{ ...player, id: 0 }]]) {
+        assert.throws(() => readGroup({ ...group, players }));
+    }
+});
+
 test("учитель меняет только разрешение на отряды, не перезаписывая название группы и учителя", async t => {
     const enabled = { ...group, allow_squads: true };
     const { client, calls } = api(t, enabled, group);

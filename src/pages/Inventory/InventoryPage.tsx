@@ -1,6 +1,8 @@
 import { useState, type DragEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { common, inventory as text } from "@/i18n";
+import game from "@/i18n/ru/game.json";
+import { gameParams, routeId } from "../AccountPage/routes";
 import BagCells from "./BagCells";
 import CompanionMenu from "./CompanionMenu";
 import GearPiece from "./GearPiece";
@@ -24,7 +26,10 @@ function Section({ title, note, children, triple, pages, capacity }: {
 }
 
 export default function InventoryPage({ userId, gamePath }: { userId: number; gamePath: string }) {
-    const assignment = useLocation().state?.assignment;
+    const { state } = useLocation();
+    const assignment = routeId(state?.assignment);
+    const personal = gamePath === "/groups";
+    const groupId = personal ? routeId(state?.groupId) : undefined;
     const inventory = useInventory(userId);
     const { selected, inspect, move, discard, entries, capacity, inBattle, query, error, busy, announcement } = inventory;
     const [drag, setDrag] = useState<Entry>();
@@ -113,11 +118,13 @@ export default function InventoryPage({ userId, gamePath }: { userId: number; ga
             )}
             {error && !selected && <p className="maze-error" role="alert">{error.message}</p>}
             {query.data && <>
-                {inBattle && <div className="inventory__battle" role="status">
-                    <p>{text.battleRule}</p>
-                    {Number.isSafeInteger(assignment) && assignment > 0
-                        ? <Link className="maze-button" to={gamePath + "?run=" + assignment}>{text.backToBattle}</Link>
-                        : <Link className="maze-button" to={gamePath}>{text.toGame}</Link>}
+                {(inBattle || (personal && !!assignment)) && <div className="inventory__battle" role="status">
+                    {inBattle && <p>{text.battleRule}</p>}
+                    {assignment
+                        ? <Link className="maze-button" to={gamePath + "?" + gameParams(assignment, groupId)}>
+                            {inBattle ? text.backToBattle : game.backToGame}
+                        </Link>
+                        : <Link className="maze-button" to={gamePath}>{personal ? game.toGroups : text.toGame}</Link>}
                 </div>}
                 {inventory.companion && <CompanionMenu userId={userId} inventory={inventory}
                     companion={inventory.companion} />}

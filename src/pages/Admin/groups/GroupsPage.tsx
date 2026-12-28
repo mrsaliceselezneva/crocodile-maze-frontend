@@ -9,12 +9,14 @@ import { useToast } from "@/components/Controls/useToast";
 import { account, admin, common } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
 import { pageCount, readPageSize } from "@/pagination";
-import { queueInterval } from "../../Game/model";
+import { gameApi, gameScope } from "../../Game/api";
+import { byGroup, queueInterval, type Assignment } from "../../Game/model";
 import CreatorCell from "../CreatorCell";
 import { creatorName } from "../person";
 import { useSearchDelay } from "../useSearchDelay";
 import GroupDetails from "./GroupDetails";
 import GroupDialogs, { type GroupDialog } from "./GroupDialogs";
+import { PlayGroups } from "./GroupGames";
 import { fullName, pageParams, readGroup, readGroupRow, signedAmount, type Group, type GroupRow } from "./model";
 import { changeGroup, type Change } from "./requests";
 import "./GroupsPage.css";
@@ -63,11 +65,14 @@ function GroupsTable({ rows, open }: { rows: GroupRow[]; open: (id: number) => v
     );
 }
 
-function GroupList({ userId, busy, edit, open }: Panel) {
+function GroupList({ userId, busy, edit, open, games }: Panel & { games: Assignment[] }) {
     const client = useQueryClient();
     const top = useRef<HTMLElement>(null);
     const [url, setUrl] = useSearchParams();
     const search = (url.get("search") ?? "").slice(0, 150);
+    const term = search.trim().toLowerCase();
+    const playGroups = byGroup(games.filter(game => game.can_manage === false
+        && game.group_name.toLowerCase().includes(term)));
     const size = readPageSize(url);
     const raw = Number(url.get("page"));
     const page = Number.isSafeInteger(raw) && raw > 0 ? raw : 1;
@@ -99,15 +104,18 @@ function GroupList({ userId, busy, edit, open }: Panel) {
                     onClick={() => edit({ action: "create" })}><Icon name="plus" />{text.create}</button>
                 <Search label={text.search} value={search} maxLength={150}
                     onChange={value => setUrl({ search: value, size: String(size) }, { replace: true })} />
-                <Pagination page={page} size={size} total={count} onChange={(page, size) => {
+                {count !== 0 && <Pagination page={page} size={size} total={count} onChange={(page, size) => {
                     setUrl({ search, page: String(page), size: String(size) });
                     top.current?.scrollIntoView({ block: "start" });
-                }} />
+                }} />}
             </div>
             {(waiting || query.isPending) && <p className="admin-loading" role="status">{common.loading}</p>}
             {!waiting && query.error && <LoadError error={query.error} retry={() => void query.refetch()} />}
             {!waiting && query.data && (count ? <GroupsTable rows={query.data.results} open={open} />
-                : <p className="admin-panel admin-loading" role="status">{search.trim() ? text.noMatches : text.empty}</p>)}
+                : !playGroups.length && <p className="admin-panel admin-loading" role="status">
+                    {search.trim() ? text.noMatches : text.empty}
+                </p>)}
+            {playGroups.length > 0 && <PlayGroups groups={playGroups} />}
         </section>
     );
 }
@@ -117,6 +125,11 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
     const client = useQueryClient();
     const notify = useToast();
     const [dialog, setDialog] = useState<GroupDialog>();
+    const gamesKey = [...gameScope(userId, true), "list"];
+    const games = useQuery({
+        queryKey: gamesKey, retry: false, refetchInterval: () => queueInterval(),
+        queryFn: ({ signal }) => gameApi(client, userId).queue(signal),
+    });
     const query = useQuery({
         queryKey: ["admin-group", userId, groupId],
         queryFn: async ({ signal }) => readGroup(
@@ -142,6 +155,9 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
             if (group) client.setQueryData(key, group);
             else client.removeQueries({ queryKey: key });
             void client.invalidateQueries({ queryKey: ["admin-groups", userId] });
+            if (["addPlayer", "removePlayer", "rename", "mazes", "removeMaze", "deleteGroup"].includes(command.action)) {
+                void client.invalidateQueries({ queryKey: gamesKey });
+            }
             if (command.action === "mazes" || command.action === "removeMaze" || command.action === "deleteGroup") {
                 void client.invalidateQueries({ queryKey: ["admin-mazes", userId] });
                 void client.invalidateQueries({ queryKey: ["admin-maze", userId] });
@@ -181,7 +197,8 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
     const busy = change.isPending;
     return (
         <>
-            {!groupId ? <GroupList userId={userId} edit={edit} busy={busy} open={open} /> : (
+            {games.error && <LoadError error={games.error} retry={() => void games.refetch()} />}
+            {!groupId ? <GroupList userId={userId} edit={edit} busy={busy} open={open} games={games.data?.results ?? []} /> : (
                 <section className="groups-page">
                     <div className="group-tools">
                         <button className="maze-button" type="button" onClick={() => open()} disabled={busy}>
@@ -201,7 +218,8 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
                                 onClick={() => edit({ action: "deleteGroup", row: query.data })}><Icon name="trash" /></button>
                         </>}
                         <button className="maze-button maze-button--icon group-refresh" type="button"
-                            disabled={busy || query.isFetching} onClick={() => void query.refetch()}
+                            disabled={busy || query.isFetching || games.isFetching}
+                            onClick={() => { void query.refetch(); void games.refetch(); }}
                             title={account.requests.refresh} aria-label={account.requests.refresh}><Icon name="refresh" /></button>
                     </div>
                     {query.isPending && <p className="admin-loading" role="status">{common.loading}</p>}
@@ -221,7 +239,8 @@ function GroupScreen({ userId, groupId, teacher }: Props & { groupId?: number })
                                 <span>{admin.creator}</span>{creatorName(query.data.creator)}
                             </div>
                         </div>
-                        <GroupDetails userId={userId} group={query.data} teacher={teacher} busy={busy} edit={edit}
+                        <GroupDetails userId={userId} group={query.data} games={games.data?.results}
+                            teacher={teacher} busy={busy} edit={edit}
                             grant={(command, done, failed) => change.mutate(command, {
                                 onSuccess: done, onError: error => failed(message(error)),
                             })} />
