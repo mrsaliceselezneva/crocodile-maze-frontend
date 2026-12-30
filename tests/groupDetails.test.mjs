@@ -267,6 +267,46 @@ test("учитель приглашает и меняет балансы тол�
     assert.match(html, /Добавить лабиринты/);
 });
 
+test("учитель и администратор видят характеристики действующих учеников группы, в списке пользователей кнопка только у учеников", async () => {
+    const { default: GroupDetails } = await vite.ssrLoadModule("/src/pages/Admin/groups/GroupDetails.tsx");
+    const { default: UsersTable } = await vite.ssrLoadModule("/src/pages/Admin/users/UsersTable.tsx");
+    const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова", steps: 2, coins: 7, points: 3 };
+    const group = { id: 3, teacher: { id: 7 }, student_count: 2, maze_count: 0, assignments: [], invitations: [],
+        students: [student, { ...student, id: 9, username: "fox", can_view_stats: false }] };
+    const check = node => {
+        const html = renderToStaticMarkup(h(MemoryRouter, null, node));
+        assert.deepEqual(html.match(/aria-label="Характеристики · [^"]+"/g), ['aria-label="Характеристики · owl"']);
+    };
+    for (const teacher of [true, false]) {
+        check(h(GroupDetails, { group, userId: teacher ? 7 : 1, teacher, busy: false }));
+    }
+    const rows = [{ ...student, role: "STUDENT" }, ...["TEACHER", "ADMIN", "GUEST"].map((role, i) =>
+        ({ ...student, id: 10 + i, username: role.toLowerCase(), role }))];
+    check(h(UsersTable, { rows, adminId: 1, order: "id", descending: false }));
+});
+
+test("в характеристиках ученика видны параметры и баллы без управления развитием, вне прохождения указаны максимумы", async t => {
+    const { StudentStatsDialog } = await vite.ssrLoadModule("/src/pages/Admin/StudentStatsButton.tsx");
+    const student = { id: 8, username: "owl", first_name: "Анна", last_name: "Орлова" };
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    const stats = { strength: 4, dexterity: 7, intellect: 12, points: 16, in_battle: false,
+        max_health: 10, health_limit: 11, health: null, max_mana: 8, mana_limit: 9, mana: null };
+    client.setQueryData(["admin-student-stats", 1, student.id, undefined, undefined], stats);
+    client.setQueryData(["admin-student-stats", 1, student.id, 3, 7], { ...stats, health: 9, mana: 5 });
+    const render = (groupId, assignmentId) => renderToStaticMarkup(h(QueryClientProvider, { client },
+        h(StudentStatsDialog, { userId: 1, student, groupId, assignmentId, onClose: () => {} })));
+    const html = render(3, 7);
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    for (const label of ["Характеристики", "@owl", "Здоровье", "9/11", "Мана", "5/9", "Сила", "Ловкость",
+        "Интеллект", "Баллы развития", " 4 ", " 7 ", " 12 ", " 16 "]) assert.ok(text.includes(label), label);
+    assert.doesNotMatch(html, /Улучшить|<button[^>]*>\+1|<form/);
+    const summary = render();
+    assert.match(summary, /Макс\. здоровье/);
+    assert.match(summary, /Макс\. мана/);
+    assert.doesNotMatch(summary, /9\/11|5\/9|Улучшить/);
+});
+
 test("форма изменения баланса открывается в режиме начисления, сумма пуста, история только для администратора", async () => {
     const { BalanceDialog } = await vite.ssrLoadModule("/src/pages/Admin/groups/StudentBalances.tsx");
     const student = { id: 9, username: "red", first_name: "Саша", last_name: "Лис", steps: 4, coins: 5, points: 0 };

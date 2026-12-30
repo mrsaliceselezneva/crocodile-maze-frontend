@@ -12,9 +12,11 @@
 .positions-list { overflow: auto; max-height: clamp(240px, 42dvh, 546px); scrollbar-width: thin; }
 .positions-list h3 { margin-bottom: 10px; color: var(--color-accent-text); }
 .positions-list ul { display: grid; list-style: none; gap: 5px; padding: 0; margin: 0; }
+.positions-list li { display: flex; align-items: center; min-width: 0; }
 .positions-list ul + ul { border-top: 1px solid var(--rim); padding-top: 9px; margin-top: 9px; }
 .position-row {
     display: grid;
+    min-width: 0;
     width: 100%;
     grid-template-columns: 35px minmax(0, 1fr) auto;
     gap: 8px;

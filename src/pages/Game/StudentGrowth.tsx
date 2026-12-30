@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { statKeys } from "@/components/combatStats";
+import { statIcons, statKeys } from "@/components/combatStats";
 import Icon from "@/components/Controls/Icon";
 import { account, common, items } from "@/i18n";
 import text from "@/i18n/ru/game.json";
@@ -9,7 +9,7 @@ import { queueInterval, type StudentStats, type Upgrade } from "./model";
 
 const labels = { ...items.stats, max_health: text.health, max_mana: items.effects.mana };
 const parameters: Upgrade[] = ["max_health", "max_mana", ...statKeys];
-const icons = { max_health: "heart", max_mana: "mana", strength: "sword", dexterity: "bolt", intellect: "brain" } as const;
+const icons = { max_health: "heart", max_mana: "mana", ...statIcons } as const;
 const plural = new Intl.PluralRules("ru");
 
 function price(points: number) {

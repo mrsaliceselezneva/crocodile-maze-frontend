@@ -12,6 +12,7 @@ import text from "@/i18n/ru/groups.json";
 import { defaultPageSize, pageCount } from "@/pagination";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
 import type { Assignment as Game } from "../../Game/model";
+import StudentStatsButton from "../StudentStatsButton";
 import type { GroupDialog } from "./GroupDialogs";
 import { PlayLink } from "./GroupGames";
 import StudentBalances, { type GrantHandler } from "./StudentBalances";
@@ -181,7 +182,12 @@ export default function GroupDetails({ userId, group, games = [], teacher, busy,
                                 {students.rows.map(student => (
                                     <tr key={student.id}>
                                         <th scope="row"><div className="group-student">
-                                            <DiceAvatar avatar={student.avatar} />{fullName(student)}
+                                            <DiceAvatar avatar={student.avatar} />
+                                            <div>{fullName(student)}
+                                                {student.can_view_stats !== false && (!teacher || group.teacher?.id === userId) &&
+                                                    <StudentStatsButton userId={userId} student={student} groupId={group.id}
+                                                        assignmentId={selected?.id} />}
+                                            </div>
                                         </div></th>
                                         <td><CodeforcesHandle username={student.username} /></td>
                                         <td><StudentBalances groupId={group.id} student={student}

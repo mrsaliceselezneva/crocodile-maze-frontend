@@ -4,6 +4,7 @@ import { usePopover } from "@/components/Controls/usePopover";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { adminUsers as text } from "@/i18n";
 import CodeforcesHandle from "../../AccountPage/CodeforcesHandle";
+import StudentStatsButton from "../StudentStatsButton";
 import { rowActions, type AdminUser, type RowAction, type SortColumn, type UserDialogState, type UserFilter } from "./users";
 
 const actionIcons: Record<RowAction, IconName> = {
@@ -108,7 +109,9 @@ export default function UsersTable({ rows, adminId, onOpen, order, descending, o
                             <CodeforcesHandle username={row.username} />
                             {row.id === adminId && <small>{text.self}</small>}
                         </td>
-                        <td>{text.roles[row.role]}</td>
+                        <td>{text.roles[row.role]}
+                            {row.role === "STUDENT" && <StudentStatsButton userId={adminId} student={row} />}
+                        </td>
                         <td><RowActions row={row} onOpen={onOpen} adminId={adminId} /></td>
                     </tr>
                 ))}

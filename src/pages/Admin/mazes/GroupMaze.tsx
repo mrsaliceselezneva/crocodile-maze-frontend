@@ -7,6 +7,7 @@ import Search from "@/components/Controls/Search";
 import { DiceAvatar } from "@/components/DiceAvatar/DiceAvatar";
 import { common, mazes } from "@/i18n";
 import text from "@/i18n/ru/groups.json";
+import StudentStatsButton from "../StudentStatsButton";
 import { fullName } from "../groups/model";
 import { encounterOwner, fetchPositions, groupGrid, positionStatus, studentsByCell, type GroupMap, type Player } from "../groups/positions";
 import { Parameters } from "./BoardPanel";
@@ -92,6 +93,8 @@ export default function GroupMaze({ header, userId, maze, map }: Props) {
                     <small data-battle={player.in_battle || player.respawn_pending}>{status}</small>
                 </span>
             </button>
+            {player.can_view_stats !== false && <StudentStatsButton userId={userId} student={player}
+                groupId={map.groupId} assignmentId={map.assignmentId} compact />}
         </li>;
     }
 

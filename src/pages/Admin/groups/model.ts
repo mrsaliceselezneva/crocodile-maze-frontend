@@ -16,6 +16,7 @@ export type GroupRow = {
 };
 export type Student = Person & {
     avatar?: Avatar | null;
+    can_view_stats?: boolean;
     steps: number;
     coins: number;
     points: number;

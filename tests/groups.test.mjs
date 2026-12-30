@@ -352,6 +352,30 @@ test("контроль ответа охватывает чужую группу
     ]) assert.throws(() => readGroup({ ...group, ...fields }));
 });
 
+test("администратор читает характеристики из списка пользователей, учитель — только через группу", async t => {
+    const { fetchStudentStats } = await import("../src/pages/Admin/studentStats.ts");
+    const stats = { strength: 4, dexterity: 7, intellect: 12, points: 2, in_battle: false,
+        max_health: 10, health_limit: 11, health: null, max_mana: 8, mana_limit: 9, mana: null };
+    const run = { ...stats, health: 0, mana: 5 };
+    const { client, calls } = api(t, stats, stats, run);
+    const signal = new AbortController().signal;
+    const read = (groupId, assignmentId) => fetchStudentStats(client, 1, student.id, signal, groupId, assignmentId);
+    assert.deepEqual(await read(), stats);
+    assert.deepEqual(await read(group.id), stats);
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role: "TEACHER" }, access: "token" });
+    assert.deepEqual(await read(group.id, map.id), run);
+    await assert.rejects(read());
+    for (const role of ["STUDENT", "GUEST"]) {
+        client.setQueryData(sessionQuery.queryKey, { user: { id: 1, role }, access: "token" });
+        await assert.rejects(read(group.id));
+    }
+    assert.deepEqual(calls.map(call => [call.method, call.url]), [
+        ["GET", "/api/admin/users/8/stats/"],
+        ["GET", "/api/admin/groups/12/students/8/stats/"],
+        ["GET", "/api/admin/groups/12/students/8/stats/?assignment_id=7"],
+    ]);
+});
+
 test("карта запрашивает позиции только для своего назначения и проверяет все три идентификатора", async t => {
     const { fetchPositions, readPositions, mapLink } = await import("../src/pages/Admin/groups/positions.ts");
     const target = { groupId: group.id, mazeId: map.maze_id, assignmentId: map.id };
