@@ -81,6 +81,7 @@ export function gameApi(client: QueryClient, userId: number) {
                 if (response.status === 409 && data?.code === "busy_cell") throw new BusyCellError(message);
                 throw new Error(message || text.error);
             }
+            if (data.guidance) data.guidance.receivedAt = Date.now();
             return data;
         });
     }
@@ -104,7 +105,7 @@ export function gameApi(client: QueryClient, userId: number) {
         action: (id: number, command: Action, revision: number) =>
             request<Run>(`${id}/action`, undefined, {
                 revision, action: command.action,
-                ...(["PITCH", "RAISE", "SUMMON", "USE", "ATTACK", "CAST", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
+                ...(["PITCH", "RAISE", "SUMMON", "GUIDANCE", "USE", "ATTACK", "CAST", "GUARD", "SWAP", "TAKE", "LEAVE", "BUY"].includes(command.action) && "item_id" in command
                     && { item_id: command.item_id }),
                 ...(command.action === "FORGE" && {
                     item_id: command.item_id, sword_id: command.sword_id, shield_id: command.shield_id, confirmed: command.confirmed,

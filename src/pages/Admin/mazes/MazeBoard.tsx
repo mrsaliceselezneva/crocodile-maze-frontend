@@ -4,9 +4,10 @@ import { mazes as text } from "@/i18n";
 import groups from "@/i18n/ru/groups.json";
 import PositionMarkers, { type Tracking } from "./PositionMarkers";
 import { Inspection } from "./BoardPanel";
-import { drawField, drawMini } from "./draw";
+import { drawField, drawMini, routePath } from "./draw";
 import { baseScale, maxScale, screenRow, viewport, zoomAt, type View, type WindowRect } from "./geometry";
 import { coordinates, edgeAt, isEncounter, setCell, toggleWall, type Direction, type MazeGrid } from "./model";
+import { editorRoute } from "./route";
 import { useBoardNavigation } from "./useBoardNavigation";
 import "./MazeBoard.css";
 
@@ -28,15 +29,17 @@ export function Tool({ name, label, action, disabled, pressed }: {
         aria-pressed={pressed} disabled={disabled} onClick={action}><Icon name={name} /></button>;
 }
 
-function MiniMap({ grid, view, move }: { grid: MazeGrid; view: WindowRect; move: (v: View) => void }) {
+function MiniMap({ grid, view, move, path }: {
+    grid: MazeGrid; view: WindowRect; move: (v: View) => void; path?: Path2D;
+}) {
     const canvas = useRef<HTMLCanvasElement>(null);
     useLayoutEffect(() => {
         const node = canvas.current!;
-        const observer = new ResizeObserver(() => drawMini(node, grid));
+        const observer = new ResizeObserver(() => drawMini(node, grid, path));
         observer.observe(node);
-        drawMini(node, grid);
+        drawMini(node, grid, path);
         return () => observer.disconnect();
-    }, [grid]);
+    }, [grid, path]);
 
     function jump(event: PointerEvent<HTMLCanvasElement>) {
         const rect = event.currentTarget.getBoundingClientRect();
@@ -70,6 +73,13 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
     const [pan, setPan] = useState(false);
     const [full, setFull] = useState(false);
     const [panel, setPanel] = useState(false);
+    const [showPath, setShowPath] = useState(false);
+    const pathLabel = showPath ? text.hidePath : text.showPath;
+    const route = useMemo(() => {
+        if (!showPath) return;
+        const cells = editorRoute(grid);
+        return typeof cells === "string" ? { error: cells } : { path: routePath(grid, cells), steps: cells.length - 1 };
+    }, [grid, showPath]);
     const [inspecting, setInspecting] = useState(false);
     const [size, setSize] = useState({ width: 400, height: 300 });
     const [camera, move] = useState<View>(() => ({
@@ -155,7 +165,7 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
 
     useLayoutEffect(() => {
         drawField(field.current!, grid, objects, view, editable || inspected || tracking?.target || tracking?.cell != null
-            ? selected : null, highlight, gutter);
+            ? selected : null, highlight, gutter, route?.path);
     });
 
     useLayoutEffect(() => {
@@ -213,24 +223,39 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
             }}>
             <div className="admin-panel board-main">
                 <div className="board-tools">
-                    {!full && <><span className="board-size" title={text.fieldSize}>
-                        <Icon name="ruler" />{grid.width} × {grid.height}</span>
-                        {tools}
-                        <Tool name="pan" label={text.pan} pressed={pan} action={() => { setPan(!pan); setHover(null); }} />
-                    </>}
-                    {full && <Tool name="panel" pressed={panel} label={editable ? text.cellType : tracking ? groups.students : text.parameters}
-                        action={() => setPanel(!panel)} />}
-                    <div className="board-zoom">
-                        <Tool name="minus" label={text.zoomOut} disabled={view.scale <= Math.min(12, view.fit)}
-                            action={() => zoom(.8)} />
-                        <button className="maze-button" type="button" aria-label={text.fit} title={text.fit}
-                            onClick={() => moveByHand({ x: grid.width / 2, y: grid.height / 2, scale: view.fit })}>
-                            {Math.round(view.scale / baseScale * 100)}%
-                        </button>
-                        <Tool name="plus" label={text.zoomIn} disabled={view.scale >= maxScale} action={() => zoom(1.25)} />
+                    {(!full || !tracking) && <div className="board-overview">
+                        {!full && <span className="board-size" title={text.fieldSize}>
+                            <Icon name="ruler" />{grid.width} × {grid.height}</span>}
+                        {!tracking && <button className="maze-button board-route" type="button" aria-pressed={showPath}
+                            aria-label={pathLabel} title={route?.path ? text.pathSteps + " · " + route.steps : pathLabel}
+                            onClick={() => setShowPath(!showPath)}>
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em" fill="none"
+                                stroke="currentColor" strokeWidth="1.8">
+                                <circle cx="5" cy="19" r="2.5" /><circle cx="19" cy="5" r="2.5" />
+                                <path d="M7.5 19h9a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7h9" />
+                            </svg>
+                            <span>{pathLabel}</span>
+                        </button>}
+                    </div>}
+                    <div className="board-actions">
+                        {!full && <>
+                            {tools}
+                            <Tool name="pan" label={text.pan} pressed={pan} action={() => { setPan(!pan); setHover(null); }} />
+                        </>}
+                        {full && <Tool name="panel" pressed={panel} label={editable ? text.cellType : tracking ? groups.students : text.parameters}
+                            action={() => setPanel(!panel)} />}
+                        <div className="board-zoom">
+                            <Tool name="minus" label={text.zoomOut} disabled={view.scale <= Math.min(12, view.fit)}
+                                action={() => zoom(.8)} />
+                            <button className="maze-button" type="button" aria-label={text.fit} title={text.fit}
+                                onClick={() => moveByHand({ x: grid.width / 2, y: grid.height / 2, scale: view.fit })}>
+                                {Math.round(view.scale / baseScale * 100)}%
+                            </button>
+                            <Tool name="plus" label={text.zoomIn} disabled={view.scale >= maxScale} action={() => zoom(1.25)} />
+                        </div>
+                        <Tool name={full ? "collapse" : "expand"} label={full ? text.collapse : text.fullscreen}
+                            action={() => { setFull(!full); setPanel(false); setPan(false); setHover(null); }} />
                     </div>
-                    <Tool name={full ? "collapse" : "expand"} label={full ? text.collapse : text.fullscreen}
-                        action={() => { setFull(!full); setPanel(false); setPan(false); setHover(null); }} />
                 </div>
                 <div className="board-viewport">
                     <canvas className="board-field" tabIndex={0} ref={field}
@@ -238,6 +263,7 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
                         aria-description={editable ? text.keyboard : undefined}
                         style={{ cursor: pan || (!editable && !highlight) ? "grab" : highlight?.edge ? "crosshair" : "pointer" }}
                         {...handlers} onKeyDown={keyDown} />
+                    {route?.error && <span className="board-route-error" role="status">{route.error}</span>}
                     {tracking && <PositionMarkers tracking={tracking} grid={grid} view={view}
                         gutter={gutter} objects={objects} hover={hover?.index} />}
                 </div>
@@ -250,7 +276,7 @@ export default function MazeBoard({ userId, grid, selected, onSelect, onChange, 
                         <button className="maze-button" type="button" onClick={() => setInspecting(true)}>
                             <Icon name="eye" />{groups.showObject}
                         </button>}
-                    {!tracking && <MiniMap grid={grid} view={view} move={move} />}
+                    {!tracking && <MiniMap grid={grid} view={view} move={move} path={route?.path} />}
                 </aside>
             )}
         </section>

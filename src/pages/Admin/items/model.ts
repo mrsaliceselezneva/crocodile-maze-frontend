@@ -1,8 +1,9 @@
 import { validAllowedStats, validStat, type Stat } from "../../../components/combatStats.ts";
 import {
-    automaticSpell, codePattern, displayItem, hasDamage, hasDefense, itemAction, spellOnly, validArmorPart, validateItemFields, validMagic, weaponStats,
+    automaticSpell, codePattern, displayItem, guidanceStats, hasDamage, hasDefense, itemAction, spellOnly,
+    validArmorPart, validateItemFields, validMagic, weaponStats,
 } from "../../../components/ItemCard/item.ts";
-import type { Category, GameItem, Rarity } from "../../../components/ItemCard/item.ts";
+import type { Category, GameItem, MagicEffect, Rarity } from "../../../components/ItemCard/item.ts";
 import { isSummon, summonMana } from "../../../components/ItemCard/companion.ts";
 import { items as text } from "../../../i18n/index.ts";
 import { catalogRequest, type SavedTemplate } from "../catalog/requests.ts";
@@ -47,7 +48,7 @@ export function readItem(item: Item): Item {
     return { ...result, allowed_stats: weaponStats(result) };
 }
 
-export function categoryDefaults(category: GameItem["category"]) {
+export function categoryDefaults(category: GameItem["category"], previous?: Draft) {
     const allowed_stats: Stat[] = category === "WEAPON" ? ["strength"] : category === "SPELL" ? ["intellect"] : [];
     return {
         allowed_stats,
@@ -56,8 +57,20 @@ export function categoryDefaults(category: GameItem["category"]) {
         magic_effect: "" as const,
         mana_cost: category === "SPELL" ? 1 : 0,
         defense: hasDefense(category) ? 1 : null,
+        ...(previous?.magic_effect === "GUIDANCE" && { rarity: "RARE" as const }),
         ...(category === "SHIELD" && { size: "SMALL" as const }),
         ...(category === "SPELL" && { action_type: "QUICK" as const, size: "SMALL" as const, effects: [] }),
+    };
+}
+
+export function magicDefaults(values: Draft, effect: MagicEffect | ""): Partial<Draft> {
+    if (effect === "GUIDANCE") return { magic_effect: effect, damage: 0, ...guidanceStats };
+    const spell = values.category === "SPELL";
+    return {
+        magic_effect: effect,
+        mana_cost: isSummon(effect) ? summonMana(effect) : spell || effect ? values.mana_cost || 1 : 0,
+        ...(spell && { damage: automaticSpell(effect) ? 0 : values.damage || 1 }),
+        ...(values.magic_effect === "GUIDANCE" && { rarity: "RARE" }),
     };
 }
 
@@ -123,7 +136,10 @@ export function validateDraft(draft: Draft) {
     else if (isSummon(draft.magic_effect) && draft.mana_cost !== summonMana(draft.magic_effect)) {
         errors.mana_cost = draft.magic_effect === "FORGED" ? text.freeForge : text.summonCost;
     }
-    else if (!validMagic(draft)) errors.mana_cost = draft.magic_effect || draft.category === "SPELL" ? text.statRange : text.noMagicCost;
+    else if (!validMagic(draft)) {
+        if (draft.magic_effect === "GUIDANCE") errors.magic_effect = text.guidanceRules;
+        else errors.mana_cost = draft.magic_effect || draft.category === "SPELL" ? text.statRange : text.noMagicCost;
+    }
     if (hasDefense(draft.category) && !validStat(draft.defense)) errors.defense = text.statRange;
     const seen = new Set<string>();
     draft.effects.forEach(({ code, value }, i) => {

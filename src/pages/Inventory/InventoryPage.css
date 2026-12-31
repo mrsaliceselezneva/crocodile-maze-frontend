@@ -118,6 +118,7 @@
 
 .gear-piece[data-rarity="UNCOMMON"] { --edge: #809969; }
 .gear-piece[data-rarity="RARE"] { --edge: #d3a758; }
+.gear-piece[data-rarity="LEGENDARY"] { --edge: #ffe597; }
 .gear-piece > * { pointer-events: none; }
 .gear-piece[draggable="false"] { cursor: pointer; }
 .gear-piece:disabled { cursor: progress; }
@@ -183,6 +184,7 @@
 .gear-row[data-book] .gear-empty { font-size: 14px; color: #a7bbd0; border-color: #445871; }
 .gear-row[data-book] .gear-piece { flex-direction: column; gap: 5px; }
 .gear-row[data-book] .gear-art { width: 100%; background: radial-gradient(ellipse, #36485e, #212d3e); }
+.gear-piece[data-rarity="LEGENDARY"] .gear-art { background: radial-gradient(ellipse, #176164, #142435); }
 .gear-row[data-book] .gear-description { width: 100%; text-align: center; overflow-wrap: anywhere; }
 .gear-row[data-book] .gear-description small { padding: 0; }
 .gear-row[data-book] .gear-description strong { font-size: clamp(13px, 2.4cqi, 18px); white-space: normal; }

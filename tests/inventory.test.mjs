@@ -59,6 +59,17 @@ test("книга хранит только свитки, большой зани
     client.clear();
 });
 
+test("Путеводная звезда сохраняет легендарную редкость в книге и показывает срок действия", async t => {
+    const star = { ...staff, name: "Путеводная звезда", category: "SPELL", magic_effect: "GUIDANCE", mana_cost: 5,
+        rarity: "LEGENDARY", damage: 0, allowed_stats: ["intellect"], action_type: "QUICK" };
+    const { client } = api(t, Response.json({ items: [entry(1, "spell_2", star)] }));
+    const { items: [scroll] } = await inventoryRequest(client, 8);
+    assert.deepEqual(scroll.item, star);
+    assert.deepEqual(occupiedSlots(scroll), ["spell_2", "spell_3"]);
+    assert.equal(itemStat(scroll.item), "Путь на 1 ч");
+    client.clear();
+});
+
 test("при смене оружия обе руки освобождаются для одного экземпляра посоха", () => {
     const pair = [entry(1, "right_hand"), entry(2, "left_hand")];
     const both = entry(3, "left_hand", staff);

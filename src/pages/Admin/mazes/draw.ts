@@ -21,6 +21,36 @@ function symbol(ctx: CanvasRenderingContext2D, item: MazeObject, x: number, y: n
     ctx.restore();
 }
 
+// Путь хранится в координатах клеток. При сдвиге и зуме меняется только
+// преобразование холста. Оставляем просветы вокруг значков объектов.
+export function routePath(grid: MazeGrid, route: number[]) {
+    const occupied = new Set(grid.objects.map(cell => cell.index));
+    const path = new Path2D();
+    for (let i = 1; i < route.length; i++) {
+        const from = route[i - 1], to = route[i];
+        const x = from % grid.width + .5, y = screenRow(from, grid) + .5;
+        const dx = to % grid.width - from % grid.width;
+        const dy = screenRow(to, grid) - screenRow(from, grid);
+        if (occupied.has(from)) path.moveTo(x + dx * .3, y + dy * .3);
+        const length = occupied.has(to) ? .7 : 1;
+        path.lineTo(x + dx * length, y + dy * length);
+    }
+    return path;
+}
+
+function drawRoute(ctx: CanvasRenderingContext2D, path: Path2D, dx: number, dy: number) {
+    ctx.save();
+    ctx.scale(dx, dy);
+    const width = Math.max(.11, Math.min(.64, 1.6 / Math.min(dx, dy)));
+    ctx.lineWidth = width * 1.65;
+    ctx.strokeStyle = "#123e3c";
+    ctx.stroke(path);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = "#71f4d3";
+    ctx.stroke(path);
+    ctx.restore();
+}
+
 export function prepare(canvas: HTMLCanvasElement) {
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(canvas.clientWidth * ratio);
@@ -40,7 +70,7 @@ export function prepare(canvas: HTMLCanvasElement) {
 // Рисуем только видимые строки и столбцы, независимо от размеров всей карты.
 export function drawField(
     canvas: HTMLCanvasElement, grid: MazeGrid, objects: Map<number, MazeObject>, view: WindowRect,
-    selected: number | null, hover: Hit | null, gutter: number,
+    selected: number | null, hover: Hit | null, gutter: number, path?: Path2D,
 ) {
     const ctx = prepare(canvas);
     const { left, top, scale: s, cols, rows } = view;
@@ -91,6 +121,7 @@ export function drawField(
             }
         }
     }
+    if (path) drawRoute(ctx, path, s, s);
     if (grid.doors_enabled) for (const { a, b, key, symbol } of grid.doors ?? []) {
         const mark = doorSymbols[symbol];
         const x = ((a % grid.width + b % grid.width) / 2 + .5) * s;
@@ -145,7 +176,7 @@ export function drawField(
     }
 }
 
-export function drawMini(canvas: HTMLCanvasElement, grid: MazeGrid) {
+export function drawMini(canvas: HTMLCanvasElement, grid: MazeGrid, path?: Path2D) {
     const ctx = prepare(canvas);
     const dx = canvas.clientWidth / grid.width, dy = canvas.clientHeight / grid.height;
     ctx.fillStyle = floor;
@@ -162,6 +193,7 @@ export function drawMini(canvas: HTMLCanvasElement, grid: MazeGrid) {
         if (grid.walls[i] & 1) ctx.fillRect(x + dx - .5, y, 1, dy);
         if (grid.walls[i] & 2) ctx.fillRect(x, y, dx, 1);
     }
+    if (path) drawRoute(ctx, path, dx, dy);
     const size = Math.min(dx, dy);
     const dot = Math.max(2, size * .6);
     const endpoints: MazeObject[] = [];

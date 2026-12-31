@@ -47,6 +47,18 @@ test("редакторы и карточки показывают выбор х�
     assert.match(scroll, /Холод · Мана −1/);
     assert.match(scroll, /Ловкость −2/);
 
+    const star = { ...spell, magic_effect: "GUIDANCE", mana_cost: 5, damage: 0, size: "LARGE", rarity: "LEGENDARY" };
+    const starFields = render(ItemFields, { ...props, values: star });
+    assert.match(starFields, /id="item_rarity"[^>]*disabled=""[^>]*><span>Легендарный/);
+    assert.match(starFields, /id="item_size"[^>]*disabled=""[^>]*><span>Большой/);
+    assert.match(starFields, /id="item_mana_cost"[^>]*readOnly=""[^>]*value="5"/);
+    assert.match(starFields, /Путеводная звезда/);
+    assert.doesNotMatch(starFields, /item_damage|item_allowed_stats/);
+    const starCard = render(ItemCard, { item: star });
+    assert.match(starCard, /Легендарный.*Вне боя.*Мана −5/);
+    assert.match(starCard, /следующий шаг к финишу с учётом ключей.*час реального времени/);
+    assert.doesNotMatch(starCard, /Урон|Характеристики атаки|d20/);
+
     const monster = {
         ...createMonster({ mode: "create" }), id: 8, name: "Страж", image: null, updated_at: "2026-12-21",
         strength: 2147483647, dexterity: 50000, intellect: 88, radius: 40000,

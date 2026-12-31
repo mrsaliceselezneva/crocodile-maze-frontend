@@ -6,6 +6,14 @@
     --rarity: #eab958;
 }
 
+.item-card[data-rarity="LEGENDARY"] {
+    --rarity: #ffe597;
+}
+
+.item-card[data-rarity="LEGENDARY"] .item-card__art {
+    background: radial-gradient(ellipse at 50% 55%, #166266, #142435 68%, #101821);
+}
+
 .item-card {
     --rarity: #9da4ac;
     overflow: hidden;

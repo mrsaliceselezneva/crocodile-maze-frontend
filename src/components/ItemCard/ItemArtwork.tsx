@@ -14,6 +14,26 @@ const seals = {
 };
 
 function Illustration({ category, size, armor_part, magic_effect }: Props["item"]) {
+    if (magic_effect === "GUIDANCE") return <g>
+        <g transform="rotate(-12 48 48)">
+            <path fill="#b67837" d="M25 10a8 8 0 0 0 0 16h48V10Z"/>
+            <path fill="#ffe7a6" d="M25 10h47q9 0 9 9v59q0 8-9 8H32V18q0-6-7-8Z"/>
+            <path fill="#1b696a" stroke="#ac6d2b" strokeWidth="1.5" d="M37 15H74V77H37Z"/>
+            <path fill="#de9d46" d="M72 86H23a8 8 0 0 1 0-16h49a8 8 0 0 0 0 16Z"/>
+            <path fill="none" stroke="#ffdf8d" d="M22 74h38M65 17h5v7"/>
+            <path fill="#17676c" stroke="#322a22" d="M43 59l-4 30 11-8 11 8-3-30Z"/>
+        </g>
+        <circle fill="#12354b" stroke="#77471b" cx="49" cy="46" r="23"/>
+        <circle fill="none" stroke="#ffca57" cx="49" cy="46" r="21"/>
+        <circle fill="none" stroke="#9feadf" strokeDasharray="1 5.28" strokeWidth="1.5" cx="49" cy="46" r="18"/>
+        {[0, 90, 180, 270].map(angle => <g key={angle} transform={`rotate(${angle} 49 46)`}>
+            <path fill="#e5992a" stroke="#673a1b" strokeWidth="1.5" d="M49 46 36 33 53 40Z"/>
+            <path fill="#ffe68a" stroke="#673a1b" strokeWidth="1.5" d="M49 19 56 46H42Z"/>
+            <path fill="#ed9f25" stroke="none" d="M49 22v24h6Z"/>
+        </g>)}
+        <circle fill="#34c8c1" stroke="#805124" cx="49" cy="46" r="6.5"/>
+        <path stroke="none" fill="#fffad0" d="m47 42 4 1-5 4-1-3ZM12 30l2 7 6 2-6 2-2 7-2-7-6-2 6-2ZM85 9l2 6 5 2-5 2-2 6-2-6-5-2 5-2Z"/>
+    </g>;
     if (armor_part === "HELMET") return <g>
         <path fill="#576c78" d="M16 43C16 1 80 1 80 43L84 74 61 85 48 69 35 85 12 74Z"/>
         <path fill="#90a5a9" d="M17 42Q21 9 48 11L43 48 25 58Z"/>

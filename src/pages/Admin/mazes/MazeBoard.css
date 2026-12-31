@@ -29,10 +29,19 @@
 
 .board-tools {
     gap: 9px;
+    flex-wrap: wrap;
     border-bottom: 1px solid var(--rim);
     padding-bottom: 14px;
 }
 
+.board-overview, .board-actions {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+}
+
+.board-overview { flex: 1 0 auto; }
+.board-actions { margin-left: auto; flex-wrap: wrap; }
 .board-size {
     gap: 10px;
     margin-right: auto;
@@ -45,6 +54,30 @@
     background: #39462f;
     border-color: var(--color-accent);
     color: var(--color-accent-text);
+}
+
+.board-tools .board-route { min-width: 146px; }
+.board-tools .board-route[aria-pressed="true"] {
+    background: #183c36;
+    border-color: #56bca4;
+    color: #71f4d3;
+}
+
+.board-route-error {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    padding: 7px 12px;
+    width: max-content;
+    max-width: calc(100% - 20px);
+    border-radius: 9px;
+    border: 1px solid #a5804a;
+    background: #28241df5;
+    color: #ffda97;
+    font-size: 14px;
+    text-align: center;
 }
 
 .board-zoom {
@@ -171,7 +204,7 @@
 @media (max-width: 1070px) {
     .maze-board { gap: 12px; }
     .maze-board .board-main { padding: 12px; }
-    .board-tools { gap: 4px; flex-wrap: wrap; }
+    .board-tools { gap: 4px; }
     .board-size { font-size: 14px; }
     .board-size svg { display: none; }
     .board-tools .maze-button--icon { width: 34px; }
@@ -191,6 +224,7 @@
     .board-size { flex: 1; }
     .maze-board .board-main { padding: 8px; gap: 8px; }
     .board-tools .maze-button--icon { width: 31px; min-height: 36px; }
+    .board-tools .board-route { min-width: 136px; min-height: 36px; padding: 6px 8px; font-size: 13px; }
     .board-zoom .maze-button { min-height: 34px; }
     .board-zoom .maze-button:nth-child(2) { width: 45px; font-size: 12px; }
 }
@@ -198,9 +232,8 @@
     .board-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .board-size { font-size: 12px; }
     .board-tools { gap: 3px; }
-}
-@media (max-width: 358px) {
-    .board-size { flex-basis: 100%; }
+    .maze-board--full .board-route { min-width: 36px; padding: 0; }
+    .maze-board--full .board-route span { display: none; }
 }
 
 html:has(.maze-board--full) { overflow: hidden; }

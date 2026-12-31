@@ -172,7 +172,7 @@ export type CardAction = { action: "DODGE" | "DEFEND" | "FLEE" }
     | { action: "SWAP"; item_id: number; hand_id: number };
 export type CompanionAction = "COMPANION_ATTACK" | "COMPANION_GUARD";
 export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "SAVE_CAMP" | "SKIP_CAMP" | "DISMISS" | CompanionAction }
-    | { action: "PITCH" | "RAISE" | "SUMMON"; item_id: number }
+    | { action: "PITCH" | "RAISE" | "SUMMON" | "GUIDANCE"; item_id: number }
     | { action: "FORGE"; item_id: number; sword_id: number; shield_id: number; confirmed: true }
     | { action: "BUY"; item_id: number; offer_index: number }
     | { action: "LEAVE"; item_id: number }
@@ -180,6 +180,12 @@ export type Action = CardAction | { action: "OPEN" | "RESPAWN" | "END_TURN" | "S
 export type Command = { direction: Direction } | Action | SquadCommand;
 
 export type Run = Assignment & {
+    guidance?: {
+        direction: Direction | null;
+        until: string;
+        server_time: string;
+        receivedAt?: number;
+    };
     locks?: {
         keys: DoorSymbol[];
         found: DoorSymbol | null;
@@ -214,6 +220,13 @@ export type Run = Assignment & {
     log: string[];
     rolls: Roll[];
 };
+
+// Время на устройстве может отличаться от серверного. Перезагрузка не даёт новый час.
+export function guidanceDeadline(hint: Run["guidance"]) {
+    if (!hint) return 0;
+    const end = Date.parse(hint.until);
+    return hint.receivedAt == null ? end : hint.receivedAt + (end - Date.parse(hint.server_time));
+}
 
 export function runInterval(run?: Run, now = Date.now()) {
     const interval = refreshInterval(run?.shop, now, run?.movement_locked_until);
@@ -333,6 +346,7 @@ export function spellCostError(spell: Spell, hero: Hero) {
 
 export function spellBlocked(spell: Spell, hero: Hero, battle: Battle) {
     const effect = spell.magic_effect;
+    if (effect === "GUIDANCE") return text.starOutside;
     if (isSummon(effect)) return effect === "RAISE" ? text.onlyAtBones : text.companion.onlyOutside;
     if (effect && automaticSpell(effect)) {
         const friendly = battle.hero_effects ?? [];
@@ -410,6 +424,12 @@ export function canPlay(run: Run, command: Command, userId?: number): boolean {
         item => item.item_id === command.item_id && item.hand_id === command.hand_id);
     if (run.encounter) return false;
     switch (command.action) {
+        case "GUIDANCE": {
+            const spell = run.hero.spells?.find(option => option.id === command.item_id);
+            return !!run.started && !run.camping && !run.battle && !run.movement_locked_until
+                && run.steps > 0 && squadSteps(run.squad) !== 0 && guidanceDeadline(run.guidance) <= Date.now()
+                && spell?.magic_effect === "GUIDANCE" && !spellCostError(spell, run.hero);
+        }
         case "DISMISS": return !!run.started && !run.battle && !!run.hero.companion;
         case "RAISE":
         case "SUMMON":

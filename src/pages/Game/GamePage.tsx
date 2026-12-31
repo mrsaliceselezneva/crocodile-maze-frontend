@@ -155,7 +155,7 @@ function Play({ id, userId, queue, open, personal, groupId, back }: MazeListProp
                     <Merchant shop={run.shop} userId={userId} assignment={id} personal={personal} votePending={!!squad?.proposal}
                         coins={run.hero.coins} log={run.log} error={error} {...controls} />}
                 {!ended && <Summons run={run} groupId={groupId} {...controls} />}
-                <Passage run={run} busy={busy} userId={userId} onMove={direction => play({ direction })} />
+                <Passage run={run} busy={busy} userId={userId} act={play} />
                 {!ended && run.camping && <div className="game-panel game-rest" role="status">
                     <strong>{run.rest_at ? text.resting : cost ? text.companion.rested : text.rested}</strong>
                     {run.rest_at && cost && <span>{cost}</span>}

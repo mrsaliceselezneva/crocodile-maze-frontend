@@ -39,7 +39,7 @@ export default function ItemCard({ item, badge, footer }: Props) {
                         <dd>{Number.isFinite(stat) ? stat : "—"}</dd>
                     </dl>
                 )}
-                {automatic && <p>{text.noRoll}</p>}
+                {automatic && <p>{item.magic_effect === "GUIDANCE" ? text.outOfCombat : text.noRoll}</p>}
                 {!automatic && attack.length > 0 && <p title={text.allowedStatsHint}>
                     {text.fields.allowed_stats} · <b>{statNames(attack)}</b>
                 </p>}

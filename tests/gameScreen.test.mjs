@@ -102,6 +102,21 @@ test("экран ученика различает проход, сундук, �
     const trails = [...crossing.matchAll(/data-trail="(\w+)" opacity="([\d.]+)"/g)];
     assert.deepEqual(trails.map(([, dir]) => dir), ["UP", "RIGHT", "DOWN", "LEFT"]);
     assert.ok(trails.every(([, , opacity], i) => +opacity > 0 && (!i || +opacity < +trails[i - 1][2])));
+    const star = { ...hero, mana: 5, max_mana: 5, spells: [{ id: 2, name: "Звезда", magic_effect: "GUIDANCE", mana_cost: 5 }] };
+    const crossingWithStar = { hero: star, cell: "EMPTY", steps: 4, facing: "RIGHT", directions: ["RIGHT", "UP"] };
+    const idleStar = render(crossingWithStar);
+    assert.match(idleStar, /data-action="GUIDANCE"/);
+    assert.match(idleStar, /Зажечь звезду.*Путь на 1 ч · Мана −5/);
+    assert.doesNotMatch(idleStar, /data-guided/);
+    assert.doesNotMatch(render({ ...battle, hero: star }), /data-action="(GUIDANCE|CAST)"/);
+    const lit = render({ ...crossingWithStar, guidance: { direction: "UP", until: new Date(Date.now() + 120000).toISOString() } });
+    assert.match(lit, /Путеводная звезда.*Влево.*role="timer"/);
+    assert.match(lit, /data-direction="LEFT" data-guided="true" aria-label="Влево · Путеводная звезда"/);
+    assert.equal(lit.match(/data-guided="true"/g).length, 1);
+    assert.doesNotMatch(lit, /data-action="GUIDANCE"/);
+    const expired = render({ ...crossingWithStar, guidance: { direction: "UP", until: new Date(0).toISOString() } });
+    assert.doesNotMatch(expired, /data-guided|role="timer"/);
+    assert.match(expired, /data-action="GUIDANCE"/);
     const gates = render({
         steps: 4, facing: "RIGHT", directions: ["RIGHT"],
         locks: { keys: ["SUN"], found: "SUN", doors: [

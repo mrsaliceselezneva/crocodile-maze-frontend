@@ -1,0 +1,49 @@
+.game-turn .guidance {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    max-width: 100%;
+    padding: 8px 14px;
+    color: #f8dfab;
+    font-size: 14px;
+    border: 1px solid #b9914a;
+    border-radius: 14px;
+    background: linear-gradient(105deg, #343022, #162e2b);
+    box-shadow: inset 0 0 12px #e2a53515, 0 2px 6px #060c0960;
+}
+.game-turn button.guidance:enabled:is(:hover, :focus-visible) {
+    border-color: #ffdd8e;
+    background: linear-gradient(105deg, #4c4021, #224339);
+}
+.guidance strong { color: #fff4ce; }
+.guidance [role="timer"] {
+    border-left: 1px solid #b9914a80;
+    padding-left: 10px;
+    font-variant-numeric: tabular-nums;
+}
+.guidance__star { filter: drop-shadow(0 0 5px #ffb6328c); }
+.passage .passage__arrow[data-guided="true"] {
+    background: radial-gradient(ellipse, #ffc24355, #e699251f 58%, transparent 72%);
+}
+.passage .passage__arrow[data-guided="true"]::before,
+.passage .passage__arrow[data-guided="true"] .door-gate {
+    filter: sepia(1) saturate(4) brightness(1.6) drop-shadow(0 0 5px #ffb629);
+}
+.passage__arrow[data-guided="true"]::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(39px);
+    background: #ffedaa;
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    pointer-events: none;
+}
+@media (max-width: 400px) {
+    .game-turn .guidance { font-size: 13px; padding-inline: 8px; gap: 4px 6px; }
+    .guidance__star { width: 21px; }
+}

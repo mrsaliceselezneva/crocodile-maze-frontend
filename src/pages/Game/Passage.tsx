@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import deadEnd from "@/assets/maze/dead-end.png";
 import left from "@/assets/maze/left.png";
 import straight from "@/assets/maze/straight.png";
@@ -21,11 +21,39 @@ import doorText from "@/i18n/ru/doors.json";
 import { Door, Keyring } from "./Doors";
 import MiniMap from "./MiniMap";
 import Traces from "./Traces";
-import { directions, keys, mapDirection, passageIndex, squadBlocksMove, squadSteps, swipe, type Direction, type Run } from "./model";
+import { Guidance } from "./Guidance";
+import items from "@/i18n/ru/items.json";
+import {
+    directions, guidanceDeadline, keys, mapDirection, passageIndex, relativeDirection, squadBlocksMove, squadSteps, swipe,
+    type Command, type Direction, type Run,
+} from "./model";
 
 const artwork = [deadEnd, left, straight, leftUp, right, across, rightUp, crossroads];
 const overlays = { merchant, campfire, chest };
 type Gesture = { id: number; x: number; y: number; revision: number };
+
+function useGuidanceSeconds(hint: Run["guidance"]) {
+    const deadline = guidanceDeadline(hint);
+    const [, refresh] = useReducer(n => n + 1, 0);
+    useEffect(() => {
+        if (!deadline) return;
+        let timer: number;
+        function update() {
+            window.clearTimeout(timer);
+            refresh();
+            // При возврате из спящей вкладки сразу пересчитываем остаток по часам.
+            const left = deadline - Date.now();
+            if (left > 0) timer = window.setTimeout(update, left % 1000 || 1000);
+        }
+        update();
+        document.addEventListener("visibilitychange", update);
+        return () => {
+            window.clearTimeout(timer);
+            document.removeEventListener("visibilitychange", update);
+        };
+    }, [deadline]);
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+}
 
 function overlayFor(run: Run) {
     if (run.finished_at || run.closed) return;
@@ -65,8 +93,8 @@ export function PassageArt({ run, exits = visibleExits(run) }: { run: Run; exits
     </>;
 }
 
-export default function Passage({ run, busy, onMove, userId }: {
-    run: Run; busy: boolean; onMove: (direction: Direction) => void; userId: number;
+export default function Passage({ run, busy, act, userId }: {
+    run: Run; busy: boolean; act: (command: Command) => void; userId: number;
 }) {
     const gesture = useRef<Gesture | null>(null);
     const [blocked, setBlocked] = useState("");
@@ -75,6 +103,9 @@ export default function Passage({ run, busy, onMove, userId }: {
     const ended = !!run.finished_at || run.closed;
     const enabled = !ended && !busy && !run.movement_locked_until && !squadBlocksMove(run.squad) && run.steps > 0;
     const exits = visibleExits(run);
+    const seconds = useGuidanceSeconds(run.guidance);
+    const hint = run.guidance?.direction;
+    const guided = seconds && hint && run.directions.includes(hint) ? relativeDirection(hint, run.facing) : undefined;
     const voting = !!run.squad?.leader_id && run.squad.leader_id !== userId;
     const choice = run.squad?.signals?.find(signal => signal.student_id === userId)?.direction;
 
@@ -96,7 +127,7 @@ export default function Passage({ run, busy, onMove, userId }: {
                 { transform: `translate(${offset[direction]})`, opacity: .35 }, { transform: "none" }],
             { duration: 260, easing: "ease-out" });
         }
-        onMove(mapDirection(direction, run.facing));
+        act({ direction: mapDirection(direction, run.facing) });
     }
 
     useEffect(() => {
@@ -118,7 +149,8 @@ export default function Passage({ run, busy, onMove, userId }: {
         return () => window.removeEventListener("keydown", keydown);
     });
 
-    return (
+    return <>
+        {!ended && <Guidance run={run} busy={busy} act={act} seconds={seconds} direction={guided} />}
         <div className="passage">
             <div className="maze-deck passage__card" ref={card} data-tilt={enabled ? tilt : undefined}
                 data-blocked={!!blocked} data-active={enabled} aria-busy={busy}
@@ -152,7 +184,8 @@ export default function Passage({ run, busy, onMove, userId }: {
                 return <button type="button" className="passage__arrow" key={dir} data-direction={dir}
                     data-door={door?.symbol} title={door?.locked ? info + ". " + doorText.through : info}
                     data-proposed={run.squad?.proposal?.direction === mapDirection(dir, run.facing) || undefined}
-                    aria-label={info ? label + " · " + info : label}
+                    data-guided={guided === dir || undefined}
+                    aria-label={[label, info, guided === dir && items.magicEffects.GUIDANCE].filter(Boolean).join(" · ")}
                     aria-pressed={voting && !door?.locked ? choice === mapDirection(dir, run.facing) : undefined}
                     disabled={!enabled}
                     onMouseEnter={() => setTilt(dir)} onMouseLeave={() => setTilt(undefined)}
@@ -162,5 +195,5 @@ export default function Passage({ run, busy, onMove, userId }: {
             {!ended && (run.movement_locked_until ? <MovementLock /> :
                 !run.steps && <p className="game-note" role="status">{text.noSteps}</p>)}
         </div>
-    );
+    </>;
 }

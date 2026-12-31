@@ -62,7 +62,7 @@ export default function useRun(userId: number, id: number, entering: boolean, pe
     const query = useQuery<Run>({
         queryKey: key, retry: false, gcTime: 0,
         refetchInterval: ({ state }) => runInterval(state.data),
-        refetchOnWindowFocus: ({ state }) => state.data?.movement_locked_until || state.data?.squad ? "always" : true,
+        refetchOnWindowFocus: ({ state }) => state.data?.guidance || state.data?.movement_locked_until || state.data?.squad ? "always" : true,
         queryFn: async ({ signal }) => {
             const before = client.getQueryData<Run>(key);
             const starting = entering && !before?.started;

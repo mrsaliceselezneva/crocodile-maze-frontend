@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { codePattern } from "../src/components/ItemCard/item.ts";
 import { items } from "../src/i18n/index.ts";
 import {
-    categoryDefaults, imageRequest, initialDraft, listParams, normalizeDraft, readItem, templateRequest, validateDraft,
+    categoryDefaults, imageRequest, initialDraft, listParams, magicDefaults, normalizeDraft, readItem, templateRequest, validateDraft,
 } from "../src/pages/Admin/items/model.ts";
 
 const item = {
@@ -164,6 +164,30 @@ test("эффекты без броска ограничены заклинани
     }
 });
 
+test("Путеводная звезда закрепляет параметры свитка и не переносит легендарную редкость на другие предметы", () => {
+    const spell = { ...item, category: "SPELL", ...categoryDefaults("SPELL") };
+    const star = { ...spell, ...magicDefaults(spell, "GUIDANCE"), merchant_price: 150 };
+    const editor = { mode: "copy", item: readItem(star) };
+    assert.equal(editor.item.merchant_price, 150);
+    const draft = normalizeDraft(initialDraft(editor));
+    assert.deepEqual(validateDraft(draft), {});
+    const { body } = templateRequest(editor, draft);
+    assert.deepEqual([body.magic_effect, body.size, body.rarity, body.damage, body.mana_cost],
+        ["GUIDANCE", "LARGE", "LEGENDARY", 0, 5]);
+    assert.ok(!("merchant_price" in body));
+    for (const patch of [{ mana_cost: 1 }, { mana_cost: 6 }, { damage: 1 }, { size: "SMALL" }, { rarity: "RARE" },
+        { category: "WEAPON", damage: 2 }, { action_type: "FULL" }]) {
+        assert.throws(() => readItem({ ...star, ...patch }));
+        assert.ok(Object.keys(validateDraft({ ...draft, ...patch })).length);
+    }
+    const fire = { ...draft, ...magicDefaults(draft, "FIRE") };
+    assert.deepEqual([fire.rarity, fire.damage, fire.magic_effect], ["RARE", 1, "FIRE"]);
+    assert.deepEqual(validateDraft(fire), {});
+    const sword = { ...draft, category: "WEAPON", ...categoryDefaults("WEAPON", draft) };
+    assert.deepEqual([sword.rarity, sword.mana_cost, sword.magic_effect], ["RARE", 0, ""]);
+    assert.deepEqual(validateDraft(sword), {});
+});
+
 test("на экипировке расход маны разрешён только вместе с чарами", () => {
     for (const category of ["WEAPON", "ARMOR", "SHIELD"]) {
         const piece = { ...item, category, ...categoryDefaults(category), effects: [{ code: "mana", value: 1 }] };
@@ -300,8 +324,8 @@ test("архив открывается отдельно, фильтра акт�
     assert.equal(archive.get("is_archived"), "true");
 });
 
-test("доступны три редкости, правка имени старого предмета не меняет его свойства на сервере", () => {
-    assert.deepEqual(Object.keys(items.rarities), ["COMMON", "UNCOMMON", "RARE"]);
+test("легендарная редкость свитка не меняет старые предметы при правке имени", () => {
+    assert.deepEqual(Object.keys(items.rarities), ["COMMON", "UNCOMMON", "RARE", "LEGENDARY"]);
     for (const rarity of ["EPIC", "LEGENDARY"]) {
         const editor = { mode: "edit", item: readItem({ ...item, rarity, is_active: false }) };
         const draft = { ...initialDraft(editor), name: "Страж башни" };

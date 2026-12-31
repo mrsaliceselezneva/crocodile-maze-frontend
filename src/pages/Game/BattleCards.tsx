@@ -132,7 +132,8 @@ export default function BattleCards({ hero, battle, ...controls }: Props & { her
     });
     held.sort((a, b) => Number(a.entry?.slot === "left_hand") - Number(b.entry?.slot === "left_hand"));
 
-    const spells: Card[] = (hero.spells ?? []).filter(spell => !isSummon(spell.magic_effect)).map(spell => {
+    const spells: Card[] = (hero.spells ?? []).filter(spell =>
+        spell.magic_effect !== "GUIDANCE" && !isSummon(spell.magic_effect)).map(spell => {
         const entry = find(spell.id);
         const enchant = enchantment(spell, hero.mana);
         const automatic = automaticSpell(spell.magic_effect);

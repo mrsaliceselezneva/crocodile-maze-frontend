@@ -5,6 +5,7 @@ import { validAllowedStats, validStat, type Stat } from "../combatStats.ts";
 export const gameCategories = { ...text.categories, CONSUMABLE: text.potion, TENT: text.tent };
 export type MagicEffect = keyof typeof text.magicDescriptions;
 type SpecialSpell = Exclude<MagicEffect, "FIRE" | "COLD" | "THUNDER" | "POISON">;
+export const guidanceStats = { size: "LARGE", rarity: "LEGENDARY", mana_cost: 5 } as const;
 
 export function spellOnly(effect?: MagicEffect | ""): effect is SpecialSpell {
     return !!effect && !["FIRE", "COLD", "THUNDER", "POISON"].includes(effect);
@@ -67,7 +68,8 @@ export function itemAction(item: Pick<GameItem, "category" | "action_type">) {
     return item.category === "CONSUMABLE" || item.category === "SPELL" ? "QUICK" : item.action_type;
 }
 
-export function actionHint(item: Pick<GameItem, "category" | "action_type">) {
+export function actionHint(item: Pick<GameItem, "category" | "action_type" | "magic_effect">) {
+    if (item.magic_effect === "GUIDANCE") return text.outOfCombat;
     if (item.category === "SPELL") return text.spellAction;
     return item.category === "CONSUMABLE" ? text.potionAction : text.actionHints[item.action_type];
 }
@@ -75,7 +77,7 @@ export function actionHint(item: Pick<GameItem, "category" | "action_type">) {
 // В сохранённых вещах встречаются категории и редкости из ранних версий каталога.
 export function displayItem<T extends GameItem>(item: T): T {
     const category = ["KEY", "OTHER"].includes(item.category) ? "" : item.category;
-    const rarity = ["EPIC", "LEGENDARY"].includes(item.rarity) ? "RARE" : item.rarity;
+    const rarity = item.magic_effect !== "GUIDANCE" && ["EPIC", "LEGENDARY"].includes(item.rarity) ? "RARE" : item.rarity;
     return { ...item, category, rarity, action_type: itemAction(item) };
 }
 
@@ -87,8 +89,11 @@ export function hasDamage(category: GameItem["category"]) {
     return category === "WEAPON" || category === "SPELL";
 }
 
-export function validMagic({ category, magic_effect = "", mana_cost = 0 }: Pick<GameItem, "category" | "magic_effect" | "mana_cost">) {
+export function validMagic({ category, magic_effect = "", mana_cost = 0, size, rarity }:
+    Pick<GameItem, "category" | "magic_effect" | "mana_cost" | "size" | "rarity">) {
     if (typeof magic_effect !== "string" || !Object.prototype.hasOwnProperty.call(text.magicEffects, magic_effect)) return false;
+    if (magic_effect === "GUIDANCE") return category === "SPELL" && mana_cost === guidanceStats.mana_cost
+        && size === guidanceStats.size && rarity === guidanceStats.rarity;
     if (category === "SPELL") return magic_effect === "FORGED" ? mana_cost === 0 : validStat(mana_cost);
     if (!magic_effect) return mana_cost === 0;
     return !spellOnly(magic_effect) && (category === "WEAPON" || hasDefense(category)) && validStat(mana_cost);
@@ -98,6 +103,7 @@ export function magicLabel({ magic_effect, mana_cost }: Pick<GameItem, "mana_cos
     if (magic_effect === "FORGED") return text.magicEffects.FORGED + " · " + text.freeForge;
     if (!mana_cost) return "";
     const cost = text.manaCost.replace("{value}", String(mana_cost));
+    if (magic_effect === "GUIDANCE") return cost;
     return magic_effect ? text.magicEffects[magic_effect] + " · " + cost
         + (usesBlood(magic_effect) ? " · " + text.bloodCost : "") : cost;
 }

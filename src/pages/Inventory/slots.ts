@@ -136,6 +136,7 @@ export function damageLabel(value: number) {
 }
 
 export function itemStat({ category, damage, defense, effects, magic_effect }: GameItem) {
+    if (magic_effect === "GUIDANCE") return items.guidanceTime;
     if (automaticSpell(magic_effect)) return items.noRoll;
     if (hasDamage(category)) return damageLabel(damage ?? 0);
     if (hasDefense(category)) return text.defense.replace("{value}", String(defense));

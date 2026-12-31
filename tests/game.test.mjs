@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { sessionQuery } from "../src/auth/session.ts";
 import { sameWinners, winnerHandles } from "../src/api/mazeFinish.ts";
 import {
-    activeRun, byGroup, canPlay, groupPotions, mapDirection, needsStart, nextMaze, passageIndex, queueAfterRun,
+    activeRun, byGroup, canPlay, groupPotions, guidanceDeadline, mapDirection, needsStart, nextMaze, passageIndex, queueAfterRun,
     queueInterval, refreshInterval, swipe,
 } from "../src/pages/Game/model.ts";
 import { gameApi, refreshStudentStats, rewardsKey, studentStatsKey } from "../src/pages/Game/api.ts";
@@ -513,4 +513,36 @@ test("изображения врага, товара и вещи из рюкз�
     await assert.rejects(gameApi(client, 9).enemyImage(7, signal));
     assert.equal(calls.length, 4);
     client.clear();
+});
+
+test("Путеводная звезда доступна только из книги вне боя до первой активации и после истечения часа", () => {
+    const spell = { id: 12, mana_cost: 5, magic_effect: "GUIDANCE" };
+    const hero = { mana: 5, spells: [spell] };
+    const run = { started: true, steps: 1, hero };
+    const command = { action: "GUIDANCE", item_id: 12 };
+    assert.ok(canPlay(run, command));
+    assert.equal(canPlay(run, { ...command, item_id: 13 }), false);
+    for (const changed of [{ started: false }, { steps: 0 }, { camping: true }, { movement_locked_until: "later" },
+        { hero: { ...hero, mana: 4 } }, { hero: { ...hero, spells: [{ ...spell, magic_effect: "ECHO" }] } },
+        { guidance: { until: new Date(Date.now() + 60000).toISOString() } }, { battle: {}, encounter: {} }]) {
+        assert.equal(canPlay({ ...run, ...changed }, command), false);
+    }
+    assert.ok(canPlay({ ...run, guidance: { until: new Date(Date.now() - 1).toISOString() } }, command));
+    assert.equal(canPlay({ ...run, battle: {}, encounter: {} }, { ...command, action: "CAST" }), false);
+});
+
+test("запрос на подсказку передаёт ID свитка, серверное время учитывает расхождение часов", async t => {
+    const client = new QueryClient();
+    t.after(() => client.clear());
+    client.setQueryData(sessionQuery.queryKey, { user: { id: 42, role: "STUDENT" }, access: "token" });
+    const guidance = { direction: "UP", server_time: "2025-01-01T23:45:00Z", until: "2025-01-02T00:45:00Z" };
+    const command = { action: "GUIDANCE", item_id: 42 };
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+        assert.equal(url, "/api/game/7/action/");
+        assert.deepEqual(JSON.parse(init.body), { ...command, revision: 12 });
+        return Response.json({ guidance });
+    });
+    const run = await gameApi(client, 42).action(7, command, 12);
+    assert.ok(Number.isFinite(run.guidance.receivedAt));
+    assert.equal(guidanceDeadline(run.guidance), run.guidance.receivedAt + 3600000);
 });
